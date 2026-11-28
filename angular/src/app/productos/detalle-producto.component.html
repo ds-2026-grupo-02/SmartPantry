@@ -1,0 +1,17 @@
+<app-detalle-producto-panel
+  [producto]="producto"
+  [cargando]="cargando"
+  [errorMensaje]="errorMensaje"
+  [guardandoProducto]="guardandoProducto"
+  [agregandoDespensa]="agregandoDespensa"
+  [progresoLote]="progresoLote"
+  [formularioDespensa]="formularioDespensa"
+  [fechaComunBadInput]="fechaComunBadInput"
+  [fechasIndividualesBadInput]="fechasIndividualesBadInput"
+  (reintentar)="reintentarCarga()"
+  (volver)="volver()"
+  (guardarProducto)="onGuardarProducto()"
+  (enviarLoteDespensa)="onAgregarADespensa()"
+  (fechaComunInputChange)="onFechaComunInput($event)"
+  (fechaIndividualInputChange)="onFechaIndividualInput($event)"
+></app-detalle-producto-panel>
