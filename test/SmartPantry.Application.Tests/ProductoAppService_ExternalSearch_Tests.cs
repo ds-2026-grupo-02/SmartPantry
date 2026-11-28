@@ -1,5 +1,6 @@
 using NSubstitute;
 using Shouldly;
+using SmartPantry.Advertencias;
 using SmartPantry.CatalogoExterno;
 using System;
 using System.Collections.Generic;
@@ -12,18 +13,22 @@ using Volo.Abp.Domain.Repositories;
 using Xunit;
 
 namespace SmartPantry.Productos;
-
 public class ProductoAppService_ExternalSearch_Tests
 {
     private readonly IExternalProductCatalogClient _externalClientMock;
     private readonly IRepository<Producto, Guid> _productoRepositoryMock;
+    private readonly IEvaluadorAdvertenciasAlimentarias _evaluadorMock;
     private readonly ProductoAppService _productoAppService;
 
     public ProductoAppService_ExternalSearch_Tests()
     {
         _externalClientMock = Substitute.For<IExternalProductCatalogClient>();
-        _productoRepositoryMock = Substitute.For<Volo.Abp.Domain.Repositories.IRepository<Producto, Guid>>();
-        _productoAppService = new ProductoAppService(_productoRepositoryMock, _externalClientMock);
+        _productoRepositoryMock = Substitute.For<IRepository<Producto, Guid>>();
+        _evaluadorMock = Substitute.For<IEvaluadorAdvertenciasAlimentarias>();
+        _evaluadorMock = Substitute.For<IEvaluadorAdvertenciasAlimentarias>();
+        _productoAppService = new ProductoAppService(
+        _productoRepositoryMock, _externalClientMock, 
+        _evaluadorMock);
     }
 
     [Fact]
@@ -63,6 +68,28 @@ public class ProductoAppService_ExternalSearch_Tests
         result.NutriScore.ShouldBe("E");
         result.Nova.ShouldBe(4);
     }
+
+    [Fact]
+public async Task SearchByBarcodeAsync_Deberia_Adjuntar_La_Advertencia_Alimentaria_Del_Evaluador()
+{
+    var barcode = "3017620422003";
+    var externo = new ExternalProductDto
+    {
+        CodigoBarras = barcode,
+        Nombre = "Nutella",
+        Ingredientes = "Azúcar, leche",
+        Alergenos = "milk"
+    };
+    var esperada = new AdvertenciaAlimentariaDto { Estado = EstadoAdvertenciaAlimentaria.ConAdvertencias };
+
+    _externalClientMock.GetByBarcodeAsync(barcode).Returns(Task.FromResult<ExternalProductDto?>(externo));
+    _evaluadorMock.EvaluarAsync("Azúcar, leche", "milk").Returns(Task.FromResult(esperada));
+
+    var result = await _productoAppService.SearchByBarcodeAsync(new SearchProductInputDto { CodigoBarras = barcode });
+
+    result.ShouldNotBeNull();
+    result!.Advertencia.ShouldBeSameAs(esperada);
+}
 
     [Fact]
     public async Task SearchByBarcodeAsync_Deberia_Lanzar_UserFriendlyException_Cuando_Producto_No_Existe()

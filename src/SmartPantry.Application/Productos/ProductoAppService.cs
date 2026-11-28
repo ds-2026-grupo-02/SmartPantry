@@ -7,6 +7,7 @@ using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
 using Volo.Abp.Domain.Repositories;
 using Microsoft.AspNetCore.Authorization;
+using SmartPantry.Advertencias;
 using SmartPantry.CatalogoExterno;
 
 namespace SmartPantry.Productos;
@@ -23,14 +24,17 @@ public class ProductoAppService :
 {
     private readonly IRepository<Producto, Guid> _productoRepository;
     private readonly IExternalProductCatalogClient _externalProductCatalogClient;
+    private readonly IEvaluadorAdvertenciasAlimentarias _evaluadorAdvertencias;
 
     public ProductoAppService(
         IRepository<Producto, Guid> repository,
-        IExternalProductCatalogClient externalProductCatalogClient)
+        IExternalProductCatalogClient externalProductCatalogClient,
+        IEvaluadorAdvertenciasAlimentarias evaluadorAdvertencias)
         : base(repository)
     {
         _productoRepository = repository;
         _externalProductCatalogClient = externalProductCatalogClient;
+        _evaluadorAdvertencias = evaluadorAdvertencias;
     }
 
     public override async Task<ProductoDto> CreateAsync(CreateUpdateProductoDto input)
@@ -62,8 +66,8 @@ public class ProductoAppService :
         // 2. Persistir a través del repositorio
         await _productoRepository.InsertAsync(producto, autoSave: true);
 
-        // 3. Mapear y retornar DTO
-        return MapToGetOutputDto(producto);
+        // 3. Mapear y retornar DTO, con la advertencia alimentaria del usuario (RF-12)
+        return await MapearConAdvertenciaAsync(producto);
     }
 
     public override async Task<ProductoDto> UpdateAsync(Guid id, CreateUpdateProductoDto input)
@@ -114,6 +118,11 @@ public class ProductoAppService :
         {
             throw new UserFriendlyException($"No se encontró ningún producto con el código de barras '{input.CodigoBarras}'.");
         }
+
+        // 4. Contrastar con las preferencias del usuario (RF-12)
+        externalProduct.Advertencia = await _evaluadorAdvertencias.EvaluarAsync(
+            externalProduct.Ingredientes,
+            externalProduct.Alergenos);
 
         return externalProduct;
     }
@@ -187,7 +196,7 @@ public class ProductoAppService :
         var existente = await _productoRepository.FirstOrDefaultAsync(p => p.CodigoBarras == codigoBarras);
         if (existente != null)
         {
-            return MapToGetOutputDto(existente);
+            return await MapearConAdvertenciaAsync(existente);
         }
 
         // 2. Consultar el catálogo externo (Open Food Facts)
@@ -221,7 +230,16 @@ public class ProductoAppService :
 
         await _productoRepository.InsertAsync(producto, autoSave: true);
 
-        return MapToGetOutputDto(producto);
+        return await MapearConAdvertenciaAsync(producto);
+    }
+
+    private async Task<ProductoDto> MapearConAdvertenciaAsync(Producto producto)
+    {
+        var dto = MapToGetOutputDto(producto);
+        dto.Advertencia = await _evaluadorAdvertencias.EvaluarAsync(
+            producto.Ingredientes,
+            producto.Alergenos);
+        return dto;
     }
 
     private static async Task<T> EjecutarConsultaCatalogoExternoAsync<T>(Func<Task<T>> accion)

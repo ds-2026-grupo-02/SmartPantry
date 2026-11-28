@@ -1,3 +1,4 @@
+
 using System;
 
 namespace SmartPantry.Productos;
@@ -15,4 +16,7 @@ public class ExternalProductDto
     public string? Alergenos { get; set; }
     public string? NutriScore { get; set; }
     public int? Nova { get; set; }
+
+    /// <summary>Contraste del producto con las preferencias del usuario (RF-12). Lo completa el servicio.</summary>
+    public SmartPantry.Advertencias.AdvertenciaAlimentariaDto? Advertencia { get; set; }
 }
