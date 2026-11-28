@@ -363,7 +363,7 @@
                   class="mb-2"
                 >
                   <label class="form-label small mb-1" [for]="'fechaUnidad-' + i">
-                    {{ '::ProductDetail:UnitItemLabel' | abpLocalization : (i + 1) }}
+                    {{ '::ProductDetail:UnitItemLabel' | abpLocalization : (i + 1).toString() }}
                   </label>
                   <input
                     [id]="'fechaUnidad-' + i"
