@@ -3,12 +3,7 @@ import { ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 import { LocalizationModule, LocalizationService } from '@abp/ng.core';
-import {
-  ThemeSharedModule,
-  ToasterService,
-  DEFAULT_VALIDATION_BLUEPRINTS,
-} from '@abp/ng.theme.shared';
-import { NgxValidateCoreModule } from '@ngx-validate/core';
+import { ToasterService } from '@abp/ng.theme.shared';
 import { of, throwError } from 'rxjs';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
@@ -58,14 +53,7 @@ describe('PreferencesComponent', () => {
     };
 
     await TestBed.configureTestingModule({
-      imports: [
-        CommonModule,
-        ReactiveFormsModule,
-        LocalizationModule,
-        ThemeSharedModule,
-        NgxValidateCoreModule.forRoot({ blueprints: DEFAULT_VALIDATION_BLUEPRINTS }),
-        PreferencesComponent,
-      ],
+      imports: [CommonModule, ReactiveFormsModule, LocalizationModule, PreferencesComponent],
       providers: [
         { provide: PreferenciaService, useValue: mockPreferenciaService },
         { provide: ToasterService, useValue: mockToasterService },
@@ -84,7 +72,7 @@ describe('PreferencesComponent', () => {
   it('debería cargar las preferencias iniciales y asignarlas al estado y al formulario', () => {
     fixture.detectChanges(); // Trigger ngOnInit
 
-    expect(mockPreferenciaService.get).toHaveBeenCalled();
+    expect(mockPreferenciaService.get).toHaveBeenCalledWith({ skipHandleError: true });
     expect(component.isLoading).toBe(false);
     expect(component.hasError).toBe(false);
     expect(component.alergenos).toEqual(['Maní', 'Gluten']);
@@ -275,7 +263,6 @@ describe('PreferencesComponent', () => {
     });
 
     it('debería preservar los datos ingresados cuando ocurre un error al guardar', () => {
-      // Modificar datos
       component.alergenos.push('Crustáceos');
       component.ingredientes.push('Glutamato');
       component.form.patchValue({ mostrarAlertas: false });
@@ -293,13 +280,11 @@ describe('PreferencesComponent', () => {
 
       component.guardar();
 
-      // Verificar que terminó de guardar con error
       expect(component.isSaving).toBe(false);
       expect(component.saveSuccess).toBe(false);
       expect(component.errorMessage).toBe('Término duplicado');
       expect(mockToasterService.error).toHaveBeenCalledWith('Término duplicado');
 
-      // CRITERIO CLAVE: Preservar los datos ingresados
       expect(component.alergenos).toContain('Crustáceos');
       expect(component.ingredientes).toContain('Glutamato');
       expect(component.form.get('mostrarAlertas')?.value).toBe(false);
@@ -316,6 +301,7 @@ describe('PreferencesComponent', () => {
       expect(component.errorMessage).toBe('::Preferences:SaveError');
       expect(mockToasterService.error).toHaveBeenCalledWith('::Preferences:SaveError');
     });
+
     it('debería ignorar un segundo guardado mientras ya se está guardando', () => {
       component.isSaving = true;
       component.guardar();
@@ -392,6 +378,7 @@ describe('PreferencesComponent', () => {
       expect(ingredientsList).toBeTruthy();
     });
   });
+
   describe('Avisos y botones en la plantilla', () => {
     const refrescar = () => fixture.componentRef.injector.get(ChangeDetectorRef).detectChanges();
 
