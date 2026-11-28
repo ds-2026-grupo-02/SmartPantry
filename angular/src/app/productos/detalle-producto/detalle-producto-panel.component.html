@@ -85,97 +85,131 @@
         <div class="card shadow-sm h-100">
           <div class="card-body">
             <!-- Cabecera: imagen + datos principales -->
-            <div class="row g-3 align-items-start mb-4">
-              <div class="col-sm-4">
-                <div
-                  class="producto-imagen-box position-relative border rounded-3 d-flex align-items-center justify-content-center bg-light p-2"
-                >
+            <div class="producto-cabecera-wrap mb-4">
+              <div class="producto-cabecera">
+                <div class="producto-imagen-col">
                   <div
-                    *ngIf="mostrarImagen && imagenCargando"
-                    class="position-absolute top-50 start-50 translate-middle"
-                    data-testid="imagen-cargando"
+                    class="producto-imagen-box position-relative border rounded-3 overflow-hidden d-flex align-items-center justify-content-center"
                   >
-                    <div class="spinner-border text-primary" role="status">
-                      <span class="visually-hidden">{{
-                        '::ProductDetail:Loading' | abpLocalization
-                      }}</span>
-                    </div>
-                  </div>
-                  <img
-                    *ngIf="mostrarImagen; else sinImagenTpl"
-                    [src]="prod.imagenUrl"
-                    [alt]="nombrePrincipal || ('::ProductDetail:ImageAlt' | abpLocalization)"
-                    class="img-fluid rounded producto-imagen"
-                    [class.opacity-0]="imagenCargando"
-                    (load)="onImagenCargada()"
-                    (error)="onImagenError()"
-                  />
-                  <ng-template #sinImagenTpl>
-                    <div class="text-center text-muted p-3" data-testid="sin-imagen">
-                      <i class="fas fa-image fa-2x mb-2 d-block opacity-50"></i>
-                      <small>{{ '::ProductDetail:NoImage' | abpLocalization }}</small>
-                    </div>
-                  </ng-template>
-                </div>
-              </div>
-
-              <div class="col-sm-8">
-                <h4 class="fw-bold mb-2" data-testid="producto-nombre">
-                  <ng-container *ngIf="nombrePrincipal; else nombreFaltante">
-                    {{ nombrePrincipal }}
-                  </ng-container>
-                  <ng-template #nombreFaltante>
-                    <span class="text-muted fst-italic">{{
-                      claveDatoFaltante | abpLocalization
-                    }}</span>
-                  </ng-template>
-                </h4>
-
-                <dl class="row mb-3 small">
-                  <dt class="col-sm-4 text-muted">{{ '::ProductDetail:Brand' | abpLocalization }}</dt>
-                  <dd class="col-sm-8" data-testid="producto-marca">
-                    <span *ngIf="prod.marca; else faltanteTpl">{{ prod.marca }}</span>
-                  </dd>
-
-                  <dt class="col-sm-4 text-muted">
-                    {{ '::ProductDetail:Quantity' | abpLocalization }}
-                  </dt>
-                  <dd class="col-sm-8" data-testid="producto-cantidad">
-                    <span *ngIf="prod.cantidad; else faltanteTpl">{{ prod.cantidad }}</span>
-                  </dd>
-
-                  <dt class="col-sm-4 text-muted">
-                    {{ '::ProductDetail:Barcode' | abpLocalization }}
-                  </dt>
-                  <dd class="col-sm-8" data-testid="producto-codigo">
-                    <code *ngIf="prod.codigoBarras; else faltanteTpl">{{ prod.codigoBarras }}</code>
-                  </dd>
-                </dl>
-
-                <!-- Indicadores Nutri-Score y NOVA -->
-                <div class="d-flex flex-wrap gap-3">
-                  <div class="border rounded-3 px-3 py-2 bg-light" data-testid="producto-nutriscore">
-                    <div class="small text-muted mb-1">
-                      {{ '::ProductDetail:NutriScore' | abpLocalization }}
-                    </div>
-                    <span
-                      *ngIf="prod.nutriScore; else faltanteTpl"
-                      class="badge fs-6"
-                      [ngClass]="nutriScoreClase"
+                    <div
+                      *ngIf="mostrarImagen && imagenCargando"
+                      class="position-absolute top-50 start-50 translate-middle"
+                      data-testid="imagen-cargando"
                     >
-                      {{ prod.nutriScore }}
-                    </span>
-                  </div>
-
-                  <div class="border rounded-3 px-3 py-2 bg-light flex-grow-1" data-testid="producto-nova">
-                    <div class="small text-muted mb-1">
-                      {{ '::ProductDetail:Nova' | abpLocalization }}
+                      <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">{{
+                          '::ProductDetail:Loading' | abpLocalization
+                        }}</span>
+                      </div>
                     </div>
-                    <div *ngIf="prod.nova !== null; else faltanteTpl" class="d-flex align-items-center flex-wrap gap-2">
-                      <span class="badge fs-6" [ngClass]="novaClase">
-                        NOVA {{ prod.nova }}
+                    <img
+                      *ngIf="mostrarImagen; else sinImagenTpl"
+                      [src]="prod.imagenUrl"
+                      [alt]="nombrePrincipal || ('::ProductDetail:ImageAlt' | abpLocalization)"
+                      class="producto-imagen"
+                      [class.opacity-0]="imagenCargando"
+                      (load)="onImagenCargada()"
+                      (error)="onImagenError()"
+                    />
+                    <ng-template #sinImagenTpl>
+                      <div class="text-center text-muted p-3" data-testid="sin-imagen">
+                        <i class="fas fa-image fa-2x mb-2 d-block opacity-50"></i>
+                        <small>{{ '::ProductDetail:NoImage' | abpLocalization }}</small>
+                      </div>
+                    </ng-template>
+                  </div>
+                </div>
+
+                <div class="producto-info-col d-flex flex-column">
+                  <h4 class="fw-bold mb-2" data-testid="producto-nombre">
+                    <ng-container *ngIf="nombrePrincipal; else nombreFaltante">
+                      {{ nombrePrincipal }}
+                    </ng-container>
+                    <ng-template #nombreFaltante>
+                      <span class="text-muted fst-italic">{{
+                        claveDatoFaltante | abpLocalization
+                      }}</span>
+                    </ng-template>
+                  </h4>
+
+                  <dl class="mb-2 small producto-metadatos">
+                    <dt class="text-muted">
+                      {{ '::ProductDetail:Brand' | abpLocalization }}
+                    </dt>
+                    <dd data-testid="producto-marca">
+                      <span *ngIf="prod.marca; else faltanteTpl">{{ prod.marca }}</span>
+                    </dd>
+
+                    <dt class="text-muted">
+                      {{ '::ProductDetail:Quantity' | abpLocalization }}
+                    </dt>
+                    <dd data-testid="producto-cantidad">
+                      <span *ngIf="prod.cantidad; else faltanteTpl">{{ prod.cantidad }}</span>
+                    </dd>
+
+                    <dt class="text-muted">
+                      {{ '::ProductDetail:Barcode' | abpLocalization }}
+                    </dt>
+                    <dd data-testid="producto-codigo">
+                      <code *ngIf="prod.codigoBarras; else faltanteTpl">{{ prod.codigoBarras }}</code>
+                    </dd>
+                  </dl>
+
+                  <!-- Indicadores Nutri-Score y NOVA -->
+                  <div class="d-flex flex-wrap align-items-stretch gap-3 mt-auto pt-2">
+                    <div
+                      class="indicador-card rounded-3 text-center text-white"
+                      [ngClass]="[
+                        nutriScoreClase,
+                        claveDescripcionNutriScore ? 'indicador-con-tooltip' : ''
+                      ]"
+                      [attr.tabindex]="claveDescripcionNutriScore ? 0 : null"
+                      data-testid="producto-nutriscore"
+                    >
+                      <div class="indicador-titulo fw-bold">
+                        {{ '::ProductDetail:NutriScore' | abpLocalization }}
+                      </div>
+                      <div class="indicador-valor fw-bold" data-testid="producto-nutriscore-valor">
+                        {{ prod.nutriScore || '?' }}
+                      </div>
+                      <i
+                        *ngIf="claveDescripcionNutriScore"
+                        class="fas fa-info-circle indicador-info-icono"
+                        aria-hidden="true"
+                      ></i>
+                      <span
+                        *ngIf="claveDescripcionNutriScore"
+                        class="indicador-tooltip"
+                        role="tooltip"
+                        data-testid="producto-nutriscore-desc"
+                      >
+                        {{ claveDescripcionNutriScore | abpLocalization }}
                       </span>
-                      <span *ngIf="claveDescripcionNova" class="small text-muted" data-testid="producto-nova-desc">
+                    </div>
+
+                    <div
+                      class="indicador-card rounded-3 text-center text-white"
+                      [ngClass]="[novaClase, claveDescripcionNova ? 'indicador-con-tooltip' : '']"
+                      [attr.tabindex]="claveDescripcionNova ? 0 : null"
+                      data-testid="producto-nova"
+                    >
+                      <div class="indicador-titulo fw-bold">
+                        {{ '::ProductDetail:Nova' | abpLocalization }}
+                      </div>
+                      <div class="indicador-valor fw-bold" data-testid="producto-nova-valor">
+                        {{ prod.nova !== null ? prod.nova : '?' }}
+                      </div>
+                      <i
+                        *ngIf="claveDescripcionNova"
+                        class="fas fa-info-circle indicador-info-icono"
+                        aria-hidden="true"
+                      ></i>
+                      <span
+                        *ngIf="claveDescripcionNova"
+                        class="indicador-tooltip"
+                        role="tooltip"
+                        data-testid="producto-nova-desc"
+                      >
                         {{ claveDescripcionNova | abpLocalization }}
                       </span>
                     </div>
@@ -227,12 +261,6 @@
                   {{ alergeno }}
                 </span>
               </div>
-            </div>
-
-            <!-- Atribución de fuente cuando proviene de Open Food Facts -->
-            <div *ngIf="esProveedor" class="mt-4 pt-2 border-top small text-muted">
-              <i class="fas fa-database me-1"></i>
-              {{ '::DataAttribution' | abpLocalization }}
             </div>
           </div>
         </div>

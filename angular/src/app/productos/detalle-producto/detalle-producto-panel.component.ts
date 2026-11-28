@@ -76,6 +76,13 @@ export class DetalleProductoPanelComponent implements OnChanges {
       : '::ProductDetail:NoReportedByProvider';
   }
 
+  get claveDescripcionNutriScore(): string | null {
+    if (!this.producto?.nutriScore) {
+      return null;
+    }
+    return `::ProductDetail:NutriScore:${this.producto.nutriScore}`;
+  }
+
   get claveDescripcionNova(): string | null {
     if (this.producto?.nova === null || this.producto?.nova === undefined) {
       return null;
@@ -151,22 +158,22 @@ export class DetalleProductoPanelComponent implements OnChanges {
       case 'E':
         return 'nutriscore-e';
       default:
-        return 'bg-secondary';
+        return 'indicador-sin-datos';
     }
   }
 
   get novaClase(): string {
     switch (this.producto?.nova) {
       case 1:
-        return 'bg-success';
+        return 'nova-1';
       case 2:
-        return 'bg-info text-dark';
+        return 'nova-2';
       case 3:
-        return 'bg-warning text-dark';
+        return 'nova-3';
       case 4:
-        return 'bg-danger';
+        return 'nova-4';
       default:
-        return 'bg-secondary';
+        return 'indicador-sin-datos';
     }
   }
 

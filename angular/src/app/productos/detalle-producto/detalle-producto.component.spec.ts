@@ -178,8 +178,11 @@ describe('DetalleProductoComponent', () => {
       expect(el.querySelector('[data-testid="producto-cantidad"]')?.textContent).toContain(
         '354 mL'
       );
-      expect(el.querySelector('[data-testid="producto-nutriscore"]')?.textContent).toContain('E');
-      expect(el.querySelector('[data-testid="producto-nova"]')?.textContent).toContain('NOVA 4');
+      expect(el.querySelector('[data-testid="producto-nutriscore-valor"]')?.textContent?.trim()).toBe('E');
+      expect(el.querySelector('[data-testid="producto-nutriscore-desc"]')?.textContent).toContain(
+        '::ProductDetail:NutriScore:E'
+      );
+      expect(el.querySelector('[data-testid="producto-nova-valor"]')?.textContent?.trim()).toBe('4');
       expect(el.querySelector('[data-testid="producto-nova-desc"]')?.textContent).toContain(
         '::ProductDetail:Nova:4'
       );
@@ -242,10 +245,12 @@ describe('DetalleProductoComponent', () => {
 
       const el: HTMLElement = fixture.nativeElement;
       expect(el.querySelector('[data-testid="sin-imagen"]')).toBeTruthy();
+      expect(el.querySelector('[data-testid="producto-nutriscore-valor"]')?.textContent?.trim()).toBe('?');
+      expect(el.querySelector('[data-testid="producto-nova-valor"]')?.textContent?.trim()).toBe('?');
 
       const faltantes = el.querySelectorAll('[data-testid="dato-faltante"]');
-      // marca, cantidad, nutriScore, nova, categorias, ingredientes, alergenos = 7 campos null
-      expect(faltantes.length).toBe(7);
+      // marca, cantidad, categorias, ingredientes, alergenos = 5 campos de texto null (nutriScore y nova muestran '?')
+      expect(faltantes.length).toBe(5);
       faltantes.forEach(nodo => {
         expect(nodo.textContent).toContain('::ProductDetail:NoReportedByProvider');
       });
@@ -272,8 +277,10 @@ describe('DetalleProductoComponent', () => {
       fixture.detectChanges();
 
       const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelector('[data-testid="producto-nutriscore-valor"]')?.textContent?.trim()).toBe('?');
+      expect(el.querySelector('[data-testid="producto-nova-valor"]')?.textContent?.trim()).toBe('?');
       const faltantes = el.querySelectorAll('[data-testid="dato-faltante"]');
-      expect(faltantes.length).toBe(7);
+      expect(faltantes.length).toBe(5);
       faltantes.forEach(nodo => {
         expect(nodo.textContent).toContain('::ProductDetail:NotRecorded');
       });

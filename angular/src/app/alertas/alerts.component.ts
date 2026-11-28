@@ -1,5 +1,6 @@
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterModule } from '@angular/router';
 import { LocalizationModule, LocalizationService } from '@abp/ng.core';
 import { ToasterService } from '@abp/ng.theme.shared';
 import { forkJoin, of } from 'rxjs';
@@ -25,7 +26,7 @@ export interface AlertaCompatibilidad {
 @Component({
   selector: 'app-alerts',
   standalone: true,
-  imports: [CommonModule, LocalizationModule],
+  imports: [CommonModule, RouterModule, LocalizationModule],
   templateUrl: './alerts.component.html',
 })
 export class AlertsComponent implements OnInit {
@@ -37,6 +38,7 @@ export class AlertsComponent implements OnInit {
   hasErrorAlertas = false;
 
   private nombresItemsActivos = new Map<string, string>();
+  private productoIdsItemsActivos = new Map<string, string>();
   private alertasCompatibilidadDescartadas = new Set<string>();
 
   constructor(
@@ -84,14 +86,23 @@ export class AlertsComponent implements OnInit {
     return this.localizationService.instant('::Pantry:WithoutName');
   }
 
-  registrarNombreItem(id: string, nombre: string) {
+  registrarNombreItem(id: string, nombre: string, productoId?: string) {
     if (id && nombre) {
       this.nombresItemsActivos.set(id, nombre);
+    }
+    if (id && productoId) {
+      this.productoIdsItemsActivos.set(id, productoId);
     }
   }
 
   eliminarNombreItem(id: string) {
     this.nombresItemsActivos.delete(id);
+    this.productoIdsItemsActivos.delete(id);
+  }
+
+  getProductoIdPorItem(itemDespensaId?: string): string | null {
+    if (!itemDespensaId) return null;
+    return this.productoIdsItemsActivos.get(itemDespensaId) ?? null;
   }
 
   private registrarNombresActivos(activos: DespensaDto[]) {
@@ -100,6 +111,9 @@ export class AlertsComponent implements OnInit {
         const nombre = this.getNombreProducto(item);
         if (nombre) {
           this.nombresItemsActivos.set(item.id, nombre);
+        }
+        if (item.productoId) {
+          this.productoIdsItemsActivos.set(item.id, item.productoId);
         }
       }
     }
