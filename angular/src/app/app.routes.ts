@@ -43,9 +43,20 @@ export const APP_ROUTES: Routes = [
     loadComponent: () => import('./alertas/alerts.component').then(c => c.AlertsComponent),
     canActivate: [authGuard],
   },
-  {
-    path: 'products/:barcode',
+    {
+    path: 'products/external/:codigoBarras',
     loadComponent: () =>
-      import('./products/product-detail.component').then(c => c.ProductDetailComponent),
+      import('./productos/detalle-producto/detalle-producto.component').then(
+        c => c.DetalleProductoComponent
+      ),
+    canActivate: [authGuard],
+  },
+  {
+    path: 'products/:id',
+    loadComponent: () =>
+      import('./productos/detalle-producto/detalle-producto.component').then(
+        c => c.DetalleProductoComponent
+      ),
+    canActivate: [authGuard],
   },
 ];

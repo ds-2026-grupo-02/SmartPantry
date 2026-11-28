@@ -18,6 +18,7 @@ import { DespensaService } from '../proxy/despensa/despensa.service';
 import { DespensaDto } from '../proxy/despensa/models';
 import { EstadoVencimiento } from '../proxy/despensa/estado-vencimiento.enum';
 import { AlertsComponent } from '../alertas/alerts.component';
+import { provideRouter } from '@angular/router';
 
 @Component({
   selector: 'app-alerts',
@@ -142,6 +143,7 @@ describe('PantryComponent', () => {
         PantryComponent,
       ],
       providers: [
+        provideRouter([]),
         { provide: DespensaService, useValue: mockDespensaService },
         { provide: ConfirmationService, useValue: mockConfirmationService },
         { provide: ToasterService, useValue: mockToasterService },
