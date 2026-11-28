@@ -88,13 +88,26 @@
             <div class="row g-3 align-items-start mb-4">
               <div class="col-sm-4">
                 <div
-                  class="producto-imagen-box border rounded-3 d-flex align-items-center justify-content-center bg-light p-2"
+                  class="producto-imagen-box position-relative border rounded-3 d-flex align-items-center justify-content-center bg-light p-2"
                 >
+                  <div
+                    *ngIf="mostrarImagen && imagenCargando"
+                    class="position-absolute top-50 start-50 translate-middle"
+                    data-testid="imagen-cargando"
+                  >
+                    <div class="spinner-border text-primary" role="status">
+                      <span class="visually-hidden">{{
+                        '::ProductDetail:Loading' | abpLocalization
+                      }}</span>
+                    </div>
+                  </div>
                   <img
                     *ngIf="mostrarImagen; else sinImagenTpl"
                     [src]="prod.imagenUrl"
                     [alt]="nombrePrincipal || ('::ProductDetail:ImageAlt' | abpLocalization)"
                     class="img-fluid rounded producto-imagen"
+                    [class.opacity-0]="imagenCargando"
+                    (load)="onImagenCargada()"
                     (error)="onImagenError()"
                   />
                   <ng-template #sinImagenTpl>

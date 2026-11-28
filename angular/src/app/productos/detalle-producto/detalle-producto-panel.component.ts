@@ -49,11 +49,17 @@ export class DetalleProductoPanelComponent implements OnChanges {
   @Output() fechaComunInputChange = new EventEmitter<Event>();
   @Output() fechaIndividualInputChange = new EventEmitter<{ indice: number; evento: Event }>();
 
+  imagenCargando = false;
   imagenConError = false;
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['producto']) {
-      this.imagenConError = false;
+      const prevUrl = changes['producto'].previousValue?.imagenUrl ?? null;
+      const nextUrl = changes['producto'].currentValue?.imagenUrl ?? null;
+      if (changes['producto'].firstChange || prevUrl !== nextUrl) {
+        this.imagenConError = false;
+        this.imagenCargando = Boolean(nextUrl);
+      }
     }
   }
 
@@ -164,7 +170,12 @@ export class DetalleProductoPanelComponent implements OnChanges {
     }
   }
 
+  onImagenCargada(): void {
+    this.imagenCargando = false;
+  }
+
   onImagenError(): void {
+    this.imagenCargando = false;
     this.imagenConError = true;
   }
 

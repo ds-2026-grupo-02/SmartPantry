@@ -505,4 +505,42 @@ describe('DetalleProductoComponent', () => {
       expect(mockDespensaService.create).not.toHaveBeenCalled();
     });
   });
+
+  // =========================================================================
+  // 6. CARGA DE IMAGEN DEL PRODUCTO
+  // =========================================================================
+  describe('Carga de imagen del producto', () => {
+    it('debe mostrar spinner mientras carga la imagen, ocultarlo al cargar y no re-activarlo al guardar con la misma URL', () => {
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      const img = el.querySelector('img.producto-imagen') as HTMLImageElement | null;
+      expect(img).toBeTruthy();
+      expect(el.querySelector('[data-testid="imagen-cargando"]')).toBeTruthy();
+
+      img?.dispatchEvent(new Event('load'));
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="imagen-cargando"]')).toBeFalsy();
+
+      // Al guardar el producto con la misma imagenUrl, el spinner no debe quedar colgado
+      component.onGuardarProducto();
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="imagen-cargando"]')).toBeFalsy();
+      expect(el.querySelector('img.producto-imagen')).toBeTruthy();
+    });
+
+    it('debe ocultar el spinner y mostrar el placeholder si falla la carga de la imagen', () => {
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      const img = el.querySelector('img.producto-imagen') as HTMLImageElement | null;
+      expect(el.querySelector('[data-testid="imagen-cargando"]')).toBeTruthy();
+
+      img?.dispatchEvent(new Event('error'));
+      fixture.detectChanges();
+
+      expect(el.querySelector('[data-testid="imagen-cargando"]')).toBeFalsy();
+      expect(el.querySelector('[data-testid="sin-imagen"]')).toBeTruthy();
+    });
+  });
 });
