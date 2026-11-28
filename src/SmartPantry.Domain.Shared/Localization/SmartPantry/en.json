@@ -128,7 +128,6 @@
     "Preferences:Save": "Save preferences",
     "Preferences:SavedSuccess": "Preferences saved successfully.",
     "Preferences:SaveError": "An error occurred while saving preferences. Please try again.",
-    "Preferences:LoadError": "Could not load preferences.",
     "Preferences:ServiceUnavailable": "Preferences service is unavailable.",
     "Preferences:ServiceUnavailableMessage": "Could not connect to server. Please verify BackEnd is running.",
     "Preferences:Retry": "Retry",

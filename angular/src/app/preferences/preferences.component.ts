@@ -1,15 +1,19 @@
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { LocalizationModule, LocalizationService } from '@abp/ng.core';
-import { ThemeSharedModule, ToasterService } from '@abp/ng.theme.shared';
+import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { LocalizationModule } from '@abp/ng.core';
+import { ToasterService } from '@abp/ng.theme.shared';
 import { PreferenciaService } from '../proxy/preferencias/preferencia.service';
 import { PreferenciaDto, UpdatePreferenciaDto } from '../proxy/preferencias/models';
+
+// Replican PreferenciaUsuarioConsts del backend (SmartPantry.Domain.Shared).
+const MAX_NOMBRE_LENGTH = 64;
+const MAX_ITEMS_POR_LISTA = 50;
 
 @Component({
   selector: 'app-preferences',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, LocalizationModule, ThemeSharedModule],
+  imports: [CommonModule, ReactiveFormsModule, LocalizationModule],
   templateUrl: './preferences.component.html',
   styleUrls: ['./preferences.component.scss'],
 })
@@ -17,7 +21,6 @@ export class PreferencesComponent implements OnInit {
   private fb = inject(FormBuilder);
   private preferenciaService = inject(PreferenciaService);
   private toaster = inject(ToasterService);
-  private localizationService = inject(LocalizationService);
   private cdr = inject(ChangeDetectorRef);
 
   form!: FormGroup;
@@ -42,8 +45,8 @@ export class PreferencesComponent implements OnInit {
   buildForm(): void {
     this.form = this.fb.group({
       mostrarAlertas: [true],
-      nuevoAlergeno: ['', [Validators.maxLength(64)]],
-      nuevoIngrediente: ['', [Validators.maxLength(64)]],
+      nuevoAlergeno: [''],
+      nuevoIngrediente: [''],
     });
   }
 
@@ -52,7 +55,7 @@ export class PreferencesComponent implements OnInit {
     this.hasError = false;
     this.errorMessage = null;
 
-    this.preferenciaService.get().subscribe({
+    this.preferenciaService.get({ skipHandleError: true }).subscribe({
       next: (dto: PreferenciaDto) => {
         this.isLoading = false;
         this.alergenos = [...(dto?.alergenos || [])];
@@ -70,6 +73,10 @@ export class PreferencesComponent implements OnInit {
     });
   }
 
+  alCambiarAlertas(): void {
+    this.saveSuccess = false;
+  }
+
   agregarAlergeno(): void {
     this.alergenoError = null;
     const rawValue = this.form.get('nuevoAlergeno')?.value ?? '';
@@ -80,20 +87,18 @@ export class PreferencesComponent implements OnInit {
       return;
     }
 
-    if (term.length > 64) {
+    if (term.length > MAX_NOMBRE_LENGTH) {
       this.alergenoError = '::Preferences:Validation:MaxLength';
       return;
     }
 
-    const yaExiste = this.alergenos.some(
-      a => a.trim().toLowerCase() === term.toLowerCase()
-    );
+    const yaExiste = this.alergenos.some(a => a.trim().toLowerCase() === term.toLowerCase());
     if (yaExiste) {
       this.alergenoError = '::Preferences:Validation:Duplicate';
       return;
     }
 
-    if (this.alergenos.length >= 50) {
+    if (this.alergenos.length >= MAX_ITEMS_POR_LISTA) {
       this.alergenoError = '::Preferences:Validation:MaxItems';
       return;
     }
@@ -106,6 +111,7 @@ export class PreferencesComponent implements OnInit {
   quitarAlergeno(index: number): void {
     if (index >= 0 && index < this.alergenos.length) {
       this.alergenos.splice(index, 1);
+      this.alergenoError = null;
       this.saveSuccess = false;
     }
   }
@@ -120,20 +126,18 @@ export class PreferencesComponent implements OnInit {
       return;
     }
 
-    if (term.length > 64) {
+    if (term.length > MAX_NOMBRE_LENGTH) {
       this.ingredienteError = '::Preferences:Validation:MaxLength';
       return;
     }
 
-    const yaExiste = this.ingredientes.some(
-      i => i.trim().toLowerCase() === term.toLowerCase()
-    );
+    const yaExiste = this.ingredientes.some(i => i.trim().toLowerCase() === term.toLowerCase());
     if (yaExiste) {
       this.ingredienteError = '::Preferences:Validation:Duplicate';
       return;
     }
 
-    if (this.ingredientes.length >= 50) {
+    if (this.ingredientes.length >= MAX_ITEMS_POR_LISTA) {
       this.ingredienteError = '::Preferences:Validation:MaxItems';
       return;
     }
@@ -146,11 +150,24 @@ export class PreferencesComponent implements OnInit {
   quitarIngrediente(index: number): void {
     if (index >= 0 && index < this.ingredientes.length) {
       this.ingredientes.splice(index, 1);
+      this.ingredienteError = null;
       this.saveSuccess = false;
     }
   }
 
   guardar(): void {
+    if (this.isSaving) {
+      return;
+    }
+
+    // Si quedó texto escrito sin apretar "Agregar", se agrega ahora (o se avisa si no es válido).
+    this.alergenoError = null;
+    this.ingredienteError = null;
+    this.agregarTerminosPendientes();
+    if (this.alergenoError || this.ingredienteError) {
+      return;
+    }
+
     this.isSaving = true;
     this.saveSuccess = false;
     this.errorMessage = null;
@@ -161,7 +178,7 @@ export class PreferencesComponent implements OnInit {
       mostrarAlertas: !!this.form.get('mostrarAlertas')?.value,
     };
 
-    this.preferenciaService.update(input).subscribe({
+    this.preferenciaService.update(input, { skipHandleError: true }).subscribe({
       next: (dto: PreferenciaDto) => {
         this.isSaving = false;
         this.saveSuccess = true;
@@ -183,5 +200,19 @@ export class PreferencesComponent implements OnInit {
         this.cdr.markForCheck();
       },
     });
+  }
+
+  private agregarTerminosPendientes(): void {
+    if (this.textoPendiente('nuevoAlergeno')) {
+      this.agregarAlergeno();
+    }
+    if (this.textoPendiente('nuevoIngrediente')) {
+      this.agregarIngrediente();
+    }
+  }
+
+  private textoPendiente(control: string): boolean {
+    const valor = this.form.get(control)?.value;
+    return typeof valor === 'string' && valor.trim().length > 0;
   }
 }

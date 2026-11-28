@@ -3,7 +3,11 @@ import { ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 import { LocalizationModule, LocalizationService } from '@abp/ng.core';
-import { ThemeSharedModule, ToasterService, DEFAULT_VALIDATION_BLUEPRINTS } from '@abp/ng.theme.shared';
+import {
+  ThemeSharedModule,
+  ToasterService,
+  DEFAULT_VALIDATION_BLUEPRINTS,
+} from '@abp/ng.theme.shared';
 import { NgxValidateCoreModule } from '@ngx-validate/core';
 import { of, throwError } from 'rxjs';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
@@ -90,7 +94,7 @@ describe('PreferencesComponent', () => {
 
   it('debería manejar el estado de error al fallar la carga y permitir reintentar', () => {
     mockPreferenciaService.get.mockReturnValueOnce(
-      throwError(() => new Error('Error al conectar con el servidor'))
+      throwError(() => new Error('Error al conectar con el servidor')),
     );
 
     fixture.detectChanges();
@@ -169,6 +173,16 @@ describe('PreferencesComponent', () => {
       component.quitarAlergeno(0); // Quita Maní
 
       expect(component.alergenos).toEqual(['Gluten']);
+    });
+
+    it('debería limpiar el error de máximo de elementos al quitar un alérgeno', () => {
+      component.alergenos = Array.from({ length: 50 }, (_, i) => `Alergeno${i}`);
+      component.form.patchValue({ nuevoAlergeno: 'Extra' });
+      component.agregarAlergeno();
+      expect(component.alergenoError).toBe('::Preferences:Validation:MaxItems');
+
+      component.quitarAlergeno(0);
+      expect(component.alergenoError).toBeNull();
     });
   });
 
@@ -252,7 +266,9 @@ describe('PreferencesComponent', () => {
         ingredientes: ['Aceite de palma', 'Azúcar'],
         mostrarAlertas: false,
       };
-      expect(mockPreferenciaService.update).toHaveBeenCalledWith(expectedPayload);
+      expect(mockPreferenciaService.update).toHaveBeenCalledWith(expectedPayload, {
+        skipHandleError: true,
+      });
       expect(component.isSaving).toBe(false);
       expect(component.saveSuccess).toBe(true);
       expect(mockToasterService.success).toHaveBeenCalledWith('::Preferences:SavedSuccess');
@@ -272,7 +288,7 @@ describe('PreferencesComponent', () => {
               message: 'Término duplicado',
             },
           },
-        }))
+        })),
       );
 
       component.guardar();
@@ -291,7 +307,7 @@ describe('PreferencesComponent', () => {
 
     it('debería mostrar mensaje de error genérico si el servidor no incluye código específico', () => {
       mockPreferenciaService.update.mockReturnValueOnce(
-        throwError(() => new Error('Network failure'))
+        throwError(() => new Error('Network failure')),
       );
 
       component.guardar();
@@ -299,6 +315,41 @@ describe('PreferencesComponent', () => {
       expect(component.isSaving).toBe(false);
       expect(component.errorMessage).toBe('::Preferences:SaveError');
       expect(mockToasterService.error).toHaveBeenCalledWith('::Preferences:SaveError');
+    });
+    it('debería ignorar un segundo guardado mientras ya se está guardando', () => {
+      component.isSaving = true;
+      component.guardar();
+      expect(mockPreferenciaService.update).not.toHaveBeenCalled();
+    });
+
+    it('debería agregar el texto pendiente del input antes de guardar', () => {
+      component.form.patchValue({ nuevoAlergeno: 'Lactosa' });
+      component.guardar();
+
+      expect(mockPreferenciaService.update).toHaveBeenCalledWith(
+        {
+          alergenos: ['Maní', 'Gluten', 'Lactosa'],
+          ingredientes: ['Aceite de palma', 'Azúcar'],
+          mostrarAlertas: true,
+        },
+        { skipHandleError: true },
+      );
+    });
+
+    it('no debería guardar si el texto pendiente del input no es válido', () => {
+      component.form.patchValue({ nuevoAlergeno: 'maní' });
+      component.guardar();
+
+      expect(mockPreferenciaService.update).not.toHaveBeenCalled();
+      expect(component.alergenoError).toBe('::Preferences:Validation:Duplicate');
+    });
+
+    it('debería ocultar el aviso de guardado al cambiar el toggle', () => {
+      component.guardar();
+      expect(component.saveSuccess).toBe(true);
+
+      component.alCambiarAlertas();
+      expect(component.saveSuccess).toBe(false);
     });
   });
 
@@ -318,15 +369,12 @@ describe('PreferencesComponent', () => {
       component.hasError = false;
       component.alergenos = [];
       component.ingredientes = [];
-      fixture.detectChanges();
-      component.isLoading = false;
-      component.hasError = false;
-      component.alergenos = [];
-      component.ingredientes = [];
       fixture.componentRef.injector.get(ChangeDetectorRef).detectChanges();
 
       const emptyAllergens = fixture.nativeElement.querySelector('[data-testid="allergens-empty"]');
-      const emptyIngredients = fixture.nativeElement.querySelector('[data-testid="ingredients-empty"]');
+      const emptyIngredients = fixture.nativeElement.querySelector(
+        '[data-testid="ingredients-empty"]',
+      );
 
       expect(emptyAllergens).toBeTruthy();
       expect(emptyIngredients).toBeTruthy();
@@ -336,10 +384,61 @@ describe('PreferencesComponent', () => {
       fixture.detectChanges();
 
       const allergensList = fixture.nativeElement.querySelector('[data-testid="allergens-list"]');
-      const ingredientsList = fixture.nativeElement.querySelector('[data-testid="ingredients-list"]');
+      const ingredientsList = fixture.nativeElement.querySelector(
+        '[data-testid="ingredients-list"]',
+      );
 
       expect(allergensList).toBeTruthy();
       expect(ingredientsList).toBeTruthy();
+    });
+  });
+  describe('Avisos y botones en la plantilla', () => {
+    const refrescar = () => fixture.componentRef.injector.get(ChangeDetectorRef).detectChanges();
+
+    it('debería mostrar el estado de error y reintentar con el botón', () => {
+      mockPreferenciaService.get.mockReturnValueOnce(throwError(() => new Error('sin conexión')));
+      fixture.detectChanges();
+
+      const errorEl = fixture.nativeElement.querySelector('[data-testid="error-state"]');
+      expect(errorEl).toBeTruthy();
+
+      mockPreferenciaService.get.mockReturnValueOnce(of(initialPreferences));
+      errorEl.querySelector('button').click();
+      refrescar();
+
+      expect(mockPreferenciaService.get).toHaveBeenCalledTimes(2);
+      expect(fixture.nativeElement.querySelector('[data-testid="error-state"]')).toBeNull();
+    });
+
+    it('debería mostrar el aviso de guardado exitoso', () => {
+      fixture.detectChanges();
+      component.guardar();
+      refrescar();
+
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="save-success-alert"]'),
+      ).toBeTruthy();
+    });
+
+    it('debería mostrar el aviso de error al guardar y conservar los términos', () => {
+      fixture.detectChanges();
+      mockPreferenciaService.update.mockReturnValueOnce(throwError(() => new Error('fallo')));
+      component.guardar();
+      refrescar();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="save-error-alert"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('[data-testid="allergens-list"]')).toBeTruthy();
+    });
+
+    it('debería deshabilitar el botón Guardar mientras isSaving sea true', () => {
+      fixture.detectChanges();
+      component.isSaving = true;
+      refrescar();
+
+      const boton = fixture.nativeElement.querySelector(
+        '[data-testid="btn-save"]',
+      ) as HTMLButtonElement;
+      expect(boton.disabled).toBe(true);
     });
   });
 });
