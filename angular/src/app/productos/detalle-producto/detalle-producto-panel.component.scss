@@ -1,0 +1,35 @@
+.producto-imagen-box {
+  min-height: 180px;
+  max-height: 240px;
+  overflow: hidden;
+}
+
+.producto-imagen {
+  max-height: 220px;
+  object-fit: contain;
+}
+
+.nutriscore-a {
+  background-color: #038141;
+  color: #ffffff;
+}
+
+.nutriscore-b {
+  background-color: #85bb2f;
+  color: #ffffff;
+}
+
+.nutriscore-c {
+  background-color: #fecb02;
+  color: #212529;
+}
+
+.nutriscore-d {
+  background-color: #ee8100;
+  color: #ffffff;
+}
+
+.nutriscore-e {
+  background-color: #e63e11;
+  color: #ffffff;
+}

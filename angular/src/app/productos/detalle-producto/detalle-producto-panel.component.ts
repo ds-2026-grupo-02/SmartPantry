@@ -1,0 +1,174 @@
+import {
+  Component,
+  EventEmitter,
+  Input,
+  OnChanges,
+  Output,
+  SimpleChanges,
+  inject,
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { LocalizationPipe, LocalizationService } from '@abp/ng.core';
+import {
+  CANTIDAD_UNIDADES_MAX,
+  CANTIDAD_UNIDADES_MIN,
+  DetalleProductoViewModel,
+  ProgresoLoteDespensa,
+  resolverNombreSegunIdioma,
+} from './detalle-producto.models';
+
+@Component({
+  selector: 'app-detalle-producto-panel',
+  standalone: true,
+  imports: [CommonModule, ReactiveFormsModule, LocalizationPipe],
+  templateUrl: './detalle-producto-panel.component.html',
+  styleUrls: ['./detalle-producto-panel.component.scss'],
+})
+export class DetalleProductoPanelComponent implements OnChanges {
+  private readonly localizationService = inject(LocalizationService);
+
+  readonly minUnidades = CANTIDAD_UNIDADES_MIN;
+  readonly maxUnidades = CANTIDAD_UNIDADES_MAX;
+
+  @Input() producto: DetalleProductoViewModel | null = null;
+  @Input() cargando = false;
+  @Input() errorMensaje: string | null = null;
+  @Input() guardandoProducto = false;
+  @Input() agregandoDespensa = false;
+  @Input() progresoLote: ProgresoLoteDespensa | null = null;
+  @Input() mostrarBotonVolver = true;
+  @Input() formularioDespensa!: FormGroup;
+  @Input() fechaComunBadInput = false;
+  @Input() fechasIndividualesBadInput: boolean[] = [];
+
+  @Output() reintentar = new EventEmitter<void>();
+  @Output() volver = new EventEmitter<void>();
+  @Output() guardarProducto = new EventEmitter<void>();
+  @Output() enviarLoteDespensa = new EventEmitter<void>();
+  @Output() fechaComunInputChange = new EventEmitter<Event>();
+  @Output() fechaIndividualInputChange = new EventEmitter<{ indice: number; evento: Event }>();
+
+  imagenConError = false;
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['producto']) {
+      this.imagenConError = false;
+    }
+  }
+
+  get nombrePrincipal(): string | null {
+    if (!this.producto) {
+      return null;
+    }
+    return resolverNombreSegunIdioma(this.producto, this.localizationService.currentLang);
+  }
+
+  get claveDatoFaltante(): string {
+    return this.producto?.origen === 'interno'
+      ? '::ProductDetail:NotRecorded'
+      : '::ProductDetail:NoReportedByProvider';
+  }
+
+  get claveDescripcionNova(): string | null {
+    if (this.producto?.nova === null || this.producto?.nova === undefined) {
+      return null;
+    }
+    return `::ProductDetail:Nova:${this.producto.nova}`;
+  }
+
+  get mostrarImagen(): boolean {
+    return Boolean(this.producto?.imagenUrl) && !this.imagenConError;
+  }
+
+  get esProveedor(): boolean {
+    return this.producto?.origen === 'proveedor';
+  }
+
+  get puedeGuardarProducto(): boolean {
+    return (
+      Boolean(this.producto) &&
+      this.esProveedor &&
+      Boolean(this.producto?.codigoBarras) &&
+      !this.guardandoProducto &&
+      !this.agregandoDespensa
+    );
+  }
+
+  get puedeAgregarADespensa(): boolean {
+    if (!this.producto || !this.formularioDespensa) {
+      return false;
+    }
+    const tieneIdentificador = Boolean(this.producto.productoId || this.producto.codigoBarras);
+    return (
+      tieneIdentificador &&
+      !this.guardandoProducto &&
+      !this.agregandoDespensa &&
+      !this.formularioDespensa.invalid &&
+      !this.tieneAlgunBadInput
+    );
+  }
+
+  get usarFechasIndividuales(): boolean {
+    return Boolean(this.formularioDespensa?.get('usarFechasIndividuales')?.value);
+  }
+
+  get cantidadUnidadesActual(): number {
+    const val = Number(this.formularioDespensa?.get('cantidadUnidades')?.value);
+    return Number.isInteger(val) && val > 0 ? val : 1;
+  }
+
+  get fechasIndividualesControls(): FormControl<string | null>[] {
+    const array = this.formularioDespensa?.get('fechasIndividuales') as FormArray<
+      FormControl<string | null>
+    > | null;
+    return array ? array.controls : [];
+  }
+
+  get tieneAlgunBadInput(): boolean {
+    if (this.usarFechasIndividuales) {
+      return this.fechasIndividualesBadInput.some(Boolean);
+    }
+    return this.fechaComunBadInput;
+  }
+
+  get nutriScoreClase(): string {
+    switch (this.producto?.nutriScore) {
+      case 'A':
+        return 'nutriscore-a';
+      case 'B':
+        return 'nutriscore-b';
+      case 'C':
+        return 'nutriscore-c';
+      case 'D':
+        return 'nutriscore-d';
+      case 'E':
+        return 'nutriscore-e';
+      default:
+        return 'bg-secondary';
+    }
+  }
+
+  get novaClase(): string {
+    switch (this.producto?.nova) {
+      case 1:
+        return 'bg-success';
+      case 2:
+        return 'bg-info text-dark';
+      case 3:
+        return 'bg-warning text-dark';
+      case 4:
+        return 'bg-danger';
+      default:
+        return 'bg-secondary';
+    }
+  }
+
+  onImagenError(): void {
+    this.imagenConError = true;
+  }
+
+  onSubmitDespensa(): void {
+    this.enviarLoteDespensa.emit();
+  }
+}
