@@ -149,6 +149,10 @@ export class PantryComponent implements OnInit {
   setSoloConsumidos(value: boolean) {
     if (this.soloConsumidos === value) return;
     this.soloConsumidos = value;
+    this.items = [];
+    this.totalCount = 0;
+    this.isLoading = true;
+    this.hasError = false;
     this.list.page = 0;
     this.list.get();
   }
