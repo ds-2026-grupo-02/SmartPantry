@@ -165,12 +165,12 @@
              (click)="viewProductDetail(product)"
              (keydown.enter)="viewProductDetail(product)"
              data-testid="result-card">
-          <div class="bg-light d-flex align-items-center justify-content-center" style="height: 150px; overflow: hidden;">
+          <div class="bg-white border-bottom d-flex align-items-center justify-content-center p-2" style="height: 150px; overflow: hidden;">
             @if (product.imagenUrl) {
             <img [src]="product.imagenUrl"
                  [alt]="getProductName(product)"
-                 class="img-fluid p-2"
-                 style="max-height: 140px; object-fit: contain;"
+                 class="img-fluid"
+                 style="max-height: 135px; width: auto; object-fit: contain;"
                  loading="lazy" />
             } @else {
             <i class="fas fa-image fa-2x text-secondary opacity-50"></i>

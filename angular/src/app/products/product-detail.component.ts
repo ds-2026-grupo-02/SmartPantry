@@ -34,7 +34,7 @@ import { ExternalProductDto } from '../proxy/productos/models';
           <div class="card-body">
             <div class="row g-4 align-items-start">
               <div class="col-12 col-md-4 text-center">
-                <div class="bg-light rounded p-3 d-flex align-items-center justify-content-center" style="min-height: 220px;">
+                <div class="bg-white border rounded p-3 d-flex align-items-center justify-content-center" style="min-height: 220px;">
                   @if (product.imagenUrl) {
                     <img
                       [src]="product.imagenUrl"
