@@ -53,7 +53,7 @@ export class ProductSearchComponent implements OnDestroy {
   private searchSub?: Subscription;
 
   form: FormGroup = this.fb.group({
-    barcode: ['', [Validators.required, Validators.pattern(/^\s*\d{8,14}\s*$/)]],
+    barcode: [''],
     text: ['', [Validators.required, noSoloEspaciosSearchValidator, Validators.maxLength(200)]],
   });
 
