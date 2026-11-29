@@ -97,19 +97,17 @@ public class ProductoAppService :
         return MapToGetOutputDto(producto);
     }
 
+    [AllowAnonymous]
     public async Task<ExternalProductDto?> SearchByBarcodeAsync(SearchProductInputDto input)
     {
-        // 1. Validar el parámetro de entrada
         if (input == null || string.IsNullOrWhiteSpace(input.CodigoBarras))
         {
             throw new UserFriendlyException("El código de barras es requerido para realizar la búsqueda.");
         }
 
-        // 2. Consultar el cliente externo (Open Food Facts API v3)
         var externalProduct = await EjecutarConsultaCatalogoExternoAsync(
             () => _externalProductCatalogClient.GetByBarcodeAsync(input.CodigoBarras.Trim()));
 
-        // 3. Manejo de producto no encontrado (RF-05 / RF-09)
         if (externalProduct == null)
         {
             throw new UserFriendlyException($"No se encontró ningún producto con el código de barras '{input.CodigoBarras}'.");
@@ -118,6 +116,7 @@ public class ProductoAppService :
         return externalProduct;
     }
 
+    [AllowAnonymous]
     public async Task<ResultadoBusquedaCatalogoExternoDto> SearchByTextAsync(BuscarProductoPorTextoInputDto input)
     {
         if (input == null || string.IsNullOrWhiteSpace(input.Texto))

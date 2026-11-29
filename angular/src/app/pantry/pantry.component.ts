@@ -140,7 +140,6 @@ export class PantryComponent implements OnInit {
     return item.nombreProductoEs || item.nombreProductoEn || null;
   }
 
-
   onFechaInput(event: Event) {
     const input = event.target as HTMLInputElement;
     this.fechaInputInvalid = input.validity.badInput;
@@ -151,6 +150,7 @@ export class PantryComponent implements OnInit {
     this.soloConsumidos = value;
     this.items = [];
     this.totalCount = 0;
+    this.list.totalCount = 0;
     this.isLoading = true;
     this.hasError = false;
     this.list.page = 0;
@@ -194,6 +194,8 @@ export class PantryComponent implements OnInit {
         next: (response) => {
           this.items = response.items ?? [];
           this.totalCount = response?.totalCount ?? 0;
+          this.list.totalCount = this.totalCount; // Sincronización requerida para ListService.resetPageWhenUnchanged()
+
           if (!this.soloConsumidos) {
             for (const item of this.items) {
               if (item.id) {
