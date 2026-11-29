@@ -2,6 +2,7 @@
 using System.Threading.Tasks;
 using NSubstitute;
 using Shouldly;
+using SmartPantry.Advertencias;
 using SmartPantry.Productos;
 using Volo.Abp.DependencyInjection;
 using Volo.Abp.Domain.Entities;
@@ -17,6 +18,7 @@ public class NotasPrivadas_Tests
     private readonly IRepository<ItemDespensa, Guid> _itemRepo = Substitute.For<IRepository<ItemDespensa, Guid>>();
     private readonly IRepository<Producto, Guid> _productoRepo = Substitute.For<IRepository<Producto, Guid>>();
     private readonly IRepository<NotaPrivadaDespensa, Guid> _notaRepo = Substitute.For<IRepository<NotaPrivadaDespensa, Guid>>();
+    private readonly IEvaluadorAdvertenciasAlimentarias _evaluadorAdvertencias = Substitute.For<IEvaluadorAdvertenciasAlimentarias>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IGuidGenerator _guidGen = Substitute.For<IGuidGenerator>();
 
@@ -32,7 +34,7 @@ public class NotasPrivadas_Tests
         lazy.LazyGetRequiredService<ICurrentUser>().Returns(_ => _currentUser);
         lazy.LazyGetRequiredService<IGuidGenerator>().Returns(_ => _guidGen);
 
-        return new DespensaAppService(_itemRepo, _productoRepo, _notaRepo)
+        return new DespensaAppService(_itemRepo, _productoRepo, _notaRepo, _evaluadorAdvertencias)
         {
             LazyServiceProvider = lazy
         };
@@ -55,6 +57,7 @@ public class NotasPrivadas_Tests
         nota.ActualizarContenido("Nota editada");
         nota.Contenido.ShouldBe("Nota editada");
     }
+
     [Fact]
     public async Task GuardarNotaPrivadaAsync_Deberia_Insertar_Cuando_No_Existe_Nota()
     {

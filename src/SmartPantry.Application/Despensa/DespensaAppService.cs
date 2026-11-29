@@ -18,14 +18,17 @@ public class DespensaAppService : ApplicationService, IDespensaAppService
     private readonly IRepository<ItemDespensa, Guid> _itemDespensaRepository;
     private readonly IRepository<Producto, Guid> _productoRepository;
     private readonly IRepository<NotaPrivadaDespensa, Guid> _notaPrivadaRepository;
+    private readonly IEvaluadorAdvertenciasAlimentarias _evaluadorAdvertencias;
     public DespensaAppService(
         IRepository<ItemDespensa, Guid> pantryItemRepository,
         IRepository<Producto, Guid> productoRepository,
-        IRepository<NotaPrivadaDespensa, Guid> notaPrivadaRepository)
+        IRepository<NotaPrivadaDespensa, Guid> notaPrivadaRepository,
+        IEvaluadorAdvertenciasAlimentarias evaluadorAdvertencias)
     {
         _itemDespensaRepository = pantryItemRepository;
         _productoRepository = productoRepository;
         _notaPrivadaRepository = notaPrivadaRepository;
+        _evaluadorAdvertencias = evaluadorAdvertencias;
     }
 
     public async Task<PagedResultDto<DespensaDto>> GetListAsync(GetDespensaListInput input)
@@ -90,6 +93,12 @@ public class DespensaAppService : ApplicationService, IDespensaAppService
         dto.NombreProductoEn = producto.NombreEn;
         dto.CantidadProducto = producto.Cantidad;
         dto.EstadoVencimiento = CalcularEstadoVencimiento(dto.FechaVencimiento);
+
+        // Contrastar el producto con las preferencias del usuario (RF-12)
+        dto.Advertencia = await _evaluadorAdvertencias.EvaluarAsync(
+            producto.Ingredientes,
+            producto.Alergenos);
+
         return dto;
     }
 
