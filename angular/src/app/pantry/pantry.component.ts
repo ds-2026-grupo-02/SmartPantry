@@ -150,7 +150,6 @@ export class PantryComponent implements OnInit {
     this.soloConsumidos = value;
     this.items = [];
     this.totalCount = 0;
-    this.list.totalCount = 0;
     this.isLoading = true;
     this.hasError = false;
     this.list.page = 0;
@@ -194,7 +193,12 @@ export class PantryComponent implements OnInit {
         next: (response) => {
           this.items = response.items ?? [];
           this.totalCount = response?.totalCount ?? 0;
-          this.list.totalCount = this.totalCount; // Sincronización requerida para ListService.resetPageWhenUnchanged()
+
+          // Fix sugerido: Evita doble GET manejando el retroceso directamente aquí
+          if (this.items.length === 0 && this.totalCount > 0 && this.list.page > 0) {
+            this.list.page = this.list.page - 1;
+            return;
+          }
 
           if (!this.soloConsumidos) {
             for (const item of this.items) {
