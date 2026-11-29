@@ -237,4 +237,61 @@ describe('ProductSearchComponent', () => {
     expect(productoServiceMock.searchByText).toHaveBeenCalledTimes(2);
     expect(component.state).toBe('results');
   });
+
+  it('debería manejar búsqueda por código de barras no encontrado (state === "empty")', () => {
+    productoServiceMock.searchByBarcode.mockReturnValue(of(null));
+
+    component.setMode('barcode');
+    component.form.patchValue({ barcode: '3017620422003' });
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(component.state).toBe('empty');
+  });
+
+  it('debería limpiar el formulario y restablecer el estado al pulsar clear()', () => {
+    component.form.patchValue({ text: 'nutella' });
+    component.state = 'results';
+    component.results = [{ codigoBarras: '123' }];
+
+    component.clear();
+    fixture.detectChanges();
+
+    expect(component.form.get('text')?.value).toBe('');
+    expect(component.state).toBe('idle');
+    expect(component.results.length).toBe(0);
+  });
+
+  it('debería manejar error genérico sin código del backend', () => {
+    productoServiceMock.searchByText.mockReturnValue(
+      throwError(() => ({
+        error: {
+          error: {
+            message: 'Error de servidor desconocido',
+          },
+        },
+      }))
+    );
+
+    component.form.patchValue({ text: 'test' });
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(component.state).toBe('error');
+    expect(component.errorMessage).toBe('Error de servidor desconocido');
+  });
+
+  it('debería seleccionar el nombre correcto según el idioma (inglés vs español)', () => {
+    const prod: ExternalProductDto = {
+      nombre: 'Nutella EN',
+      nombreEs: 'Nutella ES',
+      codigoBarras: '123',
+    };
+
+    localizationServiceMock.currentLang = 'en';
+    expect(component.getProductName(prod)).toBe('Nutella EN');
+
+    localizationServiceMock.currentLang = 'es';
+    expect(component.getProductName(prod)).toBe('Nutella ES');
+  });
 });

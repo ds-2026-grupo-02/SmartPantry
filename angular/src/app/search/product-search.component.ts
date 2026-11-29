@@ -232,7 +232,10 @@ export class ProductSearchComponent implements OnDestroy {
           this.results = items;
           this.totalResultados = response?.totalResultados ?? items.length;
           this.paginaActual = response?.pagina ?? paginaSegura;
-          this.totalPaginas = response?.totalPaginas ?? (items.length > 0 ? 1 : 0);
+
+          const rawTotalPaginas = response?.totalPaginas ?? (items.length > 0 ? 1 : 0);
+          this.totalPaginas = Math.min(rawTotalPaginas, maxPaginaPermitida);
+
           this.state = items.length === 0 ? 'empty' : 'results';
           this.cdr.detectChanges();
         },
