@@ -17,6 +17,12 @@ public class ProductoDto : EntityDto<Guid>
     public string? NutriScore { get; set; }
     public int? Nova { get; set; }
 
+    /// <summary>
+    /// Contraste del producto con las preferencias del usuario (RF-12). Se completa al consultar,
+    /// crear, actualizar o guardar un producto individual; no en los listados.
+    /// </summary>
+    public SmartPantry.Advertencias.AdvertenciaAlimentariaDto? Advertencia { get; set; }
+
     // Constructor sin parámetros requerido por las herramientas de mapeo
     public ProductoDto() { }
 }

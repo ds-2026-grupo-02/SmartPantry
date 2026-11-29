@@ -1,5 +1,6 @@
 ﻿using NSubstitute;
 using Shouldly;
+using SmartPantry.Advertencias;
 using SmartPantry.Productos;
 using System;
 using System.Collections.Generic;
@@ -31,6 +32,7 @@ public class Vencimiento_Tests
         var itemRepo = Substitute.For<IRepository<ItemDespensa, Guid>>();
         var productoRepo = Substitute.For<IRepository<Producto, Guid>>();
         var notaRepo = Substitute.For<IRepository<NotaPrivadaDespensa, Guid>>();
+        var evaluadorAdvertencias = Substitute.For<IEvaluadorAdvertenciasAlimentarias>();
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsAuthenticated.Returns(true);
@@ -93,7 +95,7 @@ public class Vencimiento_Tests
 
         var lazyProvider = new AbpLazyServiceProvider(serviceProvider);
 
-        var service = new DespensaAppService(itemRepo, productoRepo, notaRepo)
+        var service = new DespensaAppService(itemRepo, productoRepo, notaRepo, evaluadorAdvertencias)
         {
             LazyServiceProvider = lazyProvider
         };
