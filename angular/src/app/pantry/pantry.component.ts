@@ -54,6 +54,25 @@ export function fechaValidaValidator(control: AbstractControl): ValidationErrors
   imports: [CommonModule, ReactiveFormsModule, LocalizationModule, ThemeSharedModule, AlertsComponent],
   providers: [ListService],
   templateUrl: './pantry.component.html',
+  styles: [
+    `
+      .expiration-date-text {
+        display: inline-block;
+        min-width: 72px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .expiration-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 124px;
+        padding: 0.35rem 0.65rem;
+        font-weight: 600;
+        text-align: center;
+      }
+    `,
+  ],
 })
 export class PantryComponent implements OnInit {
   readonly EstadoVencimiento = EstadoVencimiento;
@@ -121,7 +140,6 @@ export class PantryComponent implements OnInit {
     return item.nombreProductoEs || item.nombreProductoEn || null;
   }
 
-
   onFechaInput(event: Event) {
     const input = event.target as HTMLInputElement;
     this.fechaInputInvalid = input.validity.badInput;
@@ -130,6 +148,10 @@ export class PantryComponent implements OnInit {
   setSoloConsumidos(value: boolean) {
     if (this.soloConsumidos === value) return;
     this.soloConsumidos = value;
+    this.items = [];
+    this.totalCount = 0;
+    this.isLoading = true;
+    this.hasError = false;
     this.list.page = 0;
     this.list.get();
   }
@@ -171,6 +193,13 @@ export class PantryComponent implements OnInit {
         next: (response) => {
           this.items = response.items ?? [];
           this.totalCount = response?.totalCount ?? 0;
+
+          // Fix sugerido: Evita doble GET manejando el retroceso directamente aquí
+          if (this.items.length === 0 && this.totalCount > 0 && this.list.page > 0) {
+            this.list.page = this.list.page - 1;
+            return;
+          }
+
           if (!this.soloConsumidos) {
             for (const item of this.items) {
               if (item.id) {

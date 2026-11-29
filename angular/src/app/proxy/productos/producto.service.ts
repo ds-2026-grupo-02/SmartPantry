@@ -1,4 +1,4 @@
-import type { CreateUpdateProductoDto, ExternalProductDto, ProductoDto, SearchProductInputDto } from './models';
+import type { BuscarProductoPorTextoInputDto, CreateUpdateProductoDto, ExternalProductDto, ProductoDto, ResultadoBusquedaCatalogoExternoDto, SearchProductInputDto } from './models';
 import { RestService, Rest } from '@abp/ng.core';
 import type { PagedAndSortedResultRequestDto, PagedResultDto } from '@abp/ng.core';
 import { Injectable, inject } from '@angular/core';
@@ -63,6 +63,16 @@ export class ProductoService {
       method: 'POST',
       headers: { Accept: 'application/json' },
       url: '/api/app/producto/search-by-barcode',
+      body: input,
+    },
+    { apiName: this.apiName,...config });
+  
+
+  searchByText = (input: BuscarProductoPorTextoInputDto, config?: Partial<Rest.Config>) =>
+    this.restService.request<any, ResultadoBusquedaCatalogoExternoDto>({
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      url: '/api/app/producto/search-by-text',
       body: input,
     },
     { apiName: this.apiName,...config });

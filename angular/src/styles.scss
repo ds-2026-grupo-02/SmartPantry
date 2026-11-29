@@ -1,11 +1,9 @@
 /* You can add global styles to this file, and also import other style files */
 
-
 :root {
   --lpx-theme-light-bg: url('assets/images/login/login-bg-img-light.svg');
   --lpx-theme-dim-bg: url('assets/images/login/login-bg-img-dim.svg');
   --lpx-theme-dark-bg: url('assets/images/login/login-bg-img-dark.svg');
-
   --lpx-logo-icon: url('assets/images/logo/icon-lite.svg');
   --lpx-logo-url: var(--lpx-logo-icon);
   --lpx-logo: var(--lpx-logo-icon);
@@ -38,3 +36,85 @@
     background-image: url('assets/images/getting-started/x.svg');
   }
 }
+
+/* Desktop: Sidebar de 72px en reposo, se despliega a 260px en hover acoplando contenido y footer */
+@media (min-width: 992px) {
+  #lpx-wrapper .lpx-content-container {
+    margin-left: 72px !important;
+    width: calc(100% - 72px) !important;
+    transition: margin-left 0.2s ease, width 0.2s ease !important;
+  }
+
+  #lpx-wrapper .lpx-footbar-container {
+    left: 72px !important;
+    width: calc(100% - 72px) !important;
+    transition: left 0.2s ease, width 0.2s ease !important;
+  }
+
+  #lpx-wrapper .lpx-sidebar-container {
+    width: 72px !important;
+    min-width: 72px !important;
+    max-width: 72px !important;
+    overflow: hidden !important;
+    z-index: 1050 !important;
+    transition: width 0.2s ease, min-width 0.2s ease, max-width 0.2s ease !important;
+  }
+
+    #lpx-wrapper .lpx-sidebar-container .lpx-logo-container,
+    #lpx-wrapper .lpx-sidebar-container .lpx-sidebar,
+    #lpx-wrapper .lpx-sidebar-container .lpx-nav {
+      width: 72px !important;
+      min-width: 72px !important;
+      max-width: 72px !important;
+      box-sizing: border-box !important;
+      transition: width 0.2s ease, min-width 0.2s ease, max-width 0.2s ease !important;
+    }
+
+    /* Oculta textos del menú y nombre de la marca en reposo */
+    #lpx-wrapper .lpx-sidebar-container:not(:hover) .hidden-in-hover-trigger,
+    #lpx-wrapper .lpx-sidebar-container:not(:hover) .lpx-brand-name {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+
+    /* En hover: despliega sidebar a 260px y corre el contenido y el footer a la derecha */
+    #lpx-wrapper .lpx-sidebar-container:hover,
+    #lpx-wrapper .lpx-sidebar-container:hover .lpx-logo-container,
+    #lpx-wrapper .lpx-sidebar-container:hover .lpx-sidebar,
+    #lpx-wrapper .lpx-sidebar-container:hover .lpx-nav {
+      width: 260px !important;
+      min-width: 260px !important;
+      max-width: 260px !important;
+    }
+
+    #lpx-wrapper .lpx-sidebar-container:hover {
+      box-shadow: 4px 0 18px rgba(0, 0, 0, 0.3) !important;
+    }
+
+      #lpx-wrapper .lpx-sidebar-container:hover ~ .lpx-content-container {
+        margin-left: 260px !important;
+        width: calc(100% - 260px) !important;
+      }
+
+        #lpx-wrapper .lpx-sidebar-container:hover ~ .lpx-content-container .lpx-footbar-container,
+        #lpx-wrapper .lpx-sidebar-container:hover ~ .lpx-footbar-container {
+          left: 260px !important;
+          width: calc(100% - 260px) !important;
+        }
+
+      #lpx-wrapper .lpx-sidebar-container:hover .hidden-in-hover-trigger,
+      #lpx-wrapper .lpx-sidebar-container:hover .lpx-brand-name {
+        opacity: 1 !important;
+        visibility: visible !important;
+        transition: opacity 0.15s ease 0.05s !important;
+      }
+
+    /* Oculta el botón de toggle dentro del sidebar */
+    #lpx-wrapper .lpx-sidebar-container .lpx-logo-container .lpx-menu-filter,
+    #lpx-wrapper .lpx-sidebar-container .lpx-logo-container > lpx-icon,
+    #lpx-wrapper .lpx-sidebar-container .lpx-logo-container > i {
+      display: none !important;
+    }
+}
+

@@ -287,8 +287,10 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
     private static ExternalProductDto MapearProductoBarcode(OpenFoodFactsProductData product, string barcodeFallback)
     {
         var nombreEn = TrimOrNull(product.ProductNameEn) ?? TrimOrNull(product.ProductName);
-        var ingredientes = TrimOrNull(product.IngredientsTextEs)
+        var ingredientesEs = TrimOrNull(product.IngredientsTextEs)
             ?? TrimOrNull(product.IngredientsTextEn)
+            ?? TrimOrNull(product.IngredientsText);
+        var ingredientesEn = TrimOrNull(product.IngredientsTextEn)
             ?? TrimOrNull(product.IngredientsText);
 
         return new ExternalProductDto
@@ -300,7 +302,8 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
             Marca = TrimOrNull(product.Brands),
             ImagenUrl = TrimOrNull(product.ImageFrontUrl),
             Categorias = NormalizarLista(product.Categories) ?? NormalizarTags(product.CategoriesTags),
-            Ingredientes = ingredientes,
+            Ingredientes = ingredientesEs,
+            IngredientesEn = ingredientesEn,
             Alergenos = NormalizarTags(product.AllergensTags) ?? NormalizarLista(product.Allergens),
             NutriScore = NormalizarNutriScore(product.NutriScoreGrade),
             Nova = NormalizarNova(product.NovaGroup)
@@ -310,8 +313,10 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
     private static ExternalProductDto MapearHitBusqueda(SearchALiciousHit hit)
     {
         var nombreEn = TrimOrNull(hit.ProductNameEn) ?? TrimOrNull(hit.ProductName);
-        var ingredientes = TrimOrNull(hit.IngredientsTextEs)
+        var ingredientesEs = TrimOrNull(hit.IngredientsTextEs)
             ?? TrimOrNull(hit.IngredientsTextEn)
+            ?? TrimOrNull(hit.IngredientsText);
+        var ingredientesEn = TrimOrNull(hit.IngredientsTextEn)
             ?? TrimOrNull(hit.IngredientsText);
 
         return new ExternalProductDto
@@ -323,7 +328,8 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
             Marca = NormalizarTagsDesdeStringOArray(hit.Brands),
             ImagenUrl = TrimOrNull(hit.ImageFrontUrl) ?? TrimOrNull(hit.ImageUrl),
             Categorias = NormalizarTagsDesdeStringOArray(hit.Categories) ?? NormalizarTags(hit.CategoriesTags),
-            Ingredientes = ingredientes,
+            Ingredientes = ingredientesEs,
+            IngredientesEn = ingredientesEn,
             Alergenos = NormalizarTags(hit.AllergensTags) ?? NormalizarTagsDesdeStringOArray(hit.Allergens),
             NutriScore = NormalizarNutriScore(hit.NutriScoreGrade),
             Nova = NormalizarNova(hit.NovaGroup)
