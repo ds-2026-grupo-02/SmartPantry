@@ -258,6 +258,8 @@
     "ProductDetail:Compatibility:DetectedInAllergens": "detected as \"{0}\" in allergens",
     "ProductDetail:Compatibility:DetectedInIngredients": "detected as \"{0}\" in ingredients",
     "ProductDetail:Compatibility:FoundInAllergens": "in allergens",
-    "ProductDetail:Compatibility:FoundInIngredients": "in ingredients"
+    "ProductDetail:Compatibility:FoundInIngredients": "in ingredients",
+    "ProductDetail:Compatibility:ShowDetails": "Show details",
+    "ProductDetail:Compatibility:HideDetails": "Hide details"
   }
 }

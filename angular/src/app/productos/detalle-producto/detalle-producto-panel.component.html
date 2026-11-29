@@ -16,7 +16,8 @@
 
     <span
       *ngIf="producto && !cargando && !errorMensaje"
-      class="badge fs-6 px-3 py-2 border"
+      class="badge badge-origen-con-tooltip fs-6 px-3 py-2 border"
+      tabindex="0"
       data-testid="origen-badge"
       [ngClass]="
         esProveedor
@@ -24,14 +25,19 @@
           : 'bg-success-subtle text-success-emphasis border-success-subtle'
       "
     >
-      <i
-        class="fas me-1"
-        [ngClass]="esProveedor ? 'fa-cloud-download-alt' : 'fa-check-circle'"
-      ></i>
+      <i class="fas me-1" [ngClass]="esProveedor ? 'fa-cloud' : 'fa-hdd'"></i>
       {{
         (esProveedor ? '::ProductDetail:Origin:Provider' : '::ProductDetail:Origin:Internal')
           | abpLocalization
       }}
+      <span class="badge-origen-tooltip" role="tooltip" data-testid="origen-tooltip">
+        {{
+          (esProveedor
+            ? '::ProductDetail:Origin:ProviderHint'
+            : '::ProductDetail:Origin:InternalHint'
+          ) | abpLocalization
+        }}
+      </span>
     </span>
   </div>
 
@@ -58,63 +64,105 @@
 
   <!-- 3. Contenido principal del producto -->
   <ng-container *ngIf="!cargando && !errorMensaje && producto as prod">
-    <!-- Aviso de origen -->
-    <div
-      class="alert py-2 px-3 mb-3 small d-flex align-items-center gap-2"
-      [ngClass]="esProveedor ? 'alert-info' : 'alert-success'"
-    >
-      <i class="fas" [ngClass]="esProveedor ? 'fa-info-circle' : 'fa-database'"></i>
-      <span>
-        {{
-          (esProveedor
-            ? '::ProductDetail:Origin:ProviderHint'
-            : '::ProductDetail:Origin:InternalHint'
-          ) | abpLocalization
-        }}
-      </span>
-    </div>
-
     <!-- Banner de compatibilidad alimentaria (Issue #36) + aviso no médico -->
     <div
       *ngIf="debeMostrarBannerCompatibilidad && prod.compatibilidad as compat"
-      class="alert shadow-sm mb-3"
+      class="alert banner-compatibilidad shadow-sm py-2 px-3 mb-3"
       data-testid="banner-compatibilidad"
-      [ngClass]="claseBannerCompatibilidad"
+      [ngClass]="[
+        claseBannerCompatibilidad,
+        compat.debeMostrarAlerta && compat.coincidenciasAgrupadas.length > 0
+          ? 'banner-desplegable'
+          : ''
+      ]"
+      (click)="onBannerCompatibilidadClick()"
     >
-      <!-- Caso 1: Con advertencias activas -->
+      <!-- Caso 1: Con advertencias activas (compacto con chips + detalle desplegable) -->
       <ng-container *ngIf="compat.debeMostrarAlerta">
-        <h6 class="alert-heading fw-bold mb-2">
-          <i class="fas fa-exclamation-triangle me-2"></i>
-          {{ '::ProductDetail:Compatibility:WarningsTitle' | abpLocalization }}
-        </h6>
-        <ul *ngIf="compat.coincidencias.length > 0" class="mb-2 ps-3" data-testid="lista-coincidencias">
-          <li *ngFor="let c of compat.coincidencias">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <div class="d-flex align-items-center flex-wrap gap-2">
+            <span class="fw-bold small">
+              <i class="fas fa-exclamation-triangle me-1"></i>
+              {{ '::ProductDetail:Compatibility:WarningsTitle' | abpLocalization }}
+            </span>
+
+            <div
+              *ngIf="compat.coincidenciasAgrupadas.length > 0"
+              class="d-flex align-items-center flex-wrap gap-1"
+              data-testid="chips-coincidencias"
+            >
+              <span
+                *ngFor="let grupo of compat.coincidenciasAgrupadas"
+                class="badge border"
+                data-testid="chip-coincidencia"
+                [ngClass]="
+                  grupo.tipoVigilado === 'alergeno'
+                    ? 'bg-warning-subtle text-warning-emphasis border-warning-subtle'
+                    : 'bg-secondary-subtle text-secondary-emphasis'
+                "
+              >
+                {{ grupo.terminoVigilado }}
+              </span>
+            </div>
+          </div>
+
+          <button
+            *ngIf="compat.coincidenciasAgrupadas.length > 0"
+            type="button"
+            class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold text-reset"
+            data-testid="btn-toggle-detalle-compatibilidad"
+            [attr.aria-expanded]="detalleCompatibilidadAbierto"
+            (click)="$event.stopPropagation(); toggleDetalleCompatibilidad()"
+          >
+            {{
+              (detalleCompatibilidadAbierto
+                ? '::ProductDetail:Compatibility:HideDetails'
+                : '::ProductDetail:Compatibility:ShowDetails'
+              ) | abpLocalization
+            }}
+            <i
+              class="fas ms-1"
+              [ngClass]="detalleCompatibilidadAbierto ? 'fa-chevron-up' : 'fa-chevron-down'"
+            ></i>
+          </button>
+        </div>
+
+        <ul
+          *ngIf="detalleCompatibilidadAbierto && compat.coincidenciasAgrupadas.length > 0"
+          class="mb-1 mt-2 ps-3 small"
+          data-testid="lista-coincidencias"
+        >
+          <li *ngFor="let grupo of compat.coincidenciasAgrupadas">
             <strong>
               {{
-                (c.tipoVigilado === 'alergeno'
+                (grupo.tipoVigilado === 'alergeno'
                   ? '::ProductDetail:Compatibility:TypeAllergen'
                   : '::ProductDetail:Compatibility:TypeIngredient'
                 ) | abpLocalization
               }}:
             </strong>
-            {{ c.terminoVigilado }}
-            <span class="small text-muted">
-              (<ng-container *ngIf="c.terminoProductoDifiere; else mismoTerminoTpl">{{
-                (c.origenProducto === 'alergeno'
-                  ? '::ProductDetail:Compatibility:DetectedInAllergens'
-                  : '::ProductDetail:Compatibility:DetectedInIngredients'
-                ) | abpLocalization : c.terminoProducto
-              }}</ng-container>
-              <ng-template #mismoTerminoTpl>{{
-                (c.origenProducto === 'alergeno'
-                  ? '::ProductDetail:Compatibility:FoundInAllergens'
-                  : '::ProductDetail:Compatibility:FoundInIngredients'
-                ) | abpLocalization
-              }}</ng-template>)
+            {{ grupo.terminoVigilado }}
+            <span class="text-muted">
+              →
+              <ng-container *ngFor="let det of grupo.detalles; let last = last">
+                <ng-container *ngIf="det.terminoProductoDifiere; else mismoTerminoTpl">{{
+                  (det.origenProducto === 'alergeno'
+                    ? '::ProductDetail:Compatibility:DetectedInAllergens'
+                    : '::ProductDetail:Compatibility:DetectedInIngredients'
+                  ) | abpLocalization : det.terminoProducto
+                }}</ng-container>
+                <ng-template #mismoTerminoTpl>{{
+                  (det.origenProducto === 'alergeno'
+                    ? '::ProductDetail:Compatibility:FoundInAllergens'
+                    : '::ProductDetail:Compatibility:FoundInIngredients'
+                  ) | abpLocalization
+                }}</ng-template><span *ngIf="!last"> · </span>
+              </ng-container>
             </span>
           </li>
         </ul>
-        <p *ngIf="compat.datosIncompletos" class="mb-2 small" data-testid="nota-datos-incompletos">
+
+        <p *ngIf="compat.datosIncompletos" class="mb-0 mt-1 small" data-testid="nota-datos-incompletos">
           <i class="fas fa-exclamation-circle me-1"></i>
           {{ '::ProductDetail:Compatibility:IncompleteDataNote' | abpLocalization }}
         </p>
@@ -122,17 +170,20 @@
 
       <!-- Caso 2: No verificable por falta de datos -->
       <ng-container *ngIf="!compat.debeMostrarAlerta && compat.estado === 'NoVerificable'">
-        <h6 class="alert-heading fw-bold mb-1" data-testid="estado-no-verificable">
-          <i class="fas fa-question-circle me-2"></i>
-          {{ '::ProductDetail:Compatibility:UnverifiableTitle' | abpLocalization }}
-        </h6>
-        <p class="mb-2 small">
-          {{ '::ProductDetail:Compatibility:UnverifiableDescription' | abpLocalization }}
-        </p>
-        <div *ngIf="!compat.preferenciasConfiguradas" class="mb-2">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <div>
+            <div class="fw-bold small" data-testid="estado-no-verificable">
+              <i class="fas fa-question-circle me-1"></i>
+              {{ '::ProductDetail:Compatibility:UnverifiableTitle' | abpLocalization }}
+            </div>
+            <p class="mb-0 small">
+              {{ '::ProductDetail:Compatibility:UnverifiableDescription' | abpLocalization }}
+            </p>
+          </div>
           <a
+            *ngIf="!compat.preferenciasConfiguradas"
             [routerLink]="['/preferences']"
-            class="btn btn-sm btn-outline-secondary"
+            class="btn btn-sm btn-outline-secondary py-0 px-2"
             data-testid="link-configurar-preferencias"
           >
             <i class="fas fa-sliders-h me-1"></i>
@@ -149,10 +200,10 @@
           compat.preferenciasConfiguradas
         "
       >
-        <h6 class="alert-heading fw-bold mb-2" data-testid="estado-sin-coincidencias">
-          <i class="fas fa-check-circle me-2"></i>
+        <div class="fw-bold small" data-testid="estado-sin-coincidencias">
+          <i class="fas fa-check-circle me-1"></i>
           {{ '::ProductDetail:Compatibility:NoMatchesTitle' | abpLocalization }}
-        </h6>
+        </div>
       </ng-container>
 
       <!-- Caso 4: Sin preferencias configuradas (y datos del producto completos) -->
@@ -163,25 +214,29 @@
           !compat.preferenciasConfiguradas
         "
       >
-        <h6 class="alert-heading fw-bold mb-1" data-testid="estado-sin-preferencias">
-          <i class="fas fa-sliders-h me-2 text-primary"></i>
-          {{ '::ProductDetail:Compatibility:NoPreferencesTitle' | abpLocalization }}
-        </h6>
-        <p class="mb-2 small">
-          {{ '::ProductDetail:Compatibility:NoPreferencesDescription' | abpLocalization }}
-        </p>
-        <a
-          [routerLink]="['/preferences']"
-          class="btn btn-sm btn-outline-primary mb-2"
-          data-testid="link-configurar-preferencias"
-        >
-          <i class="fas fa-sliders-h me-1"></i>
-          {{ '::ProductDetail:Compatibility:ConfigurePreferences' | abpLocalization }}
-        </a>
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <div>
+            <div class="fw-bold small" data-testid="estado-sin-preferencias">
+              <i class="fas fa-sliders-h me-1 text-primary"></i>
+              {{ '::ProductDetail:Compatibility:NoPreferencesTitle' | abpLocalization }}
+            </div>
+            <p class="mb-0 small">
+              {{ '::ProductDetail:Compatibility:NoPreferencesDescription' | abpLocalization }}
+            </p>
+          </div>
+          <a
+            [routerLink]="['/preferences']"
+            class="btn btn-sm btn-outline-primary py-0 px-2"
+            data-testid="link-configurar-preferencias"
+          >
+            <i class="fas fa-sliders-h me-1"></i>
+            {{ '::ProductDetail:Compatibility:ConfigurePreferences' | abpLocalization }}
+          </a>
+        </div>
       </ng-container>
 
-      <!-- Aviso visible obligatorio de que no es un diagnóstico médico -->
-      <div class="small border-top pt-2 mt-2 opacity-75" data-testid="aviso-no-medico">
+      <!-- Aviso discreto obligatorio de que no es un diagnóstico médico -->
+      <div class="banner-aviso-no-medico" data-testid="aviso-no-medico">
         <i class="fas fa-info-circle me-1"></i>
         {{ '::MedicalDisclaimer' | abpLocalization }}
       </div>

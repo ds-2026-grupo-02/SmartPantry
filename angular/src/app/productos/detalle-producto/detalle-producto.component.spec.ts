@@ -168,8 +168,11 @@ describe('DetalleProductoComponent', () => {
       expect(component.producto?.origen).toBe('proveedor');
 
       const el: HTMLElement = fixture.nativeElement;
-      expect(el.querySelector('[data-testid="origen-badge"]')?.textContent).toContain(
-        '::ProductDetail:Origin:Provider'
+      const origenBadge = el.querySelector('[data-testid="origen-badge"]');
+      expect(origenBadge?.textContent).toContain('::ProductDetail:Origin:Provider');
+      expect(origenBadge?.querySelector('.fa-cloud')).toBeTruthy();
+      expect(el.querySelector('[data-testid="origen-tooltip"]')?.textContent).toContain(
+        '::ProductDetail:Origin:ProviderHint'
       );
       expect(el.querySelector('[data-testid="producto-nombre"]')?.textContent).toContain(
         'Gaseosa Cola'
@@ -210,8 +213,11 @@ describe('DetalleProductoComponent', () => {
       expect(component.producto?.origen).toBe('interno');
 
       const el: HTMLElement = fixture.nativeElement;
-      expect(el.querySelector('[data-testid="origen-badge"]')?.textContent).toContain(
-        '::ProductDetail:Origin:Internal'
+      const origenBadge = el.querySelector('[data-testid="origen-badge"]');
+      expect(origenBadge?.textContent).toContain('::ProductDetail:Origin:Internal');
+      expect(origenBadge?.querySelector('.fa-hdd')).toBeTruthy();
+      expect(el.querySelector('[data-testid="origen-tooltip"]')?.textContent).toContain(
+        '::ProductDetail:Origin:InternalHint'
       );
       expect(el.querySelector('[data-testid="estado-producto-guardado"]')).toBeTruthy();
       expect(el.querySelector('[data-testid="btn-guardar-producto"]')).toBeFalsy();
@@ -583,7 +589,7 @@ describe('DetalleProductoComponent', () => {
   // 7. BANNER DE COMPATIBILIDAD ALIMENTARIA (#36)
   // =========================================================================
   describe('Banner de compatibilidad alimentaria (#36)', () => {
-    it('debe mostrar advertencia activa con coincidencias (directa y por equivalencia), nota de datos incompletos y aviso no médico', () => {
+    it('debe agrupar coincidencias repetidas en chips compactos y desplegar el detalle completo al hacer clic', () => {
       mockProductoService.searchByBarcode.mockReturnValue(
         of({
           ...productoExternoCompleto,
@@ -597,6 +603,12 @@ describe('DetalleProductoComponent', () => {
               {
                 tipoVigilado: TipoDatoAlimentario.Alergeno,
                 terminoVigilado: 'Maní',
+                origenProducto: TipoDatoAlimentario.Ingrediente,
+                terminoProducto: 'MANÍ TOSTADO',
+              },
+              {
+                tipoVigilado: TipoDatoAlimentario.Alergeno,
+                terminoVigilado: 'maní',
                 origenProducto: TipoDatoAlimentario.Alergeno,
                 terminoProducto: 'peanuts',
               },
@@ -617,20 +629,42 @@ describe('DetalleProductoComponent', () => {
       expect(banner).toBeTruthy();
       expect(banner?.textContent).toContain('::ProductDetail:Compatibility:WarningsTitle');
 
-      const lista = el.querySelector('[data-testid="lista-coincidencias"]')?.textContent ?? '';
-      expect(lista).toContain('::ProductDetail:Compatibility:TypeAllergen');
-      expect(lista).toContain('Maní');
-      expect(lista).toContain('::ProductDetail:Compatibility:DetectedInAllergens:peanuts');
-      expect(lista).toContain('::ProductDetail:Compatibility:TypeIngredient');
-      expect(lista).toContain('Azúcar');
-      expect(lista).toContain('::ProductDetail:Compatibility:FoundInIngredients');
+      // Debe agrupar las 2 detecciones de "Maní" en 1 solo chip (+ 1 chip para "Azúcar"), mostrando solo el nombre
+      const chips = el.querySelectorAll('[data-testid="chip-coincidencia"]');
+      expect(chips.length).toBe(2);
+      expect(chips[0].textContent?.trim()).toBe('Maní');
+      expect(chips[0].classList.contains('bg-warning-subtle')).toBe(true);
+      expect(chips[1].textContent?.trim()).toBe('Azúcar');
+      expect(chips[1].classList.contains('bg-secondary-subtle')).toBe(true);
 
+      // El detalle empieza colapsado para mantener el banner compacto
+      expect(el.querySelector('[data-testid="lista-coincidencias"]')).toBeFalsy();
       expect(el.querySelector('[data-testid="nota-datos-incompletos"]')?.textContent).toContain(
         '::ProductDetail:Compatibility:IncompleteDataNote'
       );
       expect(el.querySelector('[data-testid="aviso-no-medico"]')?.textContent).toContain(
         '::MedicalDisclaimer'
       );
+
+      // Al hacer clic en cualquier parte del banner, despliega las detecciones agrupadas
+      (banner as HTMLElement).click();
+      fixture.detectChanges();
+
+      const lista = el.querySelector('[data-testid="lista-coincidencias"]')?.textContent ?? '';
+      expect(lista).toContain('::ProductDetail:Compatibility:TypeAllergen');
+      expect(lista).toContain('::ProductDetail:Compatibility:DetectedInIngredients:MANÍ TOSTADO');
+      expect(lista).toContain('::ProductDetail:Compatibility:DetectedInAllergens:peanuts');
+      expect(lista).toContain('::ProductDetail:Compatibility:TypeIngredient');
+      expect(lista).toContain('::ProductDetail:Compatibility:FoundInIngredients');
+
+      // Al hacer clic en el botón "Ocultar detalle", colapsa sin doble disparo
+      const toggleBtn = el.querySelector(
+        '[data-testid="btn-toggle-detalle-compatibilidad"]'
+      ) as HTMLButtonElement | null;
+      expect(toggleBtn).toBeTruthy();
+      toggleBtn?.click();
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="lista-coincidencias"]')).toBeFalsy();
     });
 
     it('no debe mostrar nota de datos incompletos cuando hay advertencias y los datos están completos', () => {
@@ -657,7 +691,7 @@ describe('DetalleProductoComponent', () => {
       fixture.detectChanges();
 
       const el: HTMLElement = fixture.nativeElement;
-      expect(el.querySelector('[data-testid="lista-coincidencias"]')).toBeTruthy();
+      expect(el.querySelectorAll('[data-testid="chip-coincidencia"]').length).toBe(1);
       expect(el.querySelector('[data-testid="nota-datos-incompletos"]')).toBeFalsy();
       expect(el.querySelector('[data-testid="aviso-no-medico"]')?.textContent).toContain(
         '::MedicalDisclaimer'
@@ -790,7 +824,7 @@ describe('DetalleProductoComponent', () => {
 
       const el: HTMLElement = fixture.nativeElement;
       expect(el.querySelector('[data-testid="banner-compatibilidad"]')).toBeTruthy();
-      expect(el.querySelector('[data-testid="lista-coincidencias"]')?.textContent).toContain(
+      expect(el.querySelector('[data-testid="chips-coincidencias"]')?.textContent).toContain(
         'Sulfitos'
       );
       expect(el.querySelector('[data-testid="aviso-no-medico"]')?.textContent).toContain(

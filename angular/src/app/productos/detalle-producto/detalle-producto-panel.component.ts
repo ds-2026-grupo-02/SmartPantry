@@ -52,6 +52,7 @@ export class DetalleProductoPanelComponent implements OnChanges {
 
   imagenCargando = false;
   imagenConError = false;
+  detalleCompatibilidadAbierto = false;
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['producto']) {
@@ -61,7 +62,27 @@ export class DetalleProductoPanelComponent implements OnChanges {
         this.imagenConError = false;
         this.imagenCargando = Boolean(nextUrl);
       }
+
+      const prevCodigo = changes['producto'].previousValue?.codigoBarras ?? null;
+      const nextCodigo = changes['producto'].currentValue?.codigoBarras ?? null;
+      const prevId = changes['producto'].previousValue?.productoId ?? null;
+      const nextId = changes['producto'].currentValue?.productoId ?? null;
+      if (prevCodigo !== nextCodigo || prevId !== nextId) {
+        this.detalleCompatibilidadAbierto = false;
+      }
     }
+  }
+
+  toggleDetalleCompatibilidad(): void {
+    this.detalleCompatibilidadAbierto = !this.detalleCompatibilidadAbierto;
+  }
+
+  onBannerCompatibilidadClick(): void {
+    const compat = this.producto?.compatibilidad;
+    if (!compat?.debeMostrarAlerta || compat.coincidenciasAgrupadas.length === 0) {
+      return;
+    }
+    this.toggleDetalleCompatibilidad();
   }
 
   get nombrePrincipal(): string | null {

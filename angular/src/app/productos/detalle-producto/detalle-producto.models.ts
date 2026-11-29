@@ -21,6 +21,18 @@ export interface CoincidenciaCompatibilidad {
   terminoProductoDifiere: boolean;
 }
 
+export interface DetalleCoincidenciaCompatibilidad {
+  origenProducto: 'alergeno' | 'ingrediente';
+  terminoProducto: string;
+  terminoProductoDifiere: boolean;
+}
+
+export interface CoincidenciaAgrupadaCompatibilidad {
+  tipoVigilado: 'alergeno' | 'ingrediente';
+  terminoVigilado: string;
+  detalles: DetalleCoincidenciaCompatibilidad[];
+}
+
 export interface EvaluacionCompatibilidadViewModel {
   estado: EstadoCompatibilidad;
   mostrarAlertas: boolean;
@@ -28,6 +40,7 @@ export interface EvaluacionCompatibilidadViewModel {
   datosIncompletos: boolean;
   preferenciasConfiguradas: boolean;
   coincidencias: CoincidenciaCompatibilidad[];
+  coincidenciasAgrupadas: CoincidenciaAgrupadaCompatibilidad[];
 }
 
 export interface DetalleProductoViewModel {
@@ -145,6 +158,33 @@ function mapearCoincidencia(dto: CoincidenciaAlimentariaDto): CoincidenciaCompat
   };
 }
 
+function agruparCoincidencias(
+  coincidencias: CoincidenciaCompatibilidad[]
+): CoincidenciaAgrupadaCompatibilidad[] {
+  const mapa = new Map<string, CoincidenciaAgrupadaCompatibilidad>();
+
+  for (const c of coincidencias) {
+    const clave = `${c.tipoVigilado}|${c.terminoVigilado.toLocaleLowerCase()}`;
+    let grupo = mapa.get(clave);
+    if (!grupo) {
+      grupo = {
+        tipoVigilado: c.tipoVigilado,
+        terminoVigilado: c.terminoVigilado,
+        detalles: [],
+      };
+      mapa.set(clave, grupo);
+    }
+
+    grupo.detalles.push({
+      origenProducto: c.origenProducto,
+      terminoProducto: c.terminoProducto,
+      terminoProductoDifiere: c.terminoProductoDifiere,
+    });
+  }
+
+  return Array.from(mapa.values());
+}
+
 export function mapearAdvertenciaAlimentaria(
   dto?: AdvertenciaAlimentariaDto | null
 ): EvaluacionCompatibilidadViewModel | null {
@@ -170,6 +210,7 @@ export function mapearAdvertenciaAlimentaria(
     datosIncompletos: Boolean(dto.datosIncompletos),
     preferenciasConfiguradas: Boolean(dto.preferenciasConfiguradas),
     coincidencias,
+    coincidenciasAgrupadas: agruparCoincidencias(coincidencias),
   };
 }
 
