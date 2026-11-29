@@ -351,4 +351,21 @@ public class ProductoAppServiceTests : SmartPantryEntityFrameworkCoreTestBase
             _productoRepository.AnyAsync(p => p.CodigoBarras == barcode));
         exists.ShouldBeFalse();
     }
+
+    
+
+    [Fact]
+    public async Task SearchByBarcodeAsync_Should_Validate_Input_Requirements()
+    {
+        await Should.ThrowAsync<AbpValidationException>(async () =>
+            await _productoAppService.SearchByBarcodeAsync(null!));
+    }
+
+    [Fact]
+    public async Task SaveFromExternalAsync_Should_Validate_Barcode_Required()
+    {
+        await Should.ThrowAsync<AbpValidationException>(async () =>
+            await _productoAppService.SaveFromExternalAsync(new SearchProductInputDto { CodigoBarras = "" }));
+    }
+
 }

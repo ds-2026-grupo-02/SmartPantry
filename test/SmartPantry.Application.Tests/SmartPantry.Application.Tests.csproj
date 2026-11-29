@@ -14,7 +14,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.CodeCoverage" Version="18.12.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\SmartPantry.Domain.Tests\**\*.cs"
+             Exclude="..\SmartPantry.Domain.Tests\obj\**;..\SmartPantry.Domain.Tests\bin\**;..\SmartPantry.Domain.Tests\SmartPantryDomainTestModule.cs;..\SmartPantry.Domain.Tests\SmartPantryDomainTestBase.cs" />
   </ItemGroup>
 
   <ItemGroup>
