@@ -9,7 +9,10 @@ using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Volo.Abp;
+using Volo.Abp.DependencyInjection;
 using Volo.Abp.Domain.Repositories;
+using Volo.Abp.Guids;
+using Volo.Abp.ObjectMapping;
 using Xunit;
 
 namespace SmartPantry.Productos;
@@ -28,6 +31,88 @@ public class ProductoAppService_ExternalSearch_Tests
         _productoAppService = new ProductoAppService(
         _productoRepositoryMock, _externalClientMock, 
         _evaluadorMock);
+    }
+
+
+    //verifica que no se cree un registro duplicado cuando se intenta guardar nuevamente
+    //un producto que ya fue registrado
+    [Fact]
+    public async Task SaveFromExternalAsync_Deberia_Guardar_Recuperar_Y_No_Duplicar_Por_CodigoBarras()
+    {
+        // Arrange
+        var almacen = new List<Producto>();
+        var barcode = "7791234567890";
+
+        var repoRealSimulado = Substitute.For<IRepository<Producto, Guid>>();
+        var externalClient = Substitute.For<IExternalProductCatalogClient>();
+
+        externalClient.GetByBarcodeAsync(barcode, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<ExternalProductDto?>(new ExternalProductDto
+            {
+                CodigoBarras = barcode,
+                Nombre = "Leche Entera",
+                NombreEs = "Leche Entera",
+                Marca = "La Serenísima"
+            }));
+
+        repoRealSimulado.FirstOrDefaultAsync(
+                Arg.Any<Expression<Func<Producto, bool>>>(),
+                Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var pred = call.Arg<Expression<Func<Producto, bool>>>().Compile();
+                return Task.FromResult(almacen.FirstOrDefault(pred));
+            });
+
+        repoRealSimulado.InsertAsync(Arg.Any<Producto>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var p = call.Arg<Producto>();
+                if (!almacen.Any(x => x.CodigoBarras == p.CodigoBarras))
+                {
+                    almacen.Add(p);
+                }
+                return Task.FromResult(p);
+            });
+
+        var evaluadorAdvertencias = Substitute.For<IEvaluadorAdvertenciasAlimentarias>();
+
+        var guidGenerator = Substitute.For<IGuidGenerator>();
+
+        var objectMapper = Substitute.For<IObjectMapper>();
+        objectMapper.Map<Producto, ProductoDto>(Arg.Any<Producto>())
+            .Returns(call =>
+            {
+                var p = call.Arg<Producto>();
+                return new ProductoDto
+                {
+                    Id = p.Id,
+                    CodigoBarras = p.CodigoBarras,
+                    NombreEs = p.NombreEs,
+                    NombreEn = p.NombreEn,
+                    Marca = p.Marca
+                };
+            });
+
+        guidGenerator.Create().Returns(_ => Guid.NewGuid());
+
+        var serviceProvider = Substitute.For<IServiceProvider>();
+        serviceProvider.GetService(typeof(IGuidGenerator)).Returns(guidGenerator);
+        serviceProvider.GetService(typeof(IObjectMapper)).Returns(objectMapper);
+
+        var service = new ProductoAppService(repoRealSimulado, externalClient, evaluadorAdvertencias)
+        {
+            LazyServiceProvider = new AbpLazyServiceProvider(serviceProvider)
+        };
+
+        // Act: guardar dos veces el mismo código
+        await service.SaveFromExternalAsync(new SearchProductInputDto { CodigoBarras = barcode });
+        await service.SaveFromExternalAsync(new SearchProductInputDto { CodigoBarras = barcode });
+
+        // Assert: solo debe existir un producto con ese código y poder recuperarse
+        var guardadosConCodigo = almacen.Where(x => x.CodigoBarras == barcode).ToList();
+        guardadosConCodigo.Count.ShouldBe(1);
+        guardadosConCodigo[0].NombreEs.ShouldBe("Leche Entera");
     }
 
     [Fact]
