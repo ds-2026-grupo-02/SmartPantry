@@ -189,12 +189,14 @@
     "ProductSearch:PreviousPage": "Anterior",
     "ProductSearch:NextPage": "Siguiente",
     "ProductSearch:Validation:BarcodeRequired": "El código de barras es obligatorio.",
-    "ProductSearch:Validation:BarcodePattern": "El código de barras debe tener entre 4 y 32 dígitos.",
+    "ProductSearch:Validation:BarcodePattern": "El código de barras debe tener entre 8 y 14 dígitos.",
     "ProductSearch:Validation:TextRequired": "El texto de búsqueda es obligatorio.",
     "ProductSearch:Validation:TextMaxLength": "El texto de búsqueda no puede superar los 200 caracteres.",
     "ProductDetail:BackToSearch": "Volver a la búsqueda",
     "ProductDetail:Categories": "Categorías",
     "ProductDetail:Ingredients": "Ingredientes",
-    "ProductDetail:Allergens": "Alérgenos"
+    "ProductDetail:Allergens": "Alérgenos",
+    "Pantry:TotalItems": "Total: {0}",
+    "ProductSearch:PaginationLabel": "Paginación de resultados"
   }
 }

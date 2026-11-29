@@ -186,12 +186,14 @@
     "ProductSearch:PreviousPage": "Previous",
     "ProductSearch:NextPage": "Next",
     "ProductSearch:Validation:BarcodeRequired": "Barcode is required.",
-    "ProductSearch:Validation:BarcodePattern": "Barcode must contain between 4 and 32 digits.",
+    "ProductSearch:Validation:BarcodePattern": "Barcode must contain between 8 and 14 digits.",
     "ProductSearch:Validation:TextRequired": "Search text is required.",
     "ProductSearch:Validation:TextMaxLength": "Search text cannot exceed 200 characters.",
     "ProductDetail:BackToSearch": "Back to search",
     "ProductDetail:Categories": "Categories",
     "ProductDetail:Ingredients": "Ingredients",
-    "ProductDetail:Allergens": "Allergens"
+    "ProductDetail:Allergens": "Allergens",
+    "Pantry:TotalItems": "Total: {0}",
+    "ProductSearch:PaginationLabel": "Results pagination"
   }
 }
