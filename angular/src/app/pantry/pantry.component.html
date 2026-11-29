@@ -48,87 +48,101 @@
 
     <!-- 4. ESTADO DE RESULTADOS -->
     <div *ngIf="!isLoading && !hasError && totalCount > 0" class="w-100">
-      <ngx-datatable default
-                     [rows]="items"
-                     [count]="totalCount"
-                     [list]="list"
-                     [scrollbarH]="false">
-        <ngx-datatable-column [name]="'::Pantry:Product' | abpLocalization"
-                              [sortable]="false">
-          <ng-template let-row="row" ngx-datatable-cell-template>
-            <span *ngIf="getNombreProducto(row) as nombre" class="text-break">{{ nombre }}</span>
-            <span *ngIf="!getNombreProducto(row)" class="text-muted">{{ '::Pantry:WithoutName' | abpLocalization }}</span>
-          </ng-template>
-        </ngx-datatable-column>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 pantry-table">
+          <thead>
+            <tr>
+              <th>{{ '::Pantry:Product' | abpLocalization }}</th>
+              <th>{{ '::Pantry:Quantity' | abpLocalization }}</th>
+              <th>{{ '::Pantry:ExpirationDate' | abpLocalization }}</th>
+              <th>{{ '::Pantry:PrivateNote' | abpLocalization }}</th>
+              <th class="text-end">{{ '::Pantry:Actions' | abpLocalization }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of items">
+              <td>
+                <span *ngIf="getNombreProducto(row) as nombre" class="text-break">{{ nombre }}</span>
+                <span *ngIf="!getNombreProducto(row)" class="text-muted">{{ '::Pantry:WithoutName' | abpLocalization }}</span>
+              </td>
 
-        <ngx-datatable-column [name]="'::Pantry:Quantity' | abpLocalization"
-                              [sortable]="false">
-          <ng-template let-row="row" ngx-datatable-cell-template>
-            <span *ngIf="row.cantidadProducto">{{ row.cantidadProducto }}</span>
-            <span *ngIf="!row.cantidadProducto" class="text-muted">{{ '::Pantry:WithoutQuantity' | abpLocalization }}</span>
-          </ng-template>
-        </ngx-datatable-column>
+              <td class="text-nowrap">
+                <span *ngIf="row.cantidadProducto">{{ row.cantidadProducto }}</span>
+                <span *ngIf="!row.cantidadProducto" class="text-muted">{{ '::Pantry:WithoutQuantity' | abpLocalization }}</span>
+              </td>
 
-        <ngx-datatable-column [name]="'::Pantry:ExpirationDate' | abpLocalization"
-                              [sortable]="false">
-          <ng-template let-row="row" ngx-datatable-cell-template>
-            <div class="d-flex align-items-center flex-wrap gap-2">
-              <span *ngIf="row.fechaVencimiento">{{ row.fechaVencimiento | date:'shortDate' }}</span>
-              <span *ngIf="!row.fechaVencimiento" class="text-muted">{{ '::Pantry:WithoutDate' | abpLocalization }}</span>
+              <td class="text-nowrap">
+                <div class="d-inline-flex align-items-center gap-2">
+                  <span *ngIf="row.fechaVencimiento" class="expiration-date-text">{{ row.fechaVencimiento | date:'dd/MM/yy' }}</span>
+                  <span *ngIf="!row.fechaVencimiento" class="text-muted expiration-date-text">{{ '::Pantry:WithoutDate' | abpLocalization }}</span>
 
-              <span class="badge"
-                    [ngClass]="{
-                  'bg-danger': row.estadoVencimiento === EstadoVencimiento.Vencido,
-                  'bg-warning text-dark': row.estadoVencimiento === EstadoVencimiento.ProximoAVencer,
-                  'bg-success': row.estadoVencimiento === EstadoVencimiento.Vigente,
-                  'bg-secondary': row.estadoVencimiento === EstadoVencimiento.SinFecha || row.estadoVencimiento == null
-                }">
-                <ng-container [ngSwitch]="row.estadoVencimiento">
-                  <span *ngSwitchCase="EstadoVencimiento.Vencido">{{ '::Pantry:Status:Expired' | abpLocalization }}</span>
-                  <span *ngSwitchCase="EstadoVencimiento.ProximoAVencer">{{ '::Pantry:Status:ExpiringSoon' | abpLocalization }}</span>
-                  <span *ngSwitchCase="EstadoVencimiento.Vigente">{{ '::Pantry:Status:Valid' | abpLocalization }}</span>
-                  <span *ngSwitchDefault>{{ '::Pantry:Status:NoDate' | abpLocalization }}</span>
-                </ng-container>
-              </span>
-            </div>
-          </ng-template>
-        </ngx-datatable-column>
+                  <span class="badge expiration-badge"
+                        [ngClass]="{
+                      'bg-danger': row.estadoVencimiento === EstadoVencimiento.Vencido,
+                      'bg-warning text-dark': row.estadoVencimiento === EstadoVencimiento.ProximoAVencer,
+                      'bg-success': row.estadoVencimiento === EstadoVencimiento.Vigente,
+                      'bg-secondary': row.estadoVencimiento === EstadoVencimiento.SinFecha || row.estadoVencimiento == null
+                    }">
+                    <ng-container [ngSwitch]="row.estadoVencimiento">
+                      <span *ngSwitchCase="EstadoVencimiento.Vencido">{{ '::Pantry:Status:Expired' | abpLocalization }}</span>
+                      <span *ngSwitchCase="EstadoVencimiento.ProximoAVencer">{{ '::Pantry:Status:ExpiringSoon' | abpLocalization }}</span>
+                      <span *ngSwitchCase="EstadoVencimiento.Vigente">{{ '::Pantry:Status:Valid' | abpLocalization }}</span>
+                      <span *ngSwitchDefault>{{ '::Pantry:Status:NoDate' | abpLocalization }}</span>
+                    </ng-container>
+                  </span>
+                </div>
+              </td>
 
-        <ngx-datatable-column [name]="'::Pantry:PrivateNote' | abpLocalization"
-                              [sortable]="false">
-          <ng-template let-row="row" ngx-datatable-cell-template>
-            <button type="button"
-                    class="btn btn-sm btn-outline-secondary"
-                    (click)="openNotaModal(row)">
-              <i class="fas fa-sticky-note me-1"></i>
-              {{ '::Pantry:Note' | abpLocalization }}
-            </button>
-          </ng-template>
-        </ngx-datatable-column>
-
-        <ngx-datatable-column [name]="'::Pantry:Actions' | abpLocalization"
-                              [sortable]="false">
-          <ng-template let-row="row" ngx-datatable-cell-template>
-            <div class="d-flex flex-wrap gap-1">
-              <ng-container *ngIf="!soloConsumidos">
-                <button class="btn btn-sm btn-primary" (click)="openEditModal(row)">
-                  {{ '::Pantry:Edit' | abpLocalization }}
+              <td class="text-nowrap">
+                <button type="button"
+                        class="btn btn-sm btn-outline-secondary"
+                        (click)="openNotaModal(row)">
+                  <i class="fas fa-sticky-note me-1"></i>
+                  {{ '::Pantry:Note' | abpLocalization }}
                 </button>
-                <button class="btn btn-sm btn-success"
-                        *ngIf="row.id"
-                        (click)="marcarConsumido(row.id)">
-                  {{ '::Pantry:Consume' | abpLocalization }}
-                </button>
-              </ng-container>
-              <button class="btn btn-sm btn-danger"
-                      *ngIf="row.id"
-                      (click)="deleteItem(row.id)">
-                {{ '::Pantry:Delete' | abpLocalization }}
-              </button>
-            </div>
-          </ng-template>
-        </ngx-datatable-column>
-      </ngx-datatable>
+              </td>
+
+              <td class="text-end text-nowrap">
+                <div class="d-inline-flex align-items-center gap-1">
+                  <ng-container *ngIf="!soloConsumidos">
+                    <button class="btn btn-sm btn-primary" (click)="openEditModal(row)">
+                      {{ '::Pantry:Edit' | abpLocalization }}
+                    </button>
+                    <button class="btn btn-sm btn-success"
+                            *ngIf="row.id"
+                            (click)="marcarConsumido(row.id)">
+                      {{ '::Pantry:Consume' | abpLocalization }}
+                    </button>
+                  </ng-container>
+                  <button class="btn btn-sm btn-danger"
+                          *ngIf="row.id"
+                          (click)="deleteItem(row.id)">
+                    {{ '::Pantry:Delete' | abpLocalization }}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-3 border-top mt-2 text-muted small">
+        <span>{{ totalCount }} Total</span>
+        <div class="btn-group btn-group-sm" *ngIf="totalCount > list.maxResultCount">
+          <button type="button"
+                  class="btn btn-outline-secondary"
+                  [disabled]="list.page === 0"
+                  (click)="list.page = list.page - 1; list.get()">
+            ‹
+          </button>
+          <button type="button"
+                  class="btn btn-outline-secondary"
+                  [disabled]="(list.page + 1) * list.maxResultCount >= totalCount"
+                  (click)="list.page = list.page + 1; list.get()">
+            ›
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 </div>

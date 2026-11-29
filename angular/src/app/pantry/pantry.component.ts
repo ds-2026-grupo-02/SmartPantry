@@ -54,6 +54,25 @@ export function fechaValidaValidator(control: AbstractControl): ValidationErrors
   imports: [CommonModule, ReactiveFormsModule, LocalizationModule, ThemeSharedModule, AlertsComponent],
   providers: [ListService],
   templateUrl: './pantry.component.html',
+  styles: [
+    `
+      .expiration-date-text {
+        display: inline-block;
+        min-width: 72px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .expiration-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 124px;
+        padding: 0.35rem 0.65rem;
+        font-weight: 600;
+        text-align: center;
+      }
+    `,
+  ],
 })
 export class PantryComponent implements OnInit {
   readonly EstadoVencimiento = EstadoVencimiento;

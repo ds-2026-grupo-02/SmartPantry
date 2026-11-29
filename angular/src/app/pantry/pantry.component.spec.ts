@@ -272,8 +272,9 @@ describe('PantryComponent', () => {
       fixture.detectChanges();
 
       const element: HTMLElement = fixture.nativeElement;
-      const datatable = element.querySelector('ngx-datatable');
-      expect(datatable).toBeTruthy();
+      const table = element.querySelector('table.pantry-table');
+      expect(table).toBeTruthy();
+
       expect(component.items.length).toBe(2);
     });
 
