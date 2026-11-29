@@ -25,7 +25,6 @@ public class ProductoAppService_ExternalSearch_Tests
         _externalClientMock = Substitute.For<IExternalProductCatalogClient>();
         _productoRepositoryMock = Substitute.For<IRepository<Producto, Guid>>();
         _evaluadorMock = Substitute.For<IEvaluadorAdvertenciasAlimentarias>();
-        _evaluadorMock = Substitute.For<IEvaluadorAdvertenciasAlimentarias>();
         _productoAppService = new ProductoAppService(
         _productoRepositoryMock, _externalClientMock, 
         _evaluadorMock);
@@ -70,26 +69,26 @@ public class ProductoAppService_ExternalSearch_Tests
     }
 
     [Fact]
-public async Task SearchByBarcodeAsync_Deberia_Adjuntar_La_Advertencia_Alimentaria_Del_Evaluador()
-{
-    var barcode = "3017620422003";
-    var externo = new ExternalProductDto
+    public async Task SearchByBarcodeAsync_Deberia_Adjuntar_La_Advertencia_Alimentaria_Del_Evaluador()
     {
-        CodigoBarras = barcode,
-        Nombre = "Nutella",
-        Ingredientes = "Azúcar, leche",
-        Alergenos = "milk"
-    };
-    var esperada = new AdvertenciaAlimentariaDto { Estado = EstadoAdvertenciaAlimentaria.ConAdvertencias };
+        var barcode = "3017620422003";
+        var externo = new ExternalProductDto
+        {
+            CodigoBarras = barcode,
+            Nombre = "Nutella",
+            Ingredientes = "Azúcar, leche",
+            Alergenos = "milk"
+        };
+        var esperada = new AdvertenciaAlimentariaDto { Estado = EstadoAdvertenciaAlimentaria.ConAdvertencias };
 
-    _externalClientMock.GetByBarcodeAsync(barcode).Returns(Task.FromResult<ExternalProductDto?>(externo));
-    _evaluadorMock.EvaluarAsync("Azúcar, leche", "milk").Returns(Task.FromResult(esperada));
+        _externalClientMock.GetByBarcodeAsync(barcode).Returns(Task.FromResult<ExternalProductDto?>(externo));
+        _evaluadorMock.EvaluarAsync("Azúcar, leche", "milk").Returns(Task.FromResult(esperada));
 
-    var result = await _productoAppService.SearchByBarcodeAsync(new SearchProductInputDto { CodigoBarras = barcode });
+        var result = await _productoAppService.SearchByBarcodeAsync(new SearchProductInputDto { CodigoBarras = barcode });
 
-    result.ShouldNotBeNull();
-    result!.Advertencia.ShouldBeSameAs(esperada);
-}
+        result.ShouldNotBeNull();
+        result!.Advertencia.ShouldBeSameAs(esperada);
+    }
 
     [Fact]
     public async Task SearchByBarcodeAsync_Deberia_Lanzar_UserFriendlyException_Cuando_Producto_No_Existe()

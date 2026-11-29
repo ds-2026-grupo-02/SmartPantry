@@ -22,8 +22,9 @@ public class ValidadorAdvertenciasAlimentarias : ITransientDependency
         IEnumerable<string?>? alergenosVigilados,
         IEnumerable<string?>? ingredientesVigilados)
     {
-        var terminosIngredientes = NormalizadorTerminos.SepararTerminos(producto?.Ingredientes);
-        var terminosAlergenos = NormalizadorTerminos.SepararTerminos(producto?.Alergenos);
+        // Cada término se normaliza y analiza una sola vez, antes de cruzar las listas.
+        var terminosIngredientes = AnalizarTerminos(NormalizadorTerminos.SepararTerminos(producto?.Ingredientes));
+        var terminosAlergenos = AnalizarTerminos(NormalizadorTerminos.SepararTerminos(producto?.Alergenos));
 
         var vigiladosAlergenos = DepurarVigilados(alergenosVigilados);
         var vigiladosIngredientes = DepurarVigilados(ingredientesVigilados);
@@ -81,11 +82,16 @@ public class ValidadorAdvertenciasAlimentarias : ITransientDependency
             preferencia?.Ingredientes.Select(i => i.Nombre));
     }
 
+    private static IReadOnlyList<TerminoAnalizado> AnalizarTerminos(IEnumerable<string> terminos)
+    {
+        return terminos.Select(t => EquivalenciasAlergenos.Analizar(t)).ToList();
+    }
+
     private static void Comparar(
         TipoDatoAlimentario tipoVigilado,
-        IReadOnlyList<string> vigilados,
-        IReadOnlyList<string> terminosIngredientes,
-        IReadOnlyList<string> terminosAlergenos,
+        IReadOnlyList<TerminoAnalizado> vigilados,
+        IReadOnlyList<TerminoAnalizado> terminosIngredientes,
+        IReadOnlyList<TerminoAnalizado> terminosAlergenos,
         List<CoincidenciaAlimentaria> coincidencias,
         HashSet<string> vistas)
     {
@@ -103,9 +109,9 @@ public class ValidadorAdvertenciasAlimentarias : ITransientDependency
 
     private static void CompararConOrigen(
         TipoDatoAlimentario tipoVigilado,
-        string vigilado,
+        TerminoAnalizado vigilado,
         TipoDatoAlimentario origen,
-        IReadOnlyList<string> terminosProducto,
+        IReadOnlyList<TerminoAnalizado> terminosProducto,
         List<CoincidenciaAlimentaria> coincidencias,
         HashSet<string> vistas)
     {
@@ -116,24 +122,28 @@ public class ValidadorAdvertenciasAlimentarias : ITransientDependency
                 continue;
             }
 
-            var clave = $"{tipoVigilado}|{NormalizadorTerminos.Normalizar(vigilado)}|{origen}|{NormalizadorTerminos.Normalizar(termino)}";
+            var clave = $"{tipoVigilado}|{vigilado.Normalizado}|{origen}|{termino.Normalizado}";
 
             if (vistas.Add(clave))
             {
-                coincidencias.Add(new CoincidenciaAlimentaria(tipoVigilado, vigilado, origen, termino));
+                coincidencias.Add(new CoincidenciaAlimentaria(
+                    tipoVigilado,
+                    vigilado.Original,
+                    origen,
+                    termino.Original));
             }
         }
     }
 
-    private static bool Coincide(string terminoProducto, string terminoVigilado)
+    private static bool Coincide(TerminoAnalizado producto, TerminoAnalizado vigilado)
     {
-        return NormalizadorTerminos.ContieneComoPalabras(terminoProducto, terminoVigilado)
-            || EquivalenciasAlergenos.Equivalentes(terminoVigilado, terminoProducto);
+        return NormalizadorTerminos.ContienePalabras(producto.Tokens, vigilado.Tokens)
+            || EquivalenciasAlergenos.Equivalentes(vigilado, producto);
     }
 
-    private static IReadOnlyList<string> DepurarVigilados(IEnumerable<string?>? valores)
+    private static IReadOnlyList<TerminoAnalizado> DepurarVigilados(IEnumerable<string?>? valores)
     {
-        var resultado = new List<string>();
+        var resultado = new List<TerminoAnalizado>();
 
         if (valores == null)
         {
@@ -144,16 +154,16 @@ public class ValidadorAdvertenciasAlimentarias : ITransientDependency
 
         foreach (var valor in valores)
         {
-            var normalizado = NormalizadorTerminos.Normalizar(valor);
+            var analizado = EquivalenciasAlergenos.Analizar(valor);
 
-            if (normalizado.Length == 0)
+            if (analizado.Normalizado.Length == 0)
             {
                 continue;
             }
 
-            if (vistos.Add(normalizado))
+            if (vistos.Add(analizado.Normalizado))
             {
-                resultado.Add(valor!.Trim());
+                resultado.Add(analizado);
             }
         }
 

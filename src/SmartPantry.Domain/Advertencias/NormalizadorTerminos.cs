@@ -108,9 +108,15 @@ public static class NormalizadorTerminos
     /// </summary>
     public static bool ContieneComoPalabras(string? terminoProducto, string? terminoVigilado)
     {
-        var producto = Tokenizar(terminoProducto);
-        var vigilado = Tokenizar(terminoVigilado);
+        return ContienePalabras(Tokenizar(terminoProducto), Tokenizar(terminoVigilado));
+    }
 
+    /// <summary>
+    /// Igual que <see cref="ContieneComoPalabras(string?, string?)"/>, pero sobre palabras ya
+    /// normalizadas, para no repetir la normalización cuando se comparan muchos pares.
+    /// </summary>
+    public static bool ContienePalabras(IReadOnlyList<string> producto, IReadOnlyList<string> vigilado)
+    {
         if (producto.Count == 0 || vigilado.Count == 0 || vigilado.Count > producto.Count)
         {
             return false;

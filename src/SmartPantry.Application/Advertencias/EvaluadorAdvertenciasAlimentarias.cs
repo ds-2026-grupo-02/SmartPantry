@@ -41,11 +41,13 @@ public class EvaluadorAdvertenciasAlimentarias : IEvaluadorAdvertenciasAlimentar
 
         // Sin preferencias guardadas se asume el valor por defecto (true), igual que PreferenciaAppService.
         var mostrarAlertas = preferencia?.MostrarAlertas ?? true;
+        var hayAdvertencias = resultado.Estado == EstadoAdvertenciaAlimentaria.ConAdvertencias;
 
         return new AdvertenciaAlimentariaDto
         {
             Estado = resultado.Estado,
             MostrarAlertas = mostrarAlertas,
+            DebeMostrarAlerta = mostrarAlertas && hayAdvertencias,
             DatosIncompletos = resultado.DatosIncompletos,
             PreferenciasConfiguradas = resultado.PreferenciasConfiguradas,
             Coincidencias = mostrarAlertas

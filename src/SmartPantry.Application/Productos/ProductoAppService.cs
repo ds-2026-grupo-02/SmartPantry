@@ -98,7 +98,16 @@ public class ProductoAppService :
 
         await _productoRepository.UpdateAsync(producto, autoSave: true);
 
-        return MapToGetOutputDto(producto);
+        // Se recalcula con los ingredientes y alérgenos recién modificados (RF-12)
+        return await MapearConAdvertenciaAsync(producto);
+    }
+
+    public override async Task<ProductoDto> GetAsync(Guid id)
+    {
+        // Abrir el detalle de un producto ya guardado también aplica la regla (RF-12)
+        var dto = await base.GetAsync(id);
+        dto.Advertencia = await _evaluadorAdvertencias.EvaluarAsync(dto.Ingredientes, dto.Alergenos);
+        return dto;
     }
 
     public async Task<ExternalProductDto?> SearchByBarcodeAsync(SearchProductInputDto input)
