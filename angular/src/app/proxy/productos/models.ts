@@ -1,5 +1,12 @@
 import type { EntityDto } from '@abp/ng.core';
 
+export interface BuscarProductoPorTextoInputDto {
+  texto: string;
+  pagina?: number;
+  tamanioPagina?: number;
+  idiomas?: string[] | null;
+}
+
 export interface CreateUpdateProductoDto {
   nombreEs?: string | null;
   nombreEn?: string | null;
@@ -23,6 +30,7 @@ export interface ExternalProductDto {
   codigoBarras?: string | null;
   categorias?: string | null;
   ingredientes?: string | null;
+  ingredientesEn?: string | null;
   alergenos?: string | null;
   nutriScore?: string | null;
   nova?: number | null;
@@ -40,6 +48,14 @@ export interface ProductoDto extends EntityDto<string> {
   alergenos?: string | null;
   nutriScore?: string | null;
   nova?: number | null;
+}
+
+export interface ResultadoBusquedaCatalogoExternoDto {
+  items?: ExternalProductDto[];
+  totalResultados?: number;
+  pagina?: number;
+  tamanioPagina?: number;
+  totalPaginas?: number;
 }
 
 export interface SearchProductInputDto {

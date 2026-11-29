@@ -1,0 +1,253 @@
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import {
+  AbstractControl,
+  FormBuilder,
+  FormGroup,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
+import { Router } from '@angular/router';
+import { LocalizationModule, LocalizationService } from '@abp/ng.core';
+import { ProductoService } from '../proxy/productos/producto.service';
+import { ExternalProductDto } from '../proxy/productos/models';
+
+export type SearchMode = 'barcode' | 'text';
+export type SearchViewState = 'idle' | 'loading' | 'results' | 'empty' | 'error';
+
+export function noSoloEspaciosSearchValidator(control: AbstractControl): ValidationErrors | null {
+  const value = control.value;
+  if (typeof value === 'string' && value.length > 0 && value.trim().length === 0) {
+    return { soloEspacios: true };
+  }
+  return null;
+}
+
+@Component({
+  selector: 'app-product-search',
+  standalone: true,
+  imports: [CommonModule, ReactiveFormsModule, LocalizationModule],
+  templateUrl: './product-search.component.html',
+})
+export class ProductSearchComponent {
+  private readonly fb = inject(FormBuilder);
+  private readonly productoService = inject(ProductoService);
+  private readonly localizationService = inject(LocalizationService);
+  private readonly router = inject(Router);
+  private readonly cdr = inject(ChangeDetectorRef);
+
+  readonly pageSize = 12;
+
+  mode: SearchMode = 'text';
+  state: SearchViewState = 'idle';
+  errorMessage: string | null = null;
+
+  results: ExternalProductDto[] = [];
+  totalResultados = 0;
+  paginaActual = 1;
+  totalPaginas = 0;
+
+  form: FormGroup = this.fb.group({
+    barcode: [''],
+    text: ['', [Validators.required, noSoloEspaciosSearchValidator, Validators.maxLength(200)]],
+  });
+
+  private lastExecutedSearch: (() => void) | null = null;
+
+  get activeControl(): AbstractControl {
+    return this.mode === 'barcode' ? this.form.controls['barcode'] : this.form.controls['text'];
+  }
+
+  setMode(newMode: SearchMode): void {
+    if (this.mode === newMode) {
+      return;
+    }
+
+    this.mode = newMode;
+    this.errorMessage = null;
+    this.state = 'idle';
+    this.results = [];
+    this.totalResultados = 0;
+    this.paginaActual = 1;
+    this.totalPaginas = 0;
+    this.lastExecutedSearch = null;
+
+    const barcodeCtrl = this.form.controls['barcode'];
+    const textCtrl = this.form.controls['text'];
+
+    if (newMode === 'barcode') {
+      textCtrl.clearValidators();
+      barcodeCtrl.setValidators([Validators.required, Validators.pattern(/^\d{4,32}$/)]);
+    } else {
+      barcodeCtrl.clearValidators();
+      textCtrl.setValidators([
+        Validators.required,
+        noSoloEspaciosSearchValidator,
+        Validators.maxLength(200),
+      ]);
+    }
+
+    barcodeCtrl.updateValueAndValidity();
+    textCtrl.updateValueAndValidity();
+  }
+
+  onSubmit(): void {
+    this.activeControl.markAsTouched();
+    if (this.activeControl.invalid) {
+      return;
+    }
+
+    if (this.mode === 'barcode') {
+      const barcode = (this.form.value.barcode || '').trim();
+      this.executeBarcodeSearch(barcode);
+    } else {
+      const text = (this.form.value.text || '').trim();
+      this.executeTextSearch(text, 1);
+    }
+  }
+
+  retry(): void {
+    if (this.lastExecutedSearch) {
+      this.lastExecutedSearch();
+    } else {
+      this.onSubmit();
+    }
+  }
+
+  clear(): void {
+    this.form.reset({ barcode: '', text: '' });
+    this.results = [];
+    this.totalResultados = 0;
+    this.paginaActual = 1;
+    this.totalPaginas = 0;
+    this.errorMessage = null;
+    this.state = 'idle';
+    this.lastExecutedSearch = null;
+  }
+
+  goToPage(page: number): void {
+    if (page < 1 || page > this.totalPaginas || page === this.paginaActual || this.state === 'loading') {
+      return;
+    }
+
+    const text = (this.form.value.text || '').trim();
+    if (!text) {
+      return;
+    }
+
+    this.executeTextSearch(text, page);
+  }
+
+  viewProductDetail(product: ExternalProductDto): void {
+    const barcode = (product.codigoBarras || '').trim();
+    if (!barcode) {
+      return;
+    }
+
+    this.router.navigate(['/products', barcode], {
+      state: { product },
+    });
+  }
+
+  getProductName(product: ExternalProductDto): string {
+    const lang = (this.localizationService.currentLang || '').toLowerCase();
+    if (lang.startsWith('en')) {
+      return product.nombre || product.nombreEs || product.codigoBarras || '';
+    }
+    return product.nombreEs || product.nombre || product.codigoBarras || '';
+  }
+
+  private executeBarcodeSearch(barcode: string): void {
+    this.lastExecutedSearch = () => this.executeBarcodeSearch(barcode);
+    this.state = 'loading';
+    this.errorMessage = null;
+
+    this.productoService
+      .searchByBarcode({ codigoBarras: barcode }, { skipHandleError: true })
+      .subscribe({
+        next: (product) => {
+          if (!product) {
+            this.results = [];
+            this.state = 'empty';
+            this.cdr.detectChanges();
+            return;
+          }
+
+          this.results = [product];
+          this.totalResultados = 1;
+          this.paginaActual = 1;
+          this.totalPaginas = 1;
+          this.state = 'results';
+          this.cdr.detectChanges();
+
+          this.viewProductDetail(product);
+        },
+        error: (err) => {
+          this.handleSearchError(err, true);
+        },
+      });
+  }
+
+  private executeTextSearch(texto: string, pagina: number): void {
+    this.lastExecutedSearch = () => this.executeTextSearch(texto, pagina);
+    this.state = 'loading';
+    this.errorMessage = null;
+
+    const currentLang = (this.localizationService.currentLang || '').toLowerCase();
+    const idiomas = currentLang.startsWith('en') ? ['en', 'es'] : ['es', 'en'];
+
+    this.productoService
+      .searchByText(
+        {
+          texto,
+          pagina,
+          tamanioPagina: this.pageSize,
+          idiomas,
+        },
+        { skipHandleError: true }
+      )
+      .subscribe({
+        next: (response) => {
+          const items = response?.items ?? [];
+          this.results = items;
+          this.totalResultados = response?.totalResultados ?? items.length;
+          this.paginaActual = response?.pagina ?? pagina;
+          this.totalPaginas = response?.totalPaginas ?? (items.length > 0 ? 1 : 0);
+          this.state = items.length === 0 ? 'empty' : 'results';
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          this.handleSearchError(err, false);
+        },
+      });
+  }
+
+  private handleSearchError(err: any, isBarcode: boolean): void {
+    const backendError = err?.error?.error;
+    const code: string | undefined = backendError?.code;
+    const message: string | undefined = backendError?.message;
+
+    // En búsqueda por código de barras, el backend lanza UserFriendlyException sin código cuando no existe
+    if (isBarcode && !code && message && message.toLowerCase().includes('no se encontró')) {
+      this.results = [];
+      this.state = 'empty';
+      this.cdr.detectChanges();
+      return;
+    }
+
+    if (code) {
+      const localizedByCode = this.localizationService.instant(`::${code}`);
+      this.errorMessage =
+        localizedByCode && localizedByCode !== `::${code}`
+          ? localizedByCode
+          : message || this.localizationService.instant('::ProductSearch:ErrorGeneric');
+    } else {
+      this.errorMessage =
+        message || this.localizationService.instant('::ProductSearch:ErrorGeneric');
+    }
+
+    this.state = 'error';
+    this.cdr.detectChanges();
+  }
+}

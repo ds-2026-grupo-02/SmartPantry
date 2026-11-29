@@ -30,7 +30,8 @@ export const APP_ROUTES: Routes = [
   },
   {
     path: 'search',
-    loadComponent: () => import('./home/home.component').then(c => c.HomeComponent),
+    loadComponent: () =>
+      import('./search/product-search.component').then(c => c.ProductSearchComponent),
   },
   {
     path: 'preferences',
@@ -41,5 +42,10 @@ export const APP_ROUTES: Routes = [
     path: 'alerts',
     loadComponent: () => import('./alertas/alerts.component').then(c => c.AlertsComponent),
     canActivate: [authGuard],
+  },
+  {
+    path: 'products/:barcode',
+    loadComponent: () =>
+      import('./products/product-detail.component').then(c => c.ProductDetailComponent),
   },
 ];
