@@ -250,6 +250,14 @@
     "ProductDetail:Compatibility:UnverifiableTitle": "Not verifiable due to missing data",
     "ProductDetail:Compatibility:UnverifiableDescription": "Ingredients and/or allergens are missing; compatibility with your preferences cannot be verified.",
     "ProductDetail:Compatibility:TypeAllergen": "Allergen",
-    "ProductDetail:Compatibility:TypeIngredient": "Ingredient"
+    "ProductDetail:Compatibility:TypeIngredient": "Ingredient",
+    "ProductDetail:Compatibility:NoPreferencesTitle": "No dietary preferences configured",
+    "ProductDetail:Compatibility:NoPreferencesDescription": "Configure allergens or ingredients to watch to receive personalized warnings for this product.",
+    "ProductDetail:Compatibility:ConfigurePreferences": "Configure preferences",
+    "ProductDetail:Compatibility:IncompleteDataNote": "In addition, this product does not report complete ingredients and/or allergens; other undetectable matches may exist.",
+    "ProductDetail:Compatibility:DetectedInAllergens": "detected as \"{0}\" in allergens",
+    "ProductDetail:Compatibility:DetectedInIngredients": "detected as \"{0}\" in ingredients",
+    "ProductDetail:Compatibility:FoundInAllergens": "in allergens",
+    "ProductDetail:Compatibility:FoundInIngredients": "in ingredients"
   }
 }

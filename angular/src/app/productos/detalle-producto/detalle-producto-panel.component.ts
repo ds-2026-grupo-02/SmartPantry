@@ -8,6 +8,7 @@ import {
   inject,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterModule } from '@angular/router';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { LocalizationPipe, LocalizationService } from '@abp/ng.core';
 import {
@@ -21,7 +22,7 @@ import {
 @Component({
   selector: 'app-detalle-producto-panel',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, LocalizationPipe],
+  imports: [CommonModule, RouterModule, ReactiveFormsModule, LocalizationPipe],
   templateUrl: './detalle-producto-panel.component.html',
   styleUrls: ['./detalle-producto-panel.component.scss'],
 })
@@ -96,6 +97,27 @@ export class DetalleProductoPanelComponent implements OnChanges {
 
   get esProveedor(): boolean {
     return this.producto?.origen === 'proveedor';
+  }
+
+  get debeMostrarBannerCompatibilidad(): boolean {
+    return Boolean(this.producto?.compatibilidad?.mostrarAlertas);
+  }
+
+  get claseBannerCompatibilidad(): string {
+    const compat = this.producto?.compatibilidad;
+    if (!compat) {
+      return 'alert-light border';
+    }
+    if (compat.debeMostrarAlerta) {
+      return 'alert-warning border-warning';
+    }
+    if (compat.estado === 'NoVerificable') {
+      return 'alert-secondary border-secondary';
+    }
+    if (compat.estado === 'SinCoincidenciasDetectadas' && compat.preferenciasConfiguradas) {
+      return 'alert-success border-success';
+    }
+    return 'alert-light border';
   }
 
   get puedeGuardarProducto(): boolean {

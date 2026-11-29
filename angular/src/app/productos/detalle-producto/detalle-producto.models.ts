@@ -1,3 +1,9 @@
+import type {
+  AdvertenciaAlimentariaDto,
+  CoincidenciaAlimentariaDto,
+} from '../../proxy/advertencias/models';
+import { EstadoAdvertenciaAlimentaria } from '../../proxy/advertencias/estado-advertencia-alimentaria.enum';
+import { TipoDatoAlimentario } from '../../proxy/advertencias/tipo-dato-alimentario.enum';
 import type { ExternalProductDto, ProductoDto } from '../../proxy/productos/models';
 
 export type OrigenDatosProducto = 'proveedor' | 'interno';
@@ -8,16 +14,20 @@ export type EstadoCompatibilidad =
   | 'NoVerificable';
 
 export interface CoincidenciaCompatibilidad {
-  tipo: 'alergeno' | 'ingrediente';
-  termino: string;
-  fuente?: string | null;
+  tipoVigilado: 'alergeno' | 'ingrediente';
+  terminoVigilado: string;
+  origenProducto: 'alergeno' | 'ingrediente';
+  terminoProducto: string;
+  terminoProductoDifiere: boolean;
 }
 
 export interface EvaluacionCompatibilidadViewModel {
   estado: EstadoCompatibilidad;
+  mostrarAlertas: boolean;
+  debeMostrarAlerta: boolean;
+  datosIncompletos: boolean;
+  preferenciasConfiguradas: boolean;
   coincidencias: CoincidenciaCompatibilidad[];
-  motivoNoVerificable?: string | null;
-  ocultarPorPreferencia?: boolean;
 }
 
 export interface DetalleProductoViewModel {
@@ -34,7 +44,6 @@ export interface DetalleProductoViewModel {
   alergenos: string[];
   nutriScore: string | null;
   nova: number | null;
-  /** En Fase 1 permanece en null; en Fase 2 se completa con el resultado del issue #36. */
   compatibilidad: EvaluacionCompatibilidadViewModel | null;
 }
 
@@ -91,6 +100,79 @@ export function normalizarNova(valor?: number | null): number | null {
   return valor >= 1 && valor <= 4 ? valor : null;
 }
 
+export function normalizarEstadoCompatibilidad(
+  estado?: EstadoAdvertenciaAlimentaria | string | number | null
+): EstadoCompatibilidad {
+  if (estado === EstadoAdvertenciaAlimentaria.ConAdvertencias || estado === 'ConAdvertencias') {
+    return 'ConAdvertencias';
+  }
+  if (
+    estado === EstadoAdvertenciaAlimentaria.SinCoincidenciasDetectadas ||
+    estado === 'SinCoincidenciasDetectadas'
+  ) {
+    return 'SinCoincidenciasDetectadas';
+  }
+  return 'NoVerificable';
+}
+
+function normalizarTipoDatoAlimentario(
+  tipo?: TipoDatoAlimentario | string | number | null
+): 'alergeno' | 'ingrediente' {
+  if (tipo === TipoDatoAlimentario.Alergeno) {
+    return 'alergeno';
+  }
+  if (typeof tipo === 'string' && tipo.toLowerCase().includes('alerg')) {
+    return 'alergeno';
+  }
+  return 'ingrediente';
+}
+
+function mapearCoincidencia(dto: CoincidenciaAlimentariaDto): CoincidenciaCompatibilidad | null {
+  const terminoVigilado = limpiarTextoONull(dto.terminoVigilado);
+  const terminoProducto = limpiarTextoONull(dto.terminoProducto) ?? terminoVigilado;
+
+  if (!terminoVigilado || !terminoProducto) {
+    return null;
+  }
+
+  return {
+    tipoVigilado: normalizarTipoDatoAlimentario(dto.tipoVigilado),
+    terminoVigilado,
+    origenProducto: normalizarTipoDatoAlimentario(dto.origenProducto),
+    terminoProducto,
+    terminoProductoDifiere:
+      terminoVigilado.toLocaleLowerCase() !== terminoProducto.toLocaleLowerCase(),
+  };
+}
+
+export function mapearAdvertenciaAlimentaria(
+  dto?: AdvertenciaAlimentariaDto | null
+): EvaluacionCompatibilidadViewModel | null {
+  if (!dto) {
+    return null;
+  }
+
+  const estado = normalizarEstadoCompatibilidad(dto.estado);
+  const mostrarAlertas = dto.mostrarAlertas !== false;
+  const debeMostrarAlerta =
+    dto.debeMostrarAlerta !== undefined
+      ? Boolean(dto.debeMostrarAlerta)
+      : mostrarAlertas && estado === 'ConAdvertencias';
+
+  const coincidencias = (dto.coincidencias ?? [])
+    .map(mapearCoincidencia)
+    .filter((c): c is CoincidenciaCompatibilidad => c !== null);
+
+  return {
+    estado,
+    mostrarAlertas,
+    debeMostrarAlerta,
+    datosIncompletos: Boolean(dto.datosIncompletos),
+    preferenciasConfiguradas: Boolean(dto.preferenciasConfiguradas),
+    coincidencias,
+  };
+}
+
 export function mapearDesdeProductoExterno(dto: ExternalProductDto): DetalleProductoViewModel {
   return {
     origen: 'proveedor',
@@ -106,7 +188,7 @@ export function mapearDesdeProductoExterno(dto: ExternalProductDto): DetalleProd
     alergenos: parsearListaComas(dto.alergenos),
     nutriScore: normalizarNutriScore(dto.nutriScore),
     nova: normalizarNova(dto.nova),
-    compatibilidad: null,
+    compatibilidad: mapearAdvertenciaAlimentaria(dto.advertencia),
   };
 }
 
@@ -125,7 +207,7 @@ export function mapearDesdeProductoGuardado(dto: ProductoDto): DetalleProductoVi
     alergenos: parsearListaComas(dto.alergenos),
     nutriScore: normalizarNutriScore(dto.nutriScore),
     nova: normalizarNova(dto.nova),
-    compatibilidad: null,
+    compatibilidad: mapearAdvertenciaAlimentaria(dto.advertencia),
   };
 }
 

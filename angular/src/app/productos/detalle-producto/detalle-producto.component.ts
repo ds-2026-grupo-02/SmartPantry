@@ -479,7 +479,7 @@ export class DetalleProductoComponent implements OnInit {
   private leerProductoExternoDesdeState(codigoBarras: string): ExternalProductDto | null {
     const state = window.history.state as { productoExterno?: ExternalProductDto } | null;
     const candidato = state?.productoExterno;
-    if (!candidato) {
+    if (!candidato || !candidato.advertencia) {
       return null;
     }
     if (candidato.codigoBarras && candidato.codigoBarras.trim() !== codigoBarras) {
