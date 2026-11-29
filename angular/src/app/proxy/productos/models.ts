@@ -1,3 +1,4 @@
+import type { AdvertenciaAlimentariaDto } from '../advertencias/models';
 import type { EntityDto } from '@abp/ng.core';
 
 export interface BuscarProductoPorTextoInputDto {
@@ -34,6 +35,7 @@ export interface ExternalProductDto {
   alergenos?: string | null;
   nutriScore?: string | null;
   nova?: number | null;
+  advertencia?: AdvertenciaAlimentariaDto | null;
 }
 
 export interface ProductoDto extends EntityDto<string> {
@@ -48,6 +50,7 @@ export interface ProductoDto extends EntityDto<string> {
   alergenos?: string | null;
   nutriScore?: string | null;
   nova?: number | null;
+  advertencia?: AdvertenciaAlimentariaDto | null;
 }
 
 export interface ResultadoBusquedaCatalogoExternoDto {
