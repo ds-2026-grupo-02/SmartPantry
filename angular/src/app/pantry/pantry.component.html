@@ -3,18 +3,22 @@
 <div class="card">
   <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
     <h3 class="mb-0">{{ '::Menu:Pantry' | abpLocalization }}</h3>
-    <ul class="nav nav-tabs card-header-tabs">
-      <li class="nav-item">
+    <ul class="nav nav-tabs card-header-tabs" role="tablist">
+      <li class="nav-item" role="presentation">
         <button type="button"
                 class="nav-link"
+                role="tab"
+                [attr.aria-selected]="!soloConsumidos"
                 [class.active]="!soloConsumidos"
                 (click)="setSoloConsumidos(false)">
           {{ '::Pantry:ActiveItems' | abpLocalization }}
         </button>
       </li>
-      <li class="nav-item">
+      <li class="nav-item" role="presentation">
         <button type="button"
                 class="nav-link"
+                role="tab"
+                [attr.aria-selected]="soloConsumidos"
                 [class.active]="soloConsumidos"
                 (click)="setSoloConsumidos(true)">
           {{ '::Pantry:ConsumedHistory' | abpLocalization }}
@@ -25,7 +29,7 @@
 
   <div class="card-body">
     <!-- 1. ESTADO DE CARGA -->
-    <div *ngIf="isLoading" class="text-center my-4">
+    <div *ngIf="isLoading" class="text-center my-4" data-testid="loading-state">
       <div class="spinner-border text-primary" role="status"></div>
       <p class="mt-2">{{ '::Loading' | abpLocalization }}...</p>
     </div>
@@ -42,12 +46,12 @@
     </div>
 
     <!-- 3. ESTADO DE LISTA VACÍA -->
-    <div *ngIf="!isLoading && !hasError && totalCount === 0" class="text-center my-4">
+    <div *ngIf="!isLoading && !hasError && totalCount === 0" class="text-center my-4" data-testid="empty-state">
       <p class="text-muted">{{ '::Pantry:Empty' | abpLocalization }}</p>
     </div>
 
     <!-- 4. ESTADO DE RESULTADOS -->
-    <div *ngIf="!isLoading && !hasError && totalCount > 0" class="w-100">
+    <div *ngIf="!isLoading && !hasError && totalCount > 0" class="w-100" data-testid="results-state">
       <div class="table-responsive">
         <table class="table table-hover align-middle mb-0 pantry-table">
           <thead>
@@ -73,7 +77,8 @@
 
               <td class="text-nowrap">
                 <div class="d-inline-flex align-items-center gap-2">
-                  <span *ngIf="row.fechaVencimiento" class="expiration-date-text">{{ row.fechaVencimiento | date:'dd/MM/yy' }}</span>
+                  <!-- Usamos 'UTC' en el pipe date para prevenir desfases de zona horaria con fechas ISO -->
+                  <span *ngIf="row.fechaVencimiento" class="expiration-date-text">{{ row.fechaVencimiento | date:'dd/MM/yy':'UTC' }}</span>
                   <span *ngIf="!row.fechaVencimiento" class="text-muted expiration-date-text">{{ '::Pantry:WithoutDate' | abpLocalization }}</span>
 
                   <span class="badge expiration-badge"
@@ -126,19 +131,22 @@
         </table>
       </div>
 
+      <!-- Paginación y contador localizado -->
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-3 border-top mt-2 text-muted small">
-        <span>{{ totalCount }} Total</span>
+        <span>
+          {{ '::Pantry:TotalItems' | abpLocalization: totalCount.toString() }}
+        </span>
         <div class="btn-group btn-group-sm" *ngIf="totalCount > list.maxResultCount">
           <button type="button"
                   class="btn btn-outline-secondary"
                   [disabled]="list.page === 0"
-                  (click)="list.page = list.page - 1; list.get()">
+                  (click)="list.page = list.page - 1">
             ‹
           </button>
           <button type="button"
                   class="btn btn-outline-secondary"
                   [disabled]="(list.page + 1) * list.maxResultCount >= totalCount"
-                  (click)="list.page = list.page + 1; list.get()">
+                  (click)="list.page = list.page + 1">
             ›
           </button>
         </div>

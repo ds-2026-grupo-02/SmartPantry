@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   AbstractControl,
@@ -10,6 +10,7 @@ import {
 } from '@angular/forms';
 import { Router } from '@angular/router';
 import { LocalizationModule, LocalizationService } from '@abp/ng.core';
+import { Subscription } from 'rxjs';
 import { ProductoService } from '../proxy/productos/producto.service';
 import { ExternalProductDto } from '../proxy/productos/models';
 
@@ -30,7 +31,7 @@ export function noSoloEspaciosSearchValidator(control: AbstractControl): Validat
   imports: [CommonModule, ReactiveFormsModule, LocalizationModule],
   templateUrl: './product-search.component.html',
 })
-export class ProductSearchComponent {
+export class ProductSearchComponent implements OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly productoService = inject(ProductoService);
   private readonly localizationService = inject(LocalizationService);
@@ -48,19 +49,26 @@ export class ProductSearchComponent {
   paginaActual = 1;
   totalPaginas = 0;
 
+  private lastSearchedText = '';
+  private searchSub?: Subscription;
+
   form: FormGroup = this.fb.group({
-    barcode: [''],
+    barcode: ['', [Validators.required, Validators.pattern(/^\s*\d{8,14}\s*$/)]],
     text: ['', [Validators.required, noSoloEspaciosSearchValidator, Validators.maxLength(200)]],
   });
 
   private lastExecutedSearch: (() => void) | null = null;
+
+  ngOnDestroy(): void {
+    this.searchSub?.unsubscribe();
+  }
 
   get activeControl(): AbstractControl {
     return this.mode === 'barcode' ? this.form.controls['barcode'] : this.form.controls['text'];
   }
 
   setMode(newMode: SearchMode): void {
-    if (this.mode === newMode) {
+    if (this.mode === newMode || this.state === 'loading') {
       return;
     }
 
@@ -72,13 +80,14 @@ export class ProductSearchComponent {
     this.paginaActual = 1;
     this.totalPaginas = 0;
     this.lastExecutedSearch = null;
+    this.lastSearchedText = '';
 
     const barcodeCtrl = this.form.controls['barcode'];
     const textCtrl = this.form.controls['text'];
 
     if (newMode === 'barcode') {
       textCtrl.clearValidators();
-      barcodeCtrl.setValidators([Validators.required, Validators.pattern(/^\d{4,32}$/)]);
+      barcodeCtrl.setValidators([Validators.required, Validators.pattern(/^\s*\d{8,14}\s*$/)]);
     } else {
       barcodeCtrl.clearValidators();
       textCtrl.setValidators([
@@ -93,8 +102,11 @@ export class ProductSearchComponent {
   }
 
   onSubmit(): void {
-    this.activeControl.markAsTouched();
-    if (this.activeControl.invalid) {
+    if (this.state === 'loading') return;
+
+    const ctrl = this.activeControl;
+    ctrl.markAsTouched();
+    if (ctrl.invalid) {
       return;
     }
 
@@ -103,6 +115,7 @@ export class ProductSearchComponent {
       this.executeBarcodeSearch(barcode);
     } else {
       const text = (this.form.value.text || '').trim();
+      this.lastSearchedText = text;
       this.executeTextSearch(text, 1);
     }
   }
@@ -116,6 +129,7 @@ export class ProductSearchComponent {
   }
 
   clear(): void {
+    this.searchSub?.unsubscribe();
     this.form.reset({ barcode: '', text: '' });
     this.results = [];
     this.totalResultados = 0;
@@ -124,6 +138,7 @@ export class ProductSearchComponent {
     this.errorMessage = null;
     this.state = 'idle';
     this.lastExecutedSearch = null;
+    this.lastSearchedText = '';
   }
 
   goToPage(page: number): void {
@@ -131,12 +146,11 @@ export class ProductSearchComponent {
       return;
     }
 
-    const text = (this.form.value.text || '').trim();
-    if (!text) {
+    if (!this.lastSearchedText) {
       return;
     }
 
-    this.executeTextSearch(text, page);
+    this.executeTextSearch(this.lastSearchedText, page);
   }
 
   viewProductDetail(product: ExternalProductDto): void {
@@ -159,11 +173,12 @@ export class ProductSearchComponent {
   }
 
   private executeBarcodeSearch(barcode: string): void {
+    this.searchSub?.unsubscribe();
     this.lastExecutedSearch = () => this.executeBarcodeSearch(barcode);
     this.state = 'loading';
     this.errorMessage = null;
 
-    this.productoService
+    this.searchSub = this.productoService
       .searchByBarcode({ codigoBarras: barcode }, { skipHandleError: true })
       .subscribe({
         next: (product) => {
@@ -190,6 +205,7 @@ export class ProductSearchComponent {
   }
 
   private executeTextSearch(texto: string, pagina: number): void {
+    this.searchSub?.unsubscribe();
     this.lastExecutedSearch = () => this.executeTextSearch(texto, pagina);
     this.state = 'loading';
     this.errorMessage = null;
@@ -197,11 +213,14 @@ export class ProductSearchComponent {
     const currentLang = (this.localizationService.currentLang || '').toLowerCase();
     const idiomas = currentLang.startsWith('en') ? ['en', 'es'] : ['es', 'en'];
 
-    this.productoService
+    const maxPaginaPermitida = Math.floor(10000 / this.pageSize);
+    const paginaSegura = Math.min(pagina, maxPaginaPermitida);
+
+    this.searchSub = this.productoService
       .searchByText(
         {
           texto,
-          pagina,
+          pagina: paginaSegura,
           tamanioPagina: this.pageSize,
           idiomas,
         },
@@ -212,7 +231,7 @@ export class ProductSearchComponent {
           const items = response?.items ?? [];
           this.results = items;
           this.totalResultados = response?.totalResultados ?? items.length;
-          this.paginaActual = response?.pagina ?? pagina;
+          this.paginaActual = response?.pagina ?? paginaSegura;
           this.totalPaginas = response?.totalPaginas ?? (items.length > 0 ? 1 : 0);
           this.state = items.length === 0 ? 'empty' : 'results';
           this.cdr.detectChanges();
@@ -228,7 +247,6 @@ export class ProductSearchComponent {
     const code: string | undefined = backendError?.code;
     const message: string | undefined = backendError?.message;
 
-    // En búsqueda por código de barras, el backend lanza UserFriendlyException sin código cuando no existe
     if (isBarcode && !code && message && message.toLowerCase().includes('no se encontró')) {
       this.results = [];
       this.state = 'empty';
