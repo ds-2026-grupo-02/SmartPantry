@@ -11,6 +11,8 @@ import { DetalleProductoPanelComponent } from './detalle-producto-panel.componen
 import { ProductoService } from '../../proxy/productos/producto.service';
 import { DespensaService } from '../../proxy/despensa/despensa.service';
 import type { ExternalProductDto, ProductoDto } from '../../proxy/productos/models';
+import { EstadoAdvertenciaAlimentaria } from '../../proxy/advertencias/estado-advertencia-alimentaria.enum';
+import { TipoDatoAlimentario } from '../../proxy/advertencias/tipo-dato-alimentario.enum';
 
 @Pipe({
   name: 'abpLocalization',
@@ -215,13 +217,39 @@ describe('DetalleProductoComponent', () => {
       expect(el.querySelector('[data-testid="btn-guardar-producto"]')).toBeFalsy();
     });
 
-    it('debe reutilizar productoExterno desde history.state sin repetir la consulta externa', () => {
-      window.history.replaceState({ productoExterno: productoExternoCompleto }, '');
+    it('debe reutilizar productoExterno desde history.state cuando ya incluye advertencia', () => {
+      window.history.replaceState(
+        {
+          productoExterno: {
+            ...productoExternoCompleto,
+            advertencia: {
+              estado: EstadoAdvertenciaAlimentaria.SinCoincidenciasDetectadas,
+              mostrarAlertas: true,
+              debeMostrarAlerta: false,
+              datosIncompletos: false,
+              preferenciasConfiguradas: true,
+              coincidencias: [],
+            },
+          },
+        },
+        ''
+      );
       fixture.detectChanges();
 
       expect(mockProductoService.searchByBarcode).not.toHaveBeenCalled();
       expect(component.producto?.origen).toBe('proveedor');
       expect(component.producto?.codigoBarras).toBe('7790895000997');
+      expect(component.producto?.compatibilidad?.estado).toBe('SinCoincidenciasDetectadas');
+    });
+
+    it('debe consultar searchByBarcode cuando history.state llega sin advertencia (ej. desde búsqueda por texto)', () => {
+      window.history.replaceState({ productoExterno: productoExternoCompleto }, '');
+      fixture.detectChanges();
+
+      expect(mockProductoService.searchByBarcode).toHaveBeenCalledWith(
+        { codigoBarras: '7790895000997' },
+        { skipHandleError: true }
+      );
     });
 
     it('debe resolver el nombre del producto según el idioma activo (es/en)', () => {
@@ -548,6 +576,226 @@ describe('DetalleProductoComponent', () => {
 
       expect(el.querySelector('[data-testid="imagen-cargando"]')).toBeFalsy();
       expect(el.querySelector('[data-testid="sin-imagen"]')).toBeTruthy();
+    });
+  });
+
+  // =========================================================================
+  // 7. BANNER DE COMPATIBILIDAD ALIMENTARIA (#36)
+  // =========================================================================
+  describe('Banner de compatibilidad alimentaria (#36)', () => {
+    it('debe mostrar advertencia activa con coincidencias (directa y por equivalencia), nota de datos incompletos y aviso no médico', () => {
+      mockProductoService.searchByBarcode.mockReturnValue(
+        of({
+          ...productoExternoCompleto,
+          advertencia: {
+            estado: EstadoAdvertenciaAlimentaria.ConAdvertencias,
+            mostrarAlertas: true,
+            debeMostrarAlerta: true,
+            datosIncompletos: true,
+            preferenciasConfiguradas: true,
+            coincidencias: [
+              {
+                tipoVigilado: TipoDatoAlimentario.Alergeno,
+                terminoVigilado: 'Maní',
+                origenProducto: TipoDatoAlimentario.Alergeno,
+                terminoProducto: 'peanuts',
+              },
+              {
+                tipoVigilado: TipoDatoAlimentario.Ingrediente,
+                terminoVigilado: 'Azúcar',
+                origenProducto: TipoDatoAlimentario.Ingrediente,
+                terminoProducto: 'azúcar',
+              },
+            ],
+          },
+        })
+      );
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      const banner = el.querySelector('[data-testid="banner-compatibilidad"]');
+      expect(banner).toBeTruthy();
+      expect(banner?.textContent).toContain('::ProductDetail:Compatibility:WarningsTitle');
+
+      const lista = el.querySelector('[data-testid="lista-coincidencias"]')?.textContent ?? '';
+      expect(lista).toContain('::ProductDetail:Compatibility:TypeAllergen');
+      expect(lista).toContain('Maní');
+      expect(lista).toContain('::ProductDetail:Compatibility:DetectedInAllergens:peanuts');
+      expect(lista).toContain('::ProductDetail:Compatibility:TypeIngredient');
+      expect(lista).toContain('Azúcar');
+      expect(lista).toContain('::ProductDetail:Compatibility:FoundInIngredients');
+
+      expect(el.querySelector('[data-testid="nota-datos-incompletos"]')?.textContent).toContain(
+        '::ProductDetail:Compatibility:IncompleteDataNote'
+      );
+      expect(el.querySelector('[data-testid="aviso-no-medico"]')?.textContent).toContain(
+        '::MedicalDisclaimer'
+      );
+    });
+
+    it('no debe mostrar nota de datos incompletos cuando hay advertencias y los datos están completos', () => {
+      mockProductoService.searchByBarcode.mockReturnValue(
+        of({
+          ...productoExternoCompleto,
+          advertencia: {
+            estado: EstadoAdvertenciaAlimentaria.ConAdvertencias,
+            mostrarAlertas: true,
+            debeMostrarAlerta: true,
+            datosIncompletos: false,
+            preferenciasConfiguradas: true,
+            coincidencias: [
+              {
+                tipoVigilado: TipoDatoAlimentario.Alergeno,
+                terminoVigilado: 'Sulfitos',
+                origenProducto: TipoDatoAlimentario.Alergeno,
+                terminoProducto: 'Sulfitos',
+              },
+            ],
+          },
+        })
+      );
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelector('[data-testid="lista-coincidencias"]')).toBeTruthy();
+      expect(el.querySelector('[data-testid="nota-datos-incompletos"]')).toBeFalsy();
+      expect(el.querySelector('[data-testid="aviso-no-medico"]')?.textContent).toContain(
+        '::MedicalDisclaimer'
+      );
+    });
+
+    it('debe mostrar estado No verificable por falta de datos junto al aviso no médico', () => {
+      mockProductoService.searchByBarcode.mockReturnValue(
+        of({
+          ...productoExternoConFaltantes,
+          advertencia: {
+            estado: EstadoAdvertenciaAlimentaria.NoVerificable,
+            mostrarAlertas: true,
+            debeMostrarAlerta: false,
+            datosIncompletos: true,
+            preferenciasConfiguradas: true,
+            coincidencias: [],
+          },
+        })
+      );
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      const banner = el.querySelector('[data-testid="banner-compatibilidad"]');
+      expect(banner).toBeTruthy();
+      expect(el.querySelector('[data-testid="estado-no-verificable"]')?.textContent).toContain(
+        '::ProductDetail:Compatibility:UnverifiableTitle'
+      );
+      expect(banner?.textContent).toContain('::ProductDetail:Compatibility:UnverifiableDescription');
+      expect(el.querySelector('[data-testid="estado-sin-coincidencias"]')).toBeFalsy();
+      expect(el.querySelector('[data-testid="aviso-no-medico"]')?.textContent).toContain(
+        '::MedicalDisclaimer'
+      );
+    });
+
+    it('debe mostrar Sin coincidencias detectadas cuando hay preferencias configuradas y datos completos', () => {
+      mockProductoService.searchByBarcode.mockReturnValue(
+        of({
+          ...productoExternoCompleto,
+          advertencia: {
+            estado: EstadoAdvertenciaAlimentaria.SinCoincidenciasDetectadas,
+            mostrarAlertas: true,
+            debeMostrarAlerta: false,
+            datosIncompletos: false,
+            preferenciasConfiguradas: true,
+            coincidencias: [],
+          },
+        })
+      );
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelector('[data-testid="estado-sin-coincidencias"]')?.textContent).toContain(
+        '::ProductDetail:Compatibility:NoMatchesTitle'
+      );
+      expect(el.querySelector('[data-testid="aviso-no-medico"]')?.textContent).toContain(
+        '::MedicalDisclaimer'
+      );
+    });
+
+    it('debe mostrar aviso neutro con enlace a preferencias cuando preferenciasConfiguradas es false', () => {
+      mockProductoService.searchByBarcode.mockReturnValue(
+        of({
+          ...productoExternoCompleto,
+          advertencia: {
+            estado: EstadoAdvertenciaAlimentaria.SinCoincidenciasDetectadas,
+            mostrarAlertas: true,
+            debeMostrarAlerta: false,
+            datosIncompletos: false,
+            preferenciasConfiguradas: false,
+            coincidencias: [],
+          },
+        })
+      );
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelector('[data-testid="estado-sin-preferencias"]')?.textContent).toContain(
+        '::ProductDetail:Compatibility:NoPreferencesTitle'
+      );
+      expect(el.querySelector('[data-testid="link-configurar-preferencias"]')).toBeTruthy();
+      expect(el.querySelector('[data-testid="aviso-no-medico"]')?.textContent).toContain(
+        '::MedicalDisclaimer'
+      );
+    });
+
+    it('debe ocultar el banner de compatibilidad cuando mostrarAlertas es false', () => {
+      mockProductoService.searchByBarcode.mockReturnValue(
+        of({
+          ...productoExternoCompleto,
+          advertencia: {
+            estado: EstadoAdvertenciaAlimentaria.ConAdvertencias,
+            mostrarAlertas: false,
+            debeMostrarAlerta: false,
+            datosIncompletos: false,
+            preferenciasConfiguradas: true,
+            coincidencias: [],
+          },
+        })
+      );
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelector('[data-testid="banner-compatibilidad"]')).toBeFalsy();
+    });
+
+    it('debe mostrar también el banner de compatibilidad para productos guardados internamente (/products/:id)', () => {
+      mockProductoService.get.mockReturnValue(
+        of({
+          ...productoGuardadoDto,
+          advertencia: {
+            estado: EstadoAdvertenciaAlimentaria.ConAdvertencias,
+            mostrarAlertas: true,
+            debeMostrarAlerta: true,
+            datosIncompletos: false,
+            preferenciasConfiguradas: true,
+            coincidencias: [
+              {
+                tipoVigilado: TipoDatoAlimentario.Alergeno,
+                terminoVigilado: 'Sulfitos',
+                origenProducto: TipoDatoAlimentario.Alergeno,
+                terminoProducto: 'Sulfitos',
+              },
+            ],
+          },
+        })
+      );
+      paramMap$.next(convertToParamMap({ id: productoGuardadoDto.id }));
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelector('[data-testid="banner-compatibilidad"]')).toBeTruthy();
+      expect(el.querySelector('[data-testid="lista-coincidencias"]')?.textContent).toContain(
+        'Sulfitos'
+      );
+      expect(el.querySelector('[data-testid="aviso-no-medico"]')?.textContent).toContain(
+        '::MedicalDisclaimer'
+      );
     });
   });
 });
