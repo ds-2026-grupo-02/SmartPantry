@@ -76,6 +76,7 @@ public class SmartPantryWebApplicationFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseEnvironment("Development");
         builder.ConfigureTestServices(services =>
         {
             services.Configure<FeatureManagementOptions>(options =>
