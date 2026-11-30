@@ -1,64 +1,110 @@
-﻿using System;
-using System.Linq;
-using System.Reflection;
-using System.Threading.Tasks;
-using Microsoft.AspNetCore.Authorization;
-using NSubstitute;
+﻿using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using SmartPantry.Despensa;
-using SmartPantry.Metricas;
-using SmartPantry.Permissions;
-using Volo.Abp.Authorization.Permissions;
-using Volo.Abp.Users;
-using Xunit;
+using SmartPantry.Productos;
+using System.Net;
+using System.Net.Http.Json;
+using Volo.Abp.Domain.Repositories;
 
 namespace SmartPantry.HttpApi.Host.Tests;
 
-public class HttpSeguridad_Tests
+public class HttpSeguridad_Tests : IClassFixture<SmartPantryWebApplicationFactory>
 {
-    [Fact]
-    public void Endpoint_Despensa_Deberia_Exigir_Autenticacion()
-    {
-        var authorizeAttr = typeof(DespensaAppService)
-            .GetCustomAttributes<AuthorizeAttribute>(inherit: true)
-            .FirstOrDefault();
+    private readonly SmartPantryWebApplicationFactory _factory;
+    private readonly HttpClient _client;
 
-        authorizeAttr.ShouldNotBeNull();
+    public HttpSeguridad_Tests(SmartPantryWebApplicationFactory factory)
+    {
+        _factory = factory;
+        _client = factory.CreateClient();
+    }
+
+    private static HttpRequestMessage CrearRequest(
+        HttpMethod method,
+        string url,
+        Guid? userId = null,
+        params string[] permissions)
+    {
+        var request = new HttpRequestMessage(method, url);
+
+        if (userId.HasValue)
+        {
+            request.Headers.Add(SmartPantryWebApplicationFactory.UserIdHeader, userId.Value.ToString());
+        }
+
+        if (permissions.Length > 0)
+        {
+            request.Headers.Add(
+                SmartPantryWebApplicationFactory.PermissionsHeader,
+                string.Join(",", permissions));
+        }
+
+        return request;
+    }
+
+    private async Task<Guid> SembrarProductoAsync(string codigoBarras, string nombre = "Producto de Prueba")
+    {
+        using var scope = _factory.Services.CreateScope();
+        var repo = scope.ServiceProvider.GetRequiredService<IRepository<Producto, Guid>>();
+        var productoId = Guid.NewGuid();
+
+        await repo.InsertAsync(
+            new Producto(productoId, nombre, nombre, codigoBarras, "500 g"),
+            autoSave: true);
+
+        return productoId;
     }
 
     [Fact]
-    public void Metricas_Catalogo_Externo_Deberia_Exigir_Permiso_VerCatalogoExterno()
+    public async Task Endpoint_Protegido_Deberia_Retornar_401_Cuando_No_Esta_Autenticado()
     {
-        var authorizeAttr = typeof(MetricasCatalogoExternoAppService)
-            .GetCustomAttributes<AuthorizeAttribute>(inherit: true)
-            .FirstOrDefault();
+        var request = CrearRequest(HttpMethod.Get, "/api/app/despensa");
 
-        authorizeAttr.ShouldNotBeNull();
-        authorizeAttr!.Policy.ShouldBe(SmartPantryPermissions.Metricas.VerCatalogoExterno);
+        var response = await _client.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
-    public void Usuario_Sin_Autenticar_No_Deberia_Estar_Autenticado()
+    public async Task Metricas_Catalogo_Externo_Deberia_Retornar_403_Sin_Permiso()
     {
-        var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.IsAuthenticated.Returns(false);
-        currentUser.Id.Returns((Guid?)null);
+        var usuarioSinPermiso = Guid.NewGuid();
+        var request = CrearRequest(
+            HttpMethod.Get,
+            "/api/app/metricas-catalogo-externo/resumen",
+            userId: usuarioSinPermiso);
 
-        currentUser.IsAuthenticated.ShouldBeFalse();
-        currentUser.Id.ShouldBeNull();
+        var response = await _client.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    private async Task<Guid> SembrarItemDespensaAsync(Guid usuarioId, Guid productoId, DateTime? fechaVencimiento = null)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var repo = scope.ServiceProvider.GetRequiredService<IRepository<ItemDespensa, Guid>>();
+        var itemId = Guid.NewGuid();
+
+        await repo.InsertAsync(
+            new ItemDespensa(itemId, usuarioId, productoId, fechaVencimiento ?? DateTime.Today.AddDays(10)),
+            autoSave: true);
+
+        return itemId;
     }
 
     [Fact]
-    public async Task Usuario_Sin_Permiso_No_Deberia_Tener_Acceso_A_Metricas_Catalogo_Externo()
+    public async Task Operar_Recurso_De_Otro_Usuario_Deberia_Retornar_404()
     {
-        var permissionChecker = Substitute.For<IPermissionChecker>();
-        permissionChecker
-            .IsGrantedAsync(SmartPantryPermissions.Metricas.VerCatalogoExterno)
-            .Returns(Task.FromResult(false));
+        var usuarioA = Guid.NewGuid();
+        var usuarioB = Guid.NewGuid();
+        var productoId = await SembrarProductoAsync($"779{Random.Shared.Next(100000000, 999999999)}", "Yerba");
 
-        var tienePermiso = await permissionChecker.IsGrantedAsync(
-            SmartPantryPermissions.Metricas.VerCatalogoExterno);
+        // Se siembra el ítem de Usuario A directamente en la DB de prueba
+        var itemUsuarioAId = await SembrarItemDespensaAsync(usuarioA, productoId);
 
-        tienePermiso.ShouldBeFalse();
+        // Usuario B intenta consultar el ítem de Usuario A por HTTP -> debe responder 404
+        var getAjeno = await _client.SendAsync(
+            CrearRequest(HttpMethod.Get, $"/api/app/despensa/{itemUsuarioAId}", userId: usuarioB));
+        getAjeno.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 }
