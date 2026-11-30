@@ -8,10 +8,27 @@
   [formularioDespensa]="formularioDespensa"
   [fechaComunBadInput]="fechaComunBadInput"
   [fechasIndividualesBadInput]="fechasIndividualesBadInput"
+  [estadoGuardado]="estadoGuardado"
+  [productoGuardadoId]="productoGuardadoActual?.id ?? null"
+  [cantidadDiferencias]="diferenciasModal.length"
+  [buscandoActualizaciones]="buscandoActualizaciones"
+  [actualizandoProducto]="actualizandoProducto"
   (reintentar)="reintentarCarga()"
   (volver)="volver()"
   (guardarProducto)="onGuardarProducto()"
+  (revisarActualizacion)="onRevisarActualizacion()"
+  (buscarActualizaciones)="onBuscarActualizaciones()"
   (enviarLoteDespensa)="onAgregarADespensa()"
   (fechaComunInputChange)="onFechaComunInput($event)"
   (fechaIndividualInputChange)="onFechaIndividualInput($event)"
 ></app-detalle-producto-panel>
+
+<app-modal-actualizar-producto
+  [abierto]="modalActualizacionAbierto"
+  [diferencias]="diferenciasModal"
+  [productoGuardado]="productoGuardadoActual"
+  [productoExterno]="productoExternoActual"
+  [aplicando]="actualizandoProducto"
+  (cancelar)="onCancelarActualizacion()"
+  (confirmar)="onConfirmarActualizacion($event)"
+></app-modal-actualizar-producto>

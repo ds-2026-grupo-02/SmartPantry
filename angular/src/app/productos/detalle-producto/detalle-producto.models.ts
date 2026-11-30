@@ -8,6 +8,13 @@ import type { ExternalProductDto, ProductoDto } from '../../proxy/productos/mode
 
 export type OrigenDatosProducto = 'proveedor' | 'interno';
 
+export type EstadoProductoGuardado =
+  | 'no-verificado'
+  | 'verificando'
+  | 'no-existe'
+  | 'al-dia'
+  | 'desactualizado';
+
 export type EstadoCompatibilidad =
   | 'ConAdvertencias'
   | 'SinCoincidenciasDetectadas'

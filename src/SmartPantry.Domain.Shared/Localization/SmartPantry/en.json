@@ -273,7 +273,7 @@
     "ProductDetail:UpdateErrorMessage": "Couldn't update the product. Please try again.",
     "ProductDetail:CheckUpdatesErrorMessage": "Couldn't reach Open Food Facts to check for updates. Please try again.",
     "ProductDetail:UpdateModal:Title": "Update data from Open Food Facts",
-    "ProductDetail:UpdateModal:Subtitle": "Choose which fields to update in SmartPantry. Fields empty in Open Food Facts are unchecked by default to prevent accidental data loss.",
+    "ProductDetail:UpdateModal:Subtitle": "Choose which fields to update in SmartPantry.",
     "ProductDetail:UpdateModal:SelectRecommended": "Recommended",
     "ProductDetail:UpdateModal:SelectAll": "All",
     "ProductDetail:UpdateModal:SelectNone": "None",

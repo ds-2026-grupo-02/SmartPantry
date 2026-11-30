@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DetalleProductoComponent } from './detalle-producto.component';
 import { DetalleProductoPanelComponent } from './detalle-producto-panel.component';
+import { ModalActualizarProductoComponent } from './modal-actualizar-producto.component';
 import { ProductoService } from '../../proxy/productos/producto.service';
 import { DespensaService } from '../../proxy/despensa/despensa.service';
 import type { ExternalProductDto, ProductoDto } from '../../proxy/productos/models';
@@ -34,8 +35,10 @@ describe('DetalleProductoComponent', () => {
 
   let mockProductoService: {
     searchByBarcode: ReturnType<typeof vi.fn>;
+    findByBarcode: ReturnType<typeof vi.fn>;
     get: ReturnType<typeof vi.fn>;
     saveFromExternal: ReturnType<typeof vi.fn>;
+    update: ReturnType<typeof vi.fn>;
   };
 
   let mockDespensaService: {
@@ -46,6 +49,7 @@ describe('DetalleProductoComponent', () => {
     success: ReturnType<typeof vi.fn>;
     error: ReturnType<typeof vi.fn>;
     warn: ReturnType<typeof vi.fn>;
+    info: ReturnType<typeof vi.fn>;
   };
 
   let mockLocalizationService: {
@@ -104,8 +108,10 @@ describe('DetalleProductoComponent', () => {
 
     mockProductoService = {
       searchByBarcode: vi.fn().mockReturnValue(of(productoExternoCompleto)),
+      findByBarcode: vi.fn().mockReturnValue(of(null)),
       get: vi.fn().mockReturnValue(of(productoGuardadoDto)),
       saveFromExternal: vi.fn().mockReturnValue(of(productoGuardadoDto)),
+      update: vi.fn().mockReturnValue(of(productoGuardadoDto)),
     };
 
     mockDespensaService = {
@@ -116,6 +122,7 @@ describe('DetalleProductoComponent', () => {
       success: vi.fn(),
       error: vi.fn(),
       warn: vi.fn(),
+      info: vi.fn(),
     };
 
     mockLocalizationService = {
@@ -140,6 +147,10 @@ describe('DetalleProductoComponent', () => {
       ],
     })
       .overrideComponent(DetalleProductoPanelComponent, {
+        remove: { imports: [LocalizationPipe] },
+        add: { imports: [MockLocalizationPipe] },
+      })
+      .overrideComponent(ModalActualizarProductoComponent, {
         remove: { imports: [LocalizationPipe] },
         add: { imports: [MockLocalizationPipe] },
       })

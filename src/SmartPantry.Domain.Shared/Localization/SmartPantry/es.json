@@ -276,7 +276,7 @@
     "ProductDetail:UpdateErrorMessage": "No se pudo actualizar el producto. Intente nuevamente.",
     "ProductDetail:CheckUpdatesErrorMessage": "No se pudo consultar Open Food Facts para buscar actualizaciones. Intente nuevamente.",
     "ProductDetail:UpdateModal:Title": "Actualizar datos desde Open Food Facts",
-    "ProductDetail:UpdateModal:Subtitle": "Seleccione qué campos desea actualizar en SmartPantry. Los campos vacíos en Open Food Facts vienen destildados por defecto para evitar pérdida accidental de datos.",
+    "ProductDetail:UpdateModal:Subtitle": "Seleccione qué campos desea actualizar en SmartPantry.",
     "ProductDetail:UpdateModal:SelectRecommended": "Recomendados",
     "ProductDetail:UpdateModal:SelectAll": "Todos",
     "ProductDetail:UpdateModal:SelectNone": "Ninguno",

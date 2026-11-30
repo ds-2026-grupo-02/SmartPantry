@@ -236,6 +236,63 @@
       </div>
     </div>
 
+    <!-- Banner de estado en catálogo interno (solo en vista externa) -->
+    <div
+      *ngIf="esProveedor && estadoGuardado === 'al-dia' && productoGuardadoId"
+      class="alert alert-success border-success shadow-sm py-2 px-3 mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2"
+      data-testid="banner-guardado-al-dia"
+    >
+      <div>
+        <div class="fw-bold small">
+          <i class="fas fa-check-circle me-1"></i>
+          {{ '::ProductDetail:SavedStatus:UpToDateTitle' | abpLocalization }}
+        </div>
+        <p class="mb-0 small">
+          {{ '::ProductDetail:SavedStatus:UpToDateDescription' | abpLocalization }}
+        </p>
+      </div>
+      <a
+        [routerLink]="['/products', productoGuardadoId]"
+        class="btn btn-sm btn-outline-success py-1 px-2"
+        data-testid="link-ver-producto-guardado"
+      >
+        <i class="fas fa-external-link-alt me-1"></i>
+        {{ '::ProductDetail:SavedStatus:ViewSavedLink' | abpLocalization }}
+      </a>
+    </div>
+
+    <div
+      *ngIf="esProveedor && estadoGuardado === 'desactualizado' && productoGuardadoId"
+      class="alert alert-info border-info shadow-sm py-2 px-3 mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2"
+      data-testid="banner-guardado-desactualizado"
+    >
+      <div>
+        <div class="fw-bold small">
+          <i class="fas fa-sync-alt me-1"></i>
+          {{ '::ProductDetail:SavedStatus:OutdatedTitle' | abpLocalization }}
+        </div>
+        <p class="mb-0 small">
+          <ng-container *ngIf="cantidadDiferencias === 1; else variasDiferenciasTpl">
+            {{ '::ProductDetail:SavedStatus:OutdatedDescriptionOne' | abpLocalization }}
+          </ng-container>
+          <ng-template #variasDiferenciasTpl>
+            {{
+              '::ProductDetail:SavedStatus:OutdatedDescriptionMore'
+                | abpLocalization : cantidadDiferencias.toString()
+            }}
+          </ng-template>
+        </p>
+      </div>
+      <a
+        [routerLink]="['/products', productoGuardadoId]"
+        class="btn btn-sm btn-outline-info py-1 px-2"
+        data-testid="link-ver-producto-guardado"
+      >
+        <i class="fas fa-external-link-alt me-1"></i>
+        {{ '::ProductDetail:SavedStatus:ViewSavedLink' | abpLocalization }}
+      </a>
+    </div>
+
     <div class="row g-4">
       <!-- Columna izquierda: ficha de datos del producto -->
       <div class="col-lg-8">
@@ -435,26 +492,52 @@
           </div>
           <div class="card-body">
             <ng-container *ngIf="esProveedor; else yaGuardadoTpl">
-              <button
-                type="button"
-                class="btn btn-outline-primary w-100"
-                data-testid="btn-guardar-producto"
-                [disabled]="!puedeGuardarProducto"
-                (click)="guardarProducto.emit()"
-              >
-                <span
-                  *ngIf="guardandoProducto"
-                  class="spinner-border spinner-border-sm me-2"
-                  role="status"
-                ></span>
-                <i *ngIf="!guardandoProducto" class="fas fa-save me-2"></i>
-                {{
-                  (guardandoProducto
-                    ? '::ProductDetail:SavingProduct'
-                    : '::ProductDetail:SaveProduct'
-                  ) | abpLocalization
-                }}
-              </button>
+              <ng-container [ngSwitch]="estadoGuardado">
+                <button
+                  *ngSwitchCase="'desactualizado'"
+                  type="button"
+                  class="btn btn-primary w-100"
+                  data-testid="btn-revisar-actualizacion"
+                  [disabled]="!puedeRevisarActualizacion"
+                  (click)="revisarActualizacion.emit()"
+                >
+                  <i class="fas fa-sync-alt me-2"></i>
+                  {{ '::ProductDetail:ReviewAndUpdate' | abpLocalization }}
+                </button>
+
+                <button
+                  *ngSwitchCase="'al-dia'"
+                  type="button"
+                  class="btn btn-outline-success w-100"
+                  data-testid="btn-guardar-producto"
+                  disabled
+                >
+                  <i class="fas fa-check me-2"></i>
+                  {{ '::ProductDetail:AlreadySaved' | abpLocalization }}
+                </button>
+
+                <button
+                  *ngSwitchDefault
+                  type="button"
+                  class="btn btn-outline-primary w-100"
+                  data-testid="btn-guardar-producto"
+                  [disabled]="!puedeGuardarProducto"
+                  (click)="guardarProducto.emit()"
+                >
+                  <span
+                    *ngIf="guardandoProducto"
+                    class="spinner-border spinner-border-sm me-2"
+                    role="status"
+                  ></span>
+                  <i *ngIf="!guardandoProducto" class="fas fa-save me-2"></i>
+                  {{
+                    (guardandoProducto
+                      ? '::ProductDetail:SavingProduct'
+                      : '::ProductDetail:SaveProduct'
+                    ) | abpLocalization
+                  }}
+                </button>
+              </ng-container>
             </ng-container>
 
             <ng-template #yaGuardadoTpl>
@@ -462,10 +545,21 @@
                 type="button"
                 class="btn btn-outline-primary w-100"
                 data-testid="btn-actualizar-producto"
-                [disabled]="!prod.codigoBarras"
+                [disabled]="!puedeBuscarActualizaciones"
+                (click)="buscarActualizaciones.emit()"
               >
-                <i class="fas fa-sync-alt me-2"></i>
-                {{ '::ProductDetail:RefreshFromProvider' | abpLocalization }}
+                <span
+                  *ngIf="buscandoActualizaciones"
+                  class="spinner-border spinner-border-sm me-2"
+                  role="status"
+                ></span>
+                <i *ngIf="!buscandoActualizaciones" class="fas fa-sync-alt me-2"></i>
+                {{
+                  (buscandoActualizaciones
+                    ? '::ProductDetail:CheckingUpdates'
+                    : '::ProductDetail:CheckUpdates'
+                  ) | abpLocalization
+                }}
               </button>
             </ng-template>
           </div>
