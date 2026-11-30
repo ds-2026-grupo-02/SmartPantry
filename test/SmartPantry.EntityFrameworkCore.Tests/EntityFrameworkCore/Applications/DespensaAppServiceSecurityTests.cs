@@ -5,9 +5,6 @@ using System.Threading.Tasks;
 using Shouldly;
 using SmartPantry.Despensa;
 using SmartPantry.Productos;
-using Volo.Abp;
-using Volo.Abp.Application.Dtos;
-using Volo.Abp.Authorization;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Security.Claims;
@@ -21,7 +18,6 @@ public class DespensaAppServiceSecurityTests : SmartPantryEntityFrameworkCoreTes
     private readonly IDespensaAppService _despensaAppService;
     private readonly IRepository<Producto, Guid> _productoRepository;
     private readonly IRepository<ItemDespensa, Guid> _pantryItemRepository;
-    private readonly IRepository<NotaPrivadaDespensa, Guid> _notaPrivadaRepository;
     private readonly ICurrentPrincipalAccessor _currentPrincipalAccessor;
 
     public DespensaAppServiceSecurityTests()
@@ -29,7 +25,6 @@ public class DespensaAppServiceSecurityTests : SmartPantryEntityFrameworkCoreTes
         _despensaAppService = GetRequiredService<IDespensaAppService>();
         _productoRepository = GetRequiredService<IRepository<Producto, Guid>>();
         _pantryItemRepository = GetRequiredService<IRepository<ItemDespensa, Guid>>();
-        _notaPrivadaRepository = GetRequiredService<IRepository<NotaPrivadaDespensa, Guid>>();
         _currentPrincipalAccessor = GetRequiredService<ICurrentPrincipalAccessor>();
     }
 
@@ -231,22 +226,36 @@ public class DespensaAppServiceSecurityTests : SmartPantryEntityFrameworkCoreTes
     public async Task No_Deberia_Permitir_Acceso_Anonimo_A_Notas_Privadas_Ni_Despensa()
     {
         // Arrange
-        var itemId = Guid.NewGuid();
+        var ownerId = Guid.NewGuid();
+        var producto = await _productoRepository.InsertAsync(
+            new Producto(Guid.NewGuid(), "Azúcar", "Sugar", "7790000000005", "1 kg")
+        );
+
+        Guid itemId;
+        using (ChangeUser(ownerId))
+        {
+            var creado = await _despensaAppService.CreateAsync(new CreateDespensaDto
+            {
+                ProductoId = producto.Id,
+                FechaVencimiento = DateTime.Today.AddDays(20)
+            });
+            itemId = creado.Id;
+        }
 
         // Act & Assert: sin usuario autenticado debe ser rechazado
         using (ChangeToAnonymousUser())
         {
-            await Should.ThrowAsync<Exception>(async () =>
+            await Should.ThrowAsync<InvalidOperationException>(async () =>
             {
                 await _despensaAppService.GetListAsync(new GetDespensaListInput());
             });
 
-            await Should.ThrowAsync<Exception>(async () =>
+            await Should.ThrowAsync<InvalidOperationException>(async () =>
             {
                 await _despensaAppService.GetNotaPrivadaAsync(itemId);
             });
 
-            await Should.ThrowAsync<Exception>(async () =>
+            await Should.ThrowAsync<InvalidOperationException>(async () =>
             {
                 await _despensaAppService.GuardarNotaPrivadaAsync(
                     itemId,
