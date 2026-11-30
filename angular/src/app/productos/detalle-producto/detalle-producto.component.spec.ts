@@ -219,7 +219,7 @@ describe('DetalleProductoComponent', () => {
       expect(el.querySelector('[data-testid="origen-tooltip"]')?.textContent).toContain(
         '::ProductDetail:Origin:InternalHint'
       );
-      expect(el.querySelector('[data-testid="estado-producto-guardado"]')).toBeTruthy();
+      expect(el.querySelector('[data-testid="btn-actualizar-producto"]')).toBeTruthy();
       expect(el.querySelector('[data-testid="btn-guardar-producto"]')).toBeFalsy();
     });
 
@@ -258,13 +258,22 @@ describe('DetalleProductoComponent', () => {
       );
     });
 
-    it('debe resolver el nombre del producto según el idioma activo (es/en)', () => {
+    it('debe resolver el nombre e ingredientes del producto según el idioma activo (es/en)', () => {
+      mockProductoService.searchByBarcode.mockReturnValue(
+        of({
+          ...productoExternoCompleto,
+          ingredientesEn: 'Carbonated water, sugar, caramel color',
+        })
+      );
       mockLocalizationService.currentLang = 'en';
       fixture.detectChanges();
 
       const el: HTMLElement = fixture.nativeElement;
       expect(el.querySelector('[data-testid="producto-nombre"]')?.textContent).toContain(
         'Cola Soda'
+      );
+      expect(el.querySelector('[data-testid="producto-ingredientes"]')?.textContent).toContain(
+        'Carbonated water, sugar, caramel color'
       );
     });
   });
@@ -655,7 +664,7 @@ describe('DetalleProductoComponent', () => {
       expect(lista).toContain('::ProductDetail:Compatibility:DetectedInIngredients:MANÍ TOSTADO');
       expect(lista).toContain('::ProductDetail:Compatibility:DetectedInAllergens:peanuts');
       expect(lista).toContain('::ProductDetail:Compatibility:TypeIngredient');
-      expect(lista).toContain('::ProductDetail:Compatibility:FoundInIngredients');
+      expect(lista).toContain('::ProductDetail:Compatibility:DetectedInIngredients:azúcar');
 
       // Al hacer clic en el botón "Ocultar detalle", colapsa sin doble disparo
       const toggleBtn = el.querySelector(

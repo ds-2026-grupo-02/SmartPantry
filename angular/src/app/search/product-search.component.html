@@ -198,10 +198,22 @@
               <span class="badge bg-light text-dark border">{{ product.codigoBarras }}</span>
               }
               @if (product.nutriScore) {
-              <span class="badge bg-info text-dark">Nutri-Score {{ product.nutriScore }}</span>
+              <span
+                class="badge indicador-chip text-white"
+                [ngClass]="getNutriScoreClase(product.nutriScore)"
+                data-testid="chip-nutriscore"
+              >
+                Nutri-Score {{ product.nutriScore }}
+              </span>
               }
               @if (product.nova) {
-              <span class="badge bg-secondary">NOVA {{ product.nova }}</span>
+              <span
+                class="badge indicador-chip text-white"
+                [ngClass]="getNovaClase(product.nova)"
+                data-testid="chip-nova"
+              >
+                NOVA {{ product.nova }}
+              </span>
               }
             </div>
 

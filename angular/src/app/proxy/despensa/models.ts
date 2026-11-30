@@ -1,7 +1,6 @@
 import type { EntityDto, PagedAndSortedResultRequestDto } from '@abp/ng.core';
 import type { AdvertenciaAlimentariaDto } from '../advertencias/models';
 import type { EstadoVencimiento } from './estado-vencimiento.enum';
-import type { AdvertenciaAlimentariaDto } from '../advertencias/models';
 
 export interface CreateDespensaDto {
   productoId: string;

@@ -145,18 +145,12 @@
             <span class="text-muted">
               →
               <ng-container *ngFor="let det of grupo.detalles; let last = last">
-                <ng-container *ngIf="det.terminoProductoDifiere; else mismoTerminoTpl">{{
+                {{
                   (det.origenProducto === 'alergeno'
                     ? '::ProductDetail:Compatibility:DetectedInAllergens'
                     : '::ProductDetail:Compatibility:DetectedInIngredients'
                   ) | abpLocalization : det.terminoProducto
-                }}</ng-container>
-                <ng-template #mismoTerminoTpl>{{
-                  (det.origenProducto === 'alergeno'
-                    ? '::ProductDetail:Compatibility:FoundInAllergens'
-                    : '::ProductDetail:Compatibility:FoundInIngredients'
-                  ) | abpLocalization
-                }}</ng-template><span *ngIf="!last"> · </span>
+                }}<span *ngIf="!last"> · </span>
               </ng-container>
             </span>
           </li>
@@ -405,8 +399,8 @@
                 <i class="fas fa-list-ul me-1 text-primary"></i>
                 {{ '::ProductDetail:Ingredients' | abpLocalization }}
               </h6>
-              <p *ngIf="prod.ingredientes; else faltanteTpl" class="mb-0 text-break">
-                {{ prod.ingredientes }}
+              <p *ngIf="ingredientesTexto; else faltanteTpl" class="mb-0 text-break">
+                {{ ingredientesTexto }}
               </p>
             </div>
 
@@ -464,13 +458,15 @@
             </ng-container>
 
             <ng-template #yaGuardadoTpl>
-              <div
-                class="d-flex align-items-center justify-content-center text-success fw-semibold py-1"
-                data-testid="estado-producto-guardado"
+              <button
+                type="button"
+                class="btn btn-outline-primary w-100"
+                data-testid="btn-actualizar-producto"
+                [disabled]="!prod.codigoBarras"
               >
-                <i class="fas fa-check-circle me-2"></i>
-                {{ '::ProductDetail:ProductSaved' | abpLocalization }}
-              </div>
+                <i class="fas fa-sync-alt me-2"></i>
+                {{ '::ProductDetail:RefreshFromProvider' | abpLocalization }}
+              </button>
             </ng-template>
           </div>
         </div>

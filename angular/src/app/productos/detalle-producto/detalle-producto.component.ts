@@ -3,6 +3,7 @@ import { Location } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormArray, FormBuilder, FormControl, FormGroup, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { LocalizationService } from '@abp/ng.core';
 import { ToasterService } from '@abp/ng.theme.shared';
 import { ProductoService } from '../../proxy/productos/producto.service';
@@ -53,6 +54,7 @@ export class DetalleProductoComponent implements OnInit {
 
   private codigoBarrasRuta: string | null = null;
   private productoIdRuta: string | null = null;
+  private cargaSub?: Subscription;
 
   constructor() {
     this.construirFormularioDespensa();
@@ -404,6 +406,7 @@ export class DetalleProductoComponent implements OnInit {
   }
 
   private cargarProducto(permitirState: boolean): void {
+    this.cargaSub?.unsubscribe();
     this.errorMensaje = null;
 
     if (this.codigoBarrasRuta) {
@@ -420,7 +423,7 @@ export class DetalleProductoComponent implements OnInit {
       this.cargando = true;
       this.producto = null;
 
-      this.productoService
+      this.cargaSub = this.productoService
         .searchByBarcode({ codigoBarras: this.codigoBarrasRuta }, { skipHandleError: true })
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
@@ -450,7 +453,7 @@ export class DetalleProductoComponent implements OnInit {
       this.cargando = true;
       this.producto = null;
 
-      this.productoService
+      this.cargaSub = this.productoService
         .get(this.productoIdRuta, { skipHandleError: true })
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({

@@ -141,6 +141,16 @@ describe('ProductSearchComponent', () => {
     expect(component.state).toBe('results');
     expect(component.results.length).toBe(1);
     expect(fixture.nativeElement.querySelector('[data-testid="pagination"]')).not.toBeNull();
+    expect(
+      fixture.nativeElement
+        .querySelector('[data-testid="chip-nutriscore"]')
+        ?.classList.contains('nutriscore-e')
+    ).toBe(true);
+    expect(
+      fixture.nativeElement
+        .querySelector('[data-testid="chip-nova"]')
+        ?.classList.contains('nova-4')
+    ).toBe(true);
 
     // Paginar a página 2
     component.goToPage(2);
@@ -152,8 +162,8 @@ describe('ProductSearchComponent', () => {
 
     // Navegar al detalle
     component.viewProductDetail(component.results[0]);
-    expect(routerMock.navigate).toHaveBeenCalledWith(['/products', '7622210449283'], {
-      state: { product: component.results[0] },
+    expect(routerMock.navigate).toHaveBeenCalledWith(['/products/external', '7622210449283'], {
+      state: { productoExterno: component.results[0] },
     });
   });
 
@@ -175,8 +185,8 @@ describe('ProductSearchComponent', () => {
       { codigoBarras: '3017620422003' },
       { skipHandleError: true }
     );
-    expect(routerMock.navigate).toHaveBeenCalledWith(['/products', '3017620422003'], {
-      state: { product: producto },
+    expect(routerMock.navigate).toHaveBeenCalledWith(['/products/external', '3017620422003'], {
+      state: { productoExterno: producto },
     });
   });
 

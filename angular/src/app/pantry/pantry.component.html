@@ -72,7 +72,7 @@
                   {{ nombre }}
                 </a>
                 <span *ngIf="!row.productoId && getNombreProducto(row) as nombre" class="text-break">
-                {{ nombre }}
+                  {{ nombre }}
                 </span>
                 <span *ngIf="!getNombreProducto(row)" class="text-muted">{{ '::Pantry:WithoutName' | abpLocalization }}</span>
               </td>

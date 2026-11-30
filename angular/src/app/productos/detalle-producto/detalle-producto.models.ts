@@ -18,13 +18,11 @@ export interface CoincidenciaCompatibilidad {
   terminoVigilado: string;
   origenProducto: 'alergeno' | 'ingrediente';
   terminoProducto: string;
-  terminoProductoDifiere: boolean;
 }
 
 export interface DetalleCoincidenciaCompatibilidad {
   origenProducto: 'alergeno' | 'ingrediente';
   terminoProducto: string;
-  terminoProductoDifiere: boolean;
 }
 
 export interface CoincidenciaAgrupadaCompatibilidad {
@@ -54,6 +52,7 @@ export interface DetalleProductoViewModel {
   imagenUrl: string | null;
   categorias: string[];
   ingredientes: string | null;
+  ingredientesEn: string | null;
   alergenos: string[];
   nutriScore: string | null;
   nova: number | null;
@@ -153,8 +152,6 @@ function mapearCoincidencia(dto: CoincidenciaAlimentariaDto): CoincidenciaCompat
     terminoVigilado,
     origenProducto: normalizarTipoDatoAlimentario(dto.origenProducto),
     terminoProducto,
-    terminoProductoDifiere:
-      terminoVigilado.toLocaleLowerCase() !== terminoProducto.toLocaleLowerCase(),
   };
 }
 
@@ -178,7 +175,6 @@ function agruparCoincidencias(
     grupo.detalles.push({
       origenProducto: c.origenProducto,
       terminoProducto: c.terminoProducto,
-      terminoProductoDifiere: c.terminoProductoDifiere,
     });
   }
 
@@ -226,6 +222,7 @@ export function mapearDesdeProductoExterno(dto: ExternalProductDto): DetalleProd
     imagenUrl: limpiarTextoONull(dto.imagenUrl),
     categorias: parsearListaComas(dto.categorias),
     ingredientes: limpiarTextoONull(dto.ingredientes),
+    ingredientesEn: limpiarTextoONull(dto.ingredientesEn),
     alergenos: parsearListaComas(dto.alergenos),
     nutriScore: normalizarNutriScore(dto.nutriScore),
     nova: normalizarNova(dto.nova),
@@ -245,6 +242,7 @@ export function mapearDesdeProductoGuardado(dto: ProductoDto): DetalleProductoVi
     imagenUrl: limpiarTextoONull(dto.imagenUrl),
     categorias: parsearListaComas(dto.categorias),
     ingredientes: limpiarTextoONull(dto.ingredientes),
+    ingredientesEn: null,
     alergenos: parsearListaComas(dto.alergenos),
     nutriScore: normalizarNutriScore(dto.nutriScore),
     nova: normalizarNova(dto.nova),
@@ -261,4 +259,15 @@ export function resolverNombreSegunIdioma(
     return producto.nombreEn || producto.nombreEs || null;
   }
   return producto.nombreEs || producto.nombreEn || null;
+}
+
+export function resolverIngredientesSegunIdioma(
+  producto: Pick<DetalleProductoViewModel, 'ingredientes' | 'ingredientesEn'>,
+  idiomaActual?: string | null
+): string | null {
+  const lang = (idiomaActual || '').toLowerCase();
+  if (lang.startsWith('en')) {
+    return producto.ingredientesEn || producto.ingredientes || null;
+  }
+  return producto.ingredientes || producto.ingredientesEn || null;
 }

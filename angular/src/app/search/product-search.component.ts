@@ -30,6 +30,7 @@ export function noSoloEspaciosSearchValidator(control: AbstractControl): Validat
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, LocalizationModule],
   templateUrl: './product-search.component.html',
+  styleUrls: ['./product-search.component.scss'],
 })
 export class ProductSearchComponent implements OnDestroy {
   private readonly fb = inject(FormBuilder);
@@ -159,8 +160,8 @@ export class ProductSearchComponent implements OnDestroy {
       return;
     }
 
-    this.router.navigate(['/products', barcode], {
-      state: { product },
+    this.router.navigate(['/products/external', barcode], {
+      state: { productoExterno: product },
     });
   }
 
@@ -170,6 +171,38 @@ export class ProductSearchComponent implements OnDestroy {
       return product.nombre || product.nombreEs || product.codigoBarras || '';
     }
     return product.nombreEs || product.nombre || product.codigoBarras || '';
+  }
+
+  getNutriScoreClase(nutriScore?: string | null): string {
+    switch (nutriScore?.trim().toUpperCase()) {
+      case 'A':
+        return 'nutriscore-a';
+      case 'B':
+        return 'nutriscore-b';
+      case 'C':
+        return 'nutriscore-c';
+      case 'D':
+        return 'nutriscore-d';
+      case 'E':
+        return 'nutriscore-e';
+      default:
+        return 'indicador-sin-datos';
+    }
+  }
+
+  getNovaClase(nova?: number | null): string {
+    switch (nova) {
+      case 1:
+        return 'nova-1';
+      case 2:
+        return 'nova-2';
+      case 3:
+        return 'nova-3';
+      case 4:
+        return 'nova-4';
+      default:
+        return 'indicador-sin-datos';
+    }
   }
 
   private executeBarcodeSearch(barcode: string): void {

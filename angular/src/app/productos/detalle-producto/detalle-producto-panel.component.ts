@@ -16,6 +16,7 @@ import {
   CANTIDAD_UNIDADES_MIN,
   DetalleProductoViewModel,
   ProgresoLoteDespensa,
+  resolverIngredientesSegunIdioma,
   resolverNombreSegunIdioma,
 } from './detalle-producto.models';
 
@@ -90,6 +91,13 @@ export class DetalleProductoPanelComponent implements OnChanges {
       return null;
     }
     return resolverNombreSegunIdioma(this.producto, this.localizationService.currentLang);
+  }
+
+  get ingredientesTexto(): string | null {
+    if (!this.producto) {
+      return null;
+    }
+    return resolverIngredientesSegunIdioma(this.producto, this.localizationService.currentLang);
   }
 
   get claveDatoFaltante(): string {
