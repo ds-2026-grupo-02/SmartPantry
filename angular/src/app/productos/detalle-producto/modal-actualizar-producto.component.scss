@@ -1,0 +1,38 @@
+.modal-actualizar-backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.tabla-diff-producto {
+  .col-check {
+    width: 44px;
+  }
+
+  .col-campo {
+    width: 190px;
+  }
+
+  .col-valor {
+    width: calc((100% - 234px) / 2);
+  }
+
+  .fila-seleccionada {
+    background-color: rgba(13, 110, 253, 0.04);
+  }
+
+  .valor-celda {
+    font-size: 0.9rem;
+    max-width: 360px;
+  }
+}
+
+.miniatura-diff {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  flex: 0 0 auto;
+  background-color: #ffffff;
+}
+
+.cursor-pointer {
+  cursor: pointer;
+}
