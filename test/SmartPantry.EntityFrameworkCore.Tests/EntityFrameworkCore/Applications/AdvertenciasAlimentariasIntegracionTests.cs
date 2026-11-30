@@ -444,7 +444,7 @@ public class AdvertenciasAlimentariasIntegracionTests : SmartPantryEntityFramewo
             return Task.FromResult(Productos.TryGetValue(barcode, out var producto) ? producto : null);
         }
 
-        public Task<ResultadoBusquedaCatalogoExternoDto> SearchByTestAsync( // o SearchByTextAsync según tu interfaz
+        public Task<ResultadoBusquedaCatalogoExternoDto> SearchByTextAsync(
             string query,
             int pagina,
             int tamanioPagina,
