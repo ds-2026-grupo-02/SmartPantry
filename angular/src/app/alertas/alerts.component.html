@@ -41,7 +41,14 @@
               <span *ngSwitchDefault>{{ '::Pantry:Status:NoDate' | abpLocalization }}</span>
             </ng-container>
           </span>
-          <strong>{{ getNombreProductoPorId(alerta.itemDespensaId, alerta.tipoAdvertencia) }}</strong>
+          <a *ngIf="getProductoIdPorItem(alerta.itemDespensaId) as productoId; else nombreAlertaPlano"
+             [routerLink]="['/products', productoId]"
+             class="fw-bold text-decoration-none">
+            {{ getNombreProductoPorId(alerta.itemDespensaId, alerta.tipoAdvertencia) }}
+          </a>
+          <ng-template #nombreAlertaPlano>
+            <strong>{{ getNombreProductoPorId(alerta.itemDespensaId, alerta.tipoAdvertencia) }}</strong>
+          </ng-template>
           <span *ngIf="alerta.fechaVencimiento" class="text-muted small ms-2">
             ({{ alerta.fechaVencimiento | date:'shortDate' }})
           </span>
@@ -61,7 +68,14 @@
                 [ngClass]="compat.tipo === 'alergeno' ? 'bg-danger' : 'bg-warning text-dark'">
             {{ compat.tipo === 'alergeno' ? ('::Pantry:AllergenAlert' | abpLocalization) : ('::Pantry:IngredientAlert' | abpLocalization) }}
           </span>
-          <strong>{{ compat.nombreProducto }}</strong>
+          <a *ngIf="getProductoIdPorItem(compat.itemDespensaId) as productoId; else nombreCompatPlano"
+             [routerLink]="['/products', productoId]"
+             class="fw-bold text-decoration-none">
+            {{ compat.nombreProducto }}
+          </a>
+          <ng-template #nombreCompatPlano>
+            <strong>{{ compat.nombreProducto }}</strong>
+          </ng-template>
           <span class="text-muted small ms-2">({{ compat.coincidencia }})</span>
         </div>
         <button type="button"

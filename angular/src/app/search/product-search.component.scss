@@ -1,0 +1,33 @@
+.badge.indicador-chip {
+  color: #ffffff !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+.badge.indicador-chip.nutriscore-a,
+.badge.indicador-chip.nova-1 {
+  background-color: #038141 !important;
+}
+
+.badge.indicador-chip.nutriscore-b {
+  background-color: #85bb2f !important;
+}
+
+.badge.indicador-chip.nutriscore-c,
+.badge.indicador-chip.nova-2 {
+  background-color: #fecb02 !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.38);
+}
+
+.badge.indicador-chip.nutriscore-d,
+.badge.indicador-chip.nova-3 {
+  background-color: #ee8100 !important;
+}
+
+.badge.indicador-chip.nutriscore-e,
+.badge.indicador-chip.nova-4 {
+  background-color: #e63e11 !important;
+}
+
+.badge.indicador-chip.indicador-sin-datos {
+  background-color: #6c757d !important;
+}

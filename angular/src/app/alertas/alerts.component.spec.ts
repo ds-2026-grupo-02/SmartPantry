@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CommonModule } from '@angular/common';
+import { provideRouter } from '@angular/router';
 import { LocalizationModule, LocalizationService, PagedResultDto } from '@abp/ng.core';
 import { ToasterService, ThemeSharedModule } from '@abp/ng.theme.shared';
 import { of, throwError } from 'rxjs';
@@ -100,6 +101,7 @@ describe('AlertsComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CommonModule, LocalizationModule, ThemeSharedModule, AlertsComponent],
       providers: [
+        provideRouter([]),
         { provide: DespensaService, useValue: mockDespensaService },
         { provide: ProductoService, useValue: mockProductoService },
         { provide: AdvertenciaVencimientoService, useValue: mockAdvertenciaService },
@@ -261,5 +263,12 @@ describe('AlertsComponent', () => {
     expect(
       component.getNombreProductoPorId('id-inexistente', 'VencimientoProximo')
     ).toBe('::Pantry:Status:ExpiringSoon');
+  });
+
+  it('debe resolver el productoId para enlazar al detalle de producto desde las alertas activas', () => {
+    component.ngOnInit();
+
+    expect(component.getProductoIdPorItem('11111111-1111-1111-1111-111111111111')).toBe('prod-1');
+    expect(component.getProductoIdPorItem('id-inexistente')).toBeNull();
   });
 });
