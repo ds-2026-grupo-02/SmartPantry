@@ -43,7 +43,7 @@ export const APP_ROUTES: Routes = [
     loadComponent: () => import('./alertas/alerts.component').then(c => c.AlertsComponent),
     canActivate: [authGuard],
   },
-    {
+  {
     path: 'products/external/:codigoBarras',
     loadComponent: () =>
       import('./productos/detalle-producto/detalle-producto.component').then(
