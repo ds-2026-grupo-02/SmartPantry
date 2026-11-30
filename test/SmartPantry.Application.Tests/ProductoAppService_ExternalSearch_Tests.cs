@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Volo.Abp;
 using Volo.Abp.Domain.Repositories;
+using Volo.Abp.Threading;
 using Xunit;
 
 namespace SmartPantry.Productos;
@@ -19,7 +20,7 @@ public class ProductoAppService_ExternalSearch_Tests
     private readonly IRepository<Producto, Guid> _productoRepositoryMock;
     private readonly IEvaluadorAdvertenciasAlimentarias _evaluadorMock;
     private readonly ProductoAppService _productoAppService;
-
+    private readonly ICancellationTokenProvider _cancellationTokenProvider = Substitute.For<ICancellationTokenProvider>();
     public ProductoAppService_ExternalSearch_Tests()
     {
         _externalClientMock = Substitute.For<IExternalProductCatalogClient>();
@@ -27,7 +28,8 @@ public class ProductoAppService_ExternalSearch_Tests
         _evaluadorMock = Substitute.For<IEvaluadorAdvertenciasAlimentarias>();
         _productoAppService = new ProductoAppService(
         _productoRepositoryMock, _externalClientMock, 
-        _evaluadorMock);
+        _evaluadorMock,
+        _cancellationTokenProvider);
     }
 
 

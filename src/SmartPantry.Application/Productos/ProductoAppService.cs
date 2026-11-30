@@ -9,32 +9,36 @@ using Volo.Abp.Domain.Repositories;
 using Microsoft.AspNetCore.Authorization;
 using SmartPantry.Advertencias;
 using SmartPantry.CatalogoExterno;
+using Volo.Abp.Threading;
 
 namespace SmartPantry.Productos;
 
 [Authorize]
-public class ProductoAppService : 
+public class ProductoAppService :
     CrudAppService<
-        Producto, 
-        ProductoDto, 
-        Guid, 
-        PagedAndSortedResultRequestDto, 
+        Producto,
+        ProductoDto,
+        Guid,
+        PagedAndSortedResultRequestDto,
         CreateUpdateProductoDto>,
     IProductoAppService
 {
     private readonly IRepository<Producto, Guid> _productoRepository;
     private readonly IExternalProductCatalogClient _externalProductCatalogClient;
     private readonly IEvaluadorAdvertenciasAlimentarias _evaluadorAdvertencias;
+    private readonly ICancellationTokenProvider _cancellationTokenProvider;
 
     public ProductoAppService(
         IRepository<Producto, Guid> repository,
         IExternalProductCatalogClient externalProductCatalogClient,
-        IEvaluadorAdvertenciasAlimentarias evaluadorAdvertencias)
+        IEvaluadorAdvertenciasAlimentarias evaluadorAdvertencias,
+        ICancellationTokenProvider cancellationTokenProvider)
         : base(repository)
     {
         _productoRepository = repository;
         _externalProductCatalogClient = externalProductCatalogClient;
         _evaluadorAdvertencias = evaluadorAdvertencias;
+        _cancellationTokenProvider = cancellationTokenProvider;
     }
 
     public override async Task<ProductoDto> CreateAsync(CreateUpdateProductoDto input)
@@ -47,7 +51,6 @@ public class ProductoAppService :
                 .WithData("CodigoBarras", codigoBarras);
         }
 
-        // 1. Instanciar el Agregado (Aplica internamente las validaciones del dominio)
         var producto = new Producto(
             GuidGenerator.Create(),
             input.NombreEs,
@@ -63,16 +66,13 @@ public class ProductoAppService :
             input.Nova
         );
 
-        // 2. Persistir a través del repositorio
         await _productoRepository.InsertAsync(producto, autoSave: true);
 
-        // 3. Mapear y retornar DTO, con la advertencia alimentaria del usuario (RF-12)
         return await MapearConAdvertenciaAsync(producto);
     }
 
     public override async Task<ProductoDto> UpdateAsync(Guid id, CreateUpdateProductoDto input)
     {
-        // Obtiene la entidad por Id (Si no existe, ABP lanza EntityNotFoundException/404 de forma predeterminada)
         var producto = await _productoRepository.GetAsync(id);
         var codigoBarras = input.CodigoBarras.Trim();
 
@@ -98,13 +98,11 @@ public class ProductoAppService :
 
         await _productoRepository.UpdateAsync(producto, autoSave: true);
 
-        // Se recalcula con los ingredientes y alérgenos recién modificados (RF-12)
         return await MapearConAdvertenciaAsync(producto);
     }
 
     public override async Task<ProductoDto> GetAsync(Guid id)
     {
-        // Abrir el detalle de un producto ya guardado también aplica la regla (RF-12)
         var dto = await base.GetAsync(id);
         dto.Advertencia = await _evaluadorAdvertencias.EvaluarAsync(dto.Ingredientes, dto.Alergenos);
         return dto;
@@ -119,14 +117,13 @@ public class ProductoAppService :
         }
 
         var externalProduct = await EjecutarConsultaCatalogoExternoAsync(
-            () => _externalProductCatalogClient.GetByBarcodeAsync(input.CodigoBarras.Trim()));
+            () => _externalProductCatalogClient.GetByBarcodeAsync(input.CodigoBarras.Trim(), _cancellationTokenProvider.Token));
 
         if (externalProduct == null)
         {
             throw new UserFriendlyException($"No se encontró ningún producto con el código de barras '{input.CodigoBarras}'.");
         }
 
-        // 4. Contrastar con las preferencias del usuario (RF-12)
         externalProduct.Advertencia = await _evaluadorAdvertencias.EvaluarAsync(
             externalProduct.Ingredientes,
             externalProduct.Alergenos);
@@ -179,7 +176,8 @@ public class ProductoAppService :
                 texto,
                 input.Pagina,
                 input.TamanioPagina,
-                idiomas));
+                idiomas,
+                _cancellationTokenProvider.Token));
 
         return resultado ?? new ResultadoBusquedaCatalogoExternoDto
         {
@@ -200,16 +198,15 @@ public class ProductoAppService :
 
         var codigoBarras = input.CodigoBarras.Trim();
 
-        // 1. Si el producto ya existe en BD, devolverlo sin volver a consultar la API externa
         var existente = await _productoRepository.FirstOrDefaultAsync(p => p.CodigoBarras == codigoBarras);
         if (existente != null)
         {
             return await MapearConAdvertenciaAsync(existente);
         }
 
-        // 2. Consultar el catálogo externo (Open Food Facts)
         var externalProduct = await EjecutarConsultaCatalogoExternoAsync(
-            () => _externalProductCatalogClient.GetByBarcodeAsync(codigoBarras));
+            () => _externalProductCatalogClient.GetByBarcodeAsync(codigoBarras, _cancellationTokenProvider.Token));
+
         if (externalProduct == null)
         {
             throw new UserFriendlyException($"No se encontró ningún producto con el código de barras '{codigoBarras}'.");
@@ -220,7 +217,6 @@ public class ProductoAppService :
             throw new UserFriendlyException($"El producto con el código de barras '{codigoBarras}' no tiene un nombre válido en el catálogo externo.");
         }
 
-        // 3. Crear y persistir preservando null en los campos faltantes
         var producto = new Producto(
             GuidGenerator.Create(),
             externalProduct.NombreEs,

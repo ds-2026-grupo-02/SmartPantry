@@ -1,10 +1,11 @@
-using System;
-using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 using Shouldly;
 using SmartPantry.CatalogoExterno;
 using SmartPantry.Productos;
+using System;
+using System.Threading;
+using System.Threading.Tasks;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Domain.Repositories;
@@ -365,4 +366,23 @@ public class ProductoAppServiceTests : SmartPantryEntityFrameworkCoreTestBase
         await Should.ThrowAsync<AbpValidationException>(async () =>
             await _productoAppService.SaveFromExternalAsync(new SearchProductInputDto { CodigoBarras = "" }));
     }
+
+    [Fact]
+    public async Task Should_Propagate_CancellationToken_To_External_Catalog_Client()
+    {
+        const string barcode = "7799887766554";
+
+        _externalProductCatalogClient.GetByBarcodeAsync(barcode, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<ExternalProductDto?>(new ExternalProductDto
+            {
+                CodigoBarras = barcode,
+                NombreEs = "Test Token Propagado"
+            }));
+
+        await _productoAppService.SearchByBarcodeAsync(new SearchProductInputDto { CodigoBarras = barcode });
+
+        await _externalProductCatalogClient.Received(1)
+            .GetByBarcodeAsync(barcode, Arg.Is<CancellationToken>(token => true));
+    }
+
 }
