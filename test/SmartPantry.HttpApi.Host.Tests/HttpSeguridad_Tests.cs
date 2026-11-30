@@ -140,5 +140,11 @@ public class HttpSeguridad_Tests : IClassFixture<SmartPantryWebApplicationFactor
         {
             throw new Xunit.Sdk.XunitException("El ítem de Usuario A no debería haber sido eliminado.");
         }
+
+        if (itemEnDb.FechaVencimiento?.Date != fechaOriginal.Date)
+        {
+            throw new Xunit.Sdk.XunitException(
+                $"La fecha de vencimiento del ítem de Usuario A no debería haberse modificado. Esperada: {fechaOriginal:yyyy-MM-dd}, actual: {itemEnDb.FechaVencimiento:yyyy-MM-dd}.");
+        }
     }
 }
