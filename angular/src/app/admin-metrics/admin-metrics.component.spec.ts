@@ -217,13 +217,39 @@ describe('AdminMetricsComponent', () => {
       expect(buscar('tarjetas')).toBeTruthy();
     });
 
-    it('debería mostrar un mensaje de permiso, sin reintento, si el servidor responde 403', () => {
-      mockMetricasService.getResumen.mockReturnValueOnce(throwError(() => ({ status: 403 })));
+    it('debería mostrar un mensaje de permiso, sin reintento, si el servidor responde 403 de autorización', () => {
+      mockMetricasService.getResumen.mockReturnValueOnce(
+        throwError(() => ({
+          status: 403,
+          error: { error: { code: 'Volo.Authorization:010001' } },
+        })),
+      );
       fixture.detectChanges();
 
       expect(component.esErrorDePermiso).toBe(true);
       expect(buscar('error-state')?.textContent).toContain('::Metrics:Error:Forbidden');
       expect(buscar('btn-reintentar')).toBeNull();
+    });
+
+    it('no debería tratar como error de permiso un 403 de negocio con mensaje de ABP', () => {
+      mockMetricasService.getResumen.mockReturnValueOnce(
+        throwError(() => ({
+          status: 403,
+          error: {
+            error: {
+              code: null,
+              message: 'La fecha de inicio no puede ser posterior a la fecha de fin.',
+            },
+          },
+        })),
+      );
+      fixture.detectChanges();
+
+      expect(component.esErrorDePermiso).toBe(false);
+      expect(component.errorKey).toBe('::Metrics:Error:Load');
+      expect(component.errorDetalle).toBe(
+        'La fecha de inicio no puede ser posterior a la fecha de fin.',
+      );
     });
 
     it('debería tratar un 401 como falta de permiso', () => {
@@ -252,7 +278,7 @@ describe('AdminMetricsComponent', () => {
       expect(mockMetricasService.getResumen).toHaveBeenCalledWith(
         {
           fechaDesdeUtc: '2026-11-01T00:00:00Z',
-          fechaHastaUtc: '2026-11-15T23:59:59Z',
+          fechaHastaUtc: '2026-11-15T23:59:59.999Z',
           tipoOperacion: primeraOperacion,
         },
         opciones,
@@ -264,7 +290,7 @@ describe('AdminMetricsComponent', () => {
       component.aplicarFiltros();
 
       expect(mockMetricasService.getResumen).toHaveBeenCalledWith(
-        { fechaHastaUtc: '2026-11-15T23:59:59Z' },
+        { fechaHastaUtc: '2026-11-15T23:59:59.999Z' },
         opciones,
       );
     });
@@ -294,7 +320,7 @@ describe('AdminMetricsComponent', () => {
       expect(mockMetricasService.getResumen).toHaveBeenCalledWith(
         {
           fechaDesdeUtc: '2026-11-01T00:00:00Z',
-          fechaHastaUtc: '2026-11-15T23:59:59Z',
+          fechaHastaUtc: '2026-11-15T23:59:59.999Z',
           tipoOperacion: primeraOperacion,
         },
         opciones,
@@ -337,10 +363,13 @@ describe('AdminMetricsComponent', () => {
       expect(component.operaciones.every(o => typeof o.valor === 'number')).toBe(true);
     });
 
-    it('debería mostrar el nombre de la operación, o el número si no se conoce', () => {
-      expect(component.etiquetaOperacion(primeraOperacion)).toBe(
-        TipoOperacionCatalogoExterno[primeraOperacion],
-      );
+    it('debería mostrar el nombre localizado o técnico de la operación, o el número si no se conoce', () => {
+      const nombreTecnico = TipoOperacionCatalogoExterno[primeraOperacion];
+      expect(component.etiquetaOperacion(primeraOperacion)).toBe(nombreTecnico);
+
+      mockLocalizationService.instant.mockReturnValueOnce('Búsqueda por código');
+      expect(component.etiquetaOperacion(primeraOperacion)).toBe('Búsqueda por código');
+
       expect(component.etiquetaOperacion(999 as unknown as TipoOperacionCatalogoExterno)).toBe(
         '999',
       );

@@ -1,13 +1,18 @@
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { LocalizationModule } from '@abp/ng.core';
+import { LocalizationModule, LocalizationService } from '@abp/ng.core';
+import { Subscription } from 'rxjs';
 import { MetricasCatalogoExternoService } from '../proxy/metricas/metricas-catalogo-externo.service';
 import {
   GetMetricasCatalogoExternoInput,
   MetricasCatalogoExternoDto,
 } from '../proxy/metricas/models';
-import { TipoOperacionCatalogoExterno } from '../proxy/catalogo-externo/tipo-operacion-catalogo-externo.enum';
+import {
+  TipoOperacionCatalogoExterno,
+  tipoOperacionCatalogoExternoOptions,
+} from '../proxy/catalogo-externo/tipo-operacion-catalogo-externo.enum';
 
 interface TarjetaMetrica {
   clave: string;
@@ -19,6 +24,7 @@ interface TarjetaMetrica {
 interface OpcionOperacion {
   nombre: string;
   valor: number;
+  etiqueta: string;
 }
 
 @Component({
@@ -31,7 +37,11 @@ interface OpcionOperacion {
 export class AdminMetricsComponent implements OnInit {
   private fb = inject(FormBuilder);
   private metricasService = inject(MetricasCatalogoExternoService);
+  private localizationService = inject(LocalizationService);
   private cdr = inject(ChangeDetectorRef);
+  private destroyRef = inject(DestroyRef);
+
+  private cargaSubscription?: Subscription;
 
   form!: FormGroup;
 
@@ -41,18 +51,14 @@ export class AdminMetricsComponent implements OnInit {
   isLoading = false;
   hasError = false;
   errorKey = '::Metrics:Error:Load';
+  errorDetalle: string | null = null;
   esErrorDePermiso = false;
   filtroError: string | null = null;
 
   // Filtros que se aplicaron la última vez: son los que usa "Recargar".
   filtrosAplicados: GetMetricasCatalogoExternoInput = {};
 
-  readonly operaciones: OpcionOperacion[] = Object.keys(TipoOperacionCatalogoExterno)
-    .filter(clave => isNaN(Number(clave)))
-    .map(clave => ({
-      nombre: clave,
-      valor: (TipoOperacionCatalogoExterno as unknown as Record<string, number>)[clave],
-    }));
+  readonly operaciones: OpcionOperacion[] = this.construirOpcionesOperacion();
 
   get estaVacio(): boolean {
     return (this.metricas?.totalLlamadas ?? 0) === 0;
@@ -93,33 +99,87 @@ export class AdminMetricsComponent implements OnInit {
   }
 
   cargar(): void {
+    this.cargaSubscription?.unsubscribe();
+
     this.isLoading = true;
     this.hasError = false;
+    this.errorDetalle = null;
     this.esErrorDePermiso = false;
 
-    this.metricasService.getResumen(this.filtrosAplicados, { skipHandleError: true }).subscribe({
-      next: (dto: MetricasCatalogoExternoDto) => {
-        this.isLoading = false;
-        this.asignarMetricas(dto);
-        this.cdr.markForCheck();
-      },
-      error: (err: any) => {
-        this.isLoading = false;
-        this.hasError = true;
-        this.esErrorDePermiso = err?.status === 401 || err?.status === 403;
-        this.errorKey = this.esErrorDePermiso
-          ? '::Metrics:Error:Forbidden'
-          : '::Metrics:Error:Load';
-        this.cdr.markForCheck();
-      },
-    });
+    this.cargaSubscription = this.metricasService
+      .getResumen(this.filtrosAplicados, { skipHandleError: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (dto: MetricasCatalogoExternoDto) => {
+          this.isLoading = false;
+          this.asignarMetricas(dto);
+          this.cdr.markForCheck();
+        },
+        error: (err: any) => {
+          this.isLoading = false;
+          this.hasError = true;
+
+          const codigoAbp: string | undefined = err?.error?.error?.code;
+          const mensajeNegocio: string | undefined = err?.error?.error?.message;
+          const esAutorizacionAbp =
+            typeof codigoAbp === 'string' && codigoAbp.startsWith('Volo.Authorization:');
+
+          if (
+            err?.status === 401 ||
+            (err?.status === 403 && (esAutorizacionAbp || !mensajeNegocio))
+          ) {
+            this.esErrorDePermiso = true;
+            this.errorKey = '::Metrics:Error:Forbidden';
+            this.errorDetalle = null;
+          } else {
+            this.esErrorDePermiso = false;
+            this.errorKey = '::Metrics:Error:Load';
+            this.errorDetalle = mensajeNegocio ?? null;
+          }
+
+          this.cdr.markForCheck();
+        },
+      });
   }
 
   etiquetaOperacion(operacion: TipoOperacionCatalogoExterno | undefined): string {
     if (operacion === undefined || operacion === null) {
       return '-';
     }
-    return TipoOperacionCatalogoExterno[operacion] ?? String(operacion);
+
+    const nombreTecnico = TipoOperacionCatalogoExterno[operacion];
+    if (nombreTecnico !== undefined) {
+      const claveLocalizacion = `::Metrics:Operation:${nombreTecnico}`;
+      const traducido = this.localizationService.instant(claveLocalizacion);
+      return traducido && traducido !== claveLocalizacion ? traducido : nombreTecnico;
+    }
+
+    return String(operacion);
+  }
+
+  private construirOpcionesOperacion(): OpcionOperacion[] {
+    const opcionesProxy = tipoOperacionCatalogoExternoOptions as
+      | Array<{ key: string; value: number }>
+      | undefined;
+
+    if (Array.isArray(opcionesProxy) && opcionesProxy.length > 0) {
+      return opcionesProxy.map(op => ({
+        nombre: op.key,
+        valor: op.value,
+        etiqueta: this.etiquetaOperacion(op.value as TipoOperacionCatalogoExterno),
+      }));
+    }
+
+    return Object.keys(TipoOperacionCatalogoExterno)
+      .filter(clave => isNaN(Number(clave)))
+      .map(clave => {
+        const valor = (TipoOperacionCatalogoExterno as unknown as Record<string, number>)[clave];
+        return {
+          nombre: clave,
+          valor,
+          etiqueta: this.etiquetaOperacion(valor as TipoOperacionCatalogoExterno),
+        };
+      });
   }
 
   private asignarMetricas(dto: MetricasCatalogoExternoDto): void {
@@ -152,12 +212,12 @@ export class AdminMetricsComponent implements OnInit {
 
     const filtros: GetMetricasCatalogoExternoInput = {};
 
-    // Los filtros se envían en UTC: desde = inicio del día, hasta = fin del día.
+    // Los filtros se envían en UTC: desde = inicio del día, hasta = fin del día (incluyendo ms).
     if (desde) {
       filtros.fechaDesdeUtc = `${desde}T00:00:00Z`;
     }
     if (hasta) {
-      filtros.fechaHastaUtc = `${hasta}T23:59:59Z`;
+      filtros.fechaHastaUtc = `${hasta}T23:59:59.999Z`;
     }
     if (tipoOperacion !== null && tipoOperacion !== undefined) {
       filtros.tipoOperacion = tipoOperacion;

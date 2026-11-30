@@ -197,6 +197,8 @@
     "Metrics:Col:SuccessRate": "% éxito",
     "Metrics:Col:ErrorRate": "% error",
     "Metrics:Col:AvgMs": "Promedio (ms)",
+    "Metrics:Operation:BusquedaPorCodigo": "Búsqueda por código",
+    "Metrics:Operation:BusquedaPorTexto": "Búsqueda por texto",
     "SmartPantry:ProductoCodigoBarrasDuplicado": "Ya existe un producto registrado con el código de barras '{CodigoBarras}'.",
     "Pantry:AllergenAlert": "Alerta de alérgeno",
     "Pantry:IngredientAlert": "Alerta de ingrediente",

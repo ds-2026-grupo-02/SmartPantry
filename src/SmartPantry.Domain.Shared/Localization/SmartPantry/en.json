@@ -177,6 +177,8 @@
     "Metrics:Col:SuccessRate": "% success",
     "Metrics:Col:ErrorRate": "% error",
     "Metrics:Col:AvgMs": "Average (ms)",
+    "Metrics:Operation:BusquedaPorCodigo": "Barcode search",
+    "Metrics:Operation:BusquedaPorTexto": "Text search",
     "SmartPantry:ProductoCodigoBarrasDuplicado": "A product with barcode '{CodigoBarras}' already exists.",
     "Pantry:AlertsTitle": "Active alerts",
     "Pantry:NonMedicalDisclaimer": "Notice: These alerts are for informational purposes only and do not constitute medical advice or diagnosis.",
