@@ -18,6 +18,11 @@ describe('AdminMetricsComponent', () => {
 
   const opciones = { skipHandleError: true };
 
+  // Primer valor real del enum: no se asume que exista el 0.
+  const primeraOperacion: TipoOperacionCatalogoExterno = Number(
+    Object.keys(TipoOperacionCatalogoExterno).find(clave => !isNaN(Number(clave))),
+  );
+
   const dtoConDatos: MetricasCatalogoExternoDto = {
     fechaDesdeUtc: '2026-11-21T00:00:00Z',
     fechaHastaUtc: '2026-11-28T00:00:00Z',
@@ -34,7 +39,7 @@ describe('AdminMetricsComponent', () => {
     latenciaMaximaMs: 2500,
     porOperacion: [
       {
-        tipoOperacion: 0,
+        tipoOperacion: primeraOperacion,
         totalLlamadas: 100,
         exitosas: 70,
         noEncontradas: 10,
@@ -45,8 +50,20 @@ describe('AdminMetricsComponent', () => {
       },
     ],
     serieDiaria: [
-      { fechaUtc: '2026-11-26T00:00:00Z', totalLlamadas: 40, exitosas: 30, fallidas: 5, latenciaPromedioMs: 300 },
-      { fechaUtc: '2026-11-27T00:00:00Z', totalLlamadas: 60, exitosas: 40, fallidas: 15, latenciaPromedioMs: 380 },
+      {
+        fechaUtc: '2026-11-26T00:00:00Z',
+        totalLlamadas: 40,
+        exitosas: 30,
+        fallidas: 5,
+        latenciaPromedioMs: 300,
+      },
+      {
+        fechaUtc: '2026-11-27T00:00:00Z',
+        totalLlamadas: 60,
+        exitosas: 40,
+        fallidas: 15,
+        latenciaPromedioMs: 380,
+      },
     ],
   };
 
@@ -153,7 +170,9 @@ describe('AdminMetricsComponent', () => {
     });
 
     it('debería mostrar una fila por operación y una por día', () => {
-      expect(fixture.nativeElement.querySelectorAll('[data-testid="fila-operacion"]').length).toBe(1);
+      expect(fixture.nativeElement.querySelectorAll('[data-testid="fila-operacion"]').length).toBe(
+        1,
+      );
       expect(fixture.nativeElement.querySelectorAll('[data-testid="fila-dia"]').length).toBe(2);
     });
 
@@ -181,7 +200,9 @@ describe('AdminMetricsComponent', () => {
 
   describe('Errores', () => {
     it('debería mostrar el estado de error y reintentar con el botón', () => {
-      mockMetricasService.getResumen.mockReturnValueOnce(throwError(() => new Error('sin conexión')));
+      mockMetricasService.getResumen.mockReturnValueOnce(
+        throwError(() => new Error('sin conexión')),
+      );
       fixture.detectChanges();
 
       expect(buscar('error-state')).toBeTruthy();
@@ -220,7 +241,11 @@ describe('AdminMetricsComponent', () => {
     });
 
     it('debería enviar las fechas en UTC y el tipo de operación al aplicar filtros', () => {
-      component.form.patchValue({ desde: '2026-11-01', hasta: '2026-11-15', tipoOperacion: 0 });
+      component.form.patchValue({
+        desde: '2026-11-01',
+        hasta: '2026-11-15',
+        tipoOperacion: primeraOperacion,
+      });
       component.aplicarFiltros();
 
       expect(mockMetricasService.getResumen).toHaveBeenCalledTimes(1);
@@ -228,9 +253,9 @@ describe('AdminMetricsComponent', () => {
         {
           fechaDesdeUtc: '2026-11-01T00:00:00Z',
           fechaHastaUtc: '2026-11-15T23:59:59Z',
-          tipoOperacion: 0,
+          tipoOperacion: primeraOperacion,
         },
-        opciones
+        opciones,
       );
     });
 
@@ -240,7 +265,7 @@ describe('AdminMetricsComponent', () => {
 
       expect(mockMetricasService.getResumen).toHaveBeenCalledWith(
         { fechaHastaUtc: '2026-11-15T23:59:59Z' },
-        opciones
+        opciones,
       );
     });
 
@@ -255,7 +280,11 @@ describe('AdminMetricsComponent', () => {
     });
 
     it('debería recargar manteniendo los filtros aplicados', () => {
-      component.form.patchValue({ desde: '2026-11-01', hasta: '2026-11-15', tipoOperacion: 0 });
+      component.form.patchValue({
+        desde: '2026-11-01',
+        hasta: '2026-11-15',
+        tipoOperacion: primeraOperacion,
+      });
       component.aplicarFiltros();
       mockMetricasService.getResumen.mockClear();
 
@@ -266,9 +295,9 @@ describe('AdminMetricsComponent', () => {
         {
           fechaDesdeUtc: '2026-11-01T00:00:00Z',
           fechaHastaUtc: '2026-11-15T23:59:59Z',
-          tipoOperacion: 0,
+          tipoOperacion: primeraOperacion,
         },
-        opciones
+        opciones,
       );
     });
 
@@ -282,12 +311,16 @@ describe('AdminMetricsComponent', () => {
 
       expect(mockMetricasService.getResumen).toHaveBeenCalledWith(
         { fechaDesdeUtc: '2026-11-01T00:00:00Z' },
-        opciones
+        opciones,
       );
     });
 
     it('debería limpiar los filtros y volver a consultar sin ellos', () => {
-      component.form.patchValue({ desde: '2026-11-01', hasta: '2026-11-15', tipoOperacion: 0 });
+      component.form.patchValue({
+        desde: '2026-11-01',
+        hasta: '2026-11-15',
+        tipoOperacion: primeraOperacion,
+      });
       component.aplicarFiltros();
       mockMetricasService.getResumen.mockClear();
 
@@ -305,8 +338,12 @@ describe('AdminMetricsComponent', () => {
     });
 
     it('debería mostrar el nombre de la operación, o el número si no se conoce', () => {
-      expect(component.etiquetaOperacion(0)).toBe(TipoOperacionCatalogoExterno[0] ?? '0');
-      expect(component.etiquetaOperacion(999 as unknown as TipoOperacionCatalogoExterno)).toBe('999');
+      expect(component.etiquetaOperacion(primeraOperacion)).toBe(
+        TipoOperacionCatalogoExterno[primeraOperacion],
+      );
+      expect(component.etiquetaOperacion(999 as unknown as TipoOperacionCatalogoExterno)).toBe(
+        '999',
+      );
       expect(component.etiquetaOperacion(undefined)).toBe('-');
     });
   });
