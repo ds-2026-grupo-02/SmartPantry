@@ -1,5 +1,6 @@
 import type { EntityDto, PagedAndSortedResultRequestDto } from '@abp/ng.core';
 import type { EstadoVencimiento } from './estado-vencimiento.enum';
+import type { AdvertenciaAlimentariaDto } from '../advertencias/models';
 
 export interface CreateDespensaDto {
   productoId: string;
@@ -15,6 +16,7 @@ export interface DespensaDto extends EntityDto<string> {
   fechaVencimiento?: string | null;
   esConsumido?: boolean;
   estadoVencimiento?: EstadoVencimiento;
+  advertencia?: AdvertenciaAlimentariaDto | null;
 }
 
 export interface GetDespensaListInput extends PagedAndSortedResultRequestDto {
