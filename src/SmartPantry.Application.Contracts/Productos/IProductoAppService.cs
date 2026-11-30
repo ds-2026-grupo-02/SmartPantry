@@ -12,6 +12,7 @@ public interface IProductoAppService :
         PagedAndSortedResultRequestDto, // Used for paging/sorting
         CreateUpdateProductoDto> // Used to create/update a product>
 {
+    Task<ProductoDto?> FindByBarcodeAsync(string codigoBarras);
     Task<ExternalProductDto?> SearchByBarcodeAsync(SearchProductInputDto input);
     Task<ProductoDto> SaveFromExternalAsync(SearchProductInputDto input);
     Task<ResultadoBusquedaCatalogoExternoDto> SearchByTextAsync(BuscarProductoPorTextoInputDto input);
