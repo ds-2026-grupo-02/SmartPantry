@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+	<DataCollectionRunSettings>
+		<DataCollectors>
+			<DataCollector friendlyName="Code Coverage" uri="datacollector://Microsoft/CodeCoverage/2.0" assemblyQualifiedName="Microsoft.VisualStudio.Coverage.DynamicCoverage.DataCollector, Microsoft.VisualStudio.Coverage.DynamicCoverage, Version=1.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+				<Configuration>
+					<CodeCoverage>
+						<!-- Excluir ensamblados de prueba -->
+						<IncludeTestAssembly>False</IncludeTestAssembly>
+
+						<!-- Ensamblados incluidos -->
+						<ModulePaths>
+							<Include>
+								<ModulePath>.*SmartPantry\.Domain\.dll$</ModulePath>
+								<ModulePath>.*SmartPantry\.Application\.dll$</ModulePath>
+							</Include>
+						</ModulePaths>
+
+						<!-- Exclusiones a nivel de codigo fuente: DTOs, migraciones, codigo generado y arranque -->
+						<Sources>
+							<Include>
+								<Source>.*</Source>
+							</Include>
+							<Exclude>
+								<!-- Migraciones de base de datos -->
+								<Source>.*Migrations.*</Source>
+								<Source>.*MigrationService.*</Source>
+								<Source>.*Migrator.*</Source>
+
+								<!-- Semillas de datos, configuracion de identidad y arranque -->
+								<Source>.*DataSeedContributor.*</Source>
+								<Source>.*SettingDefinitionProvider.*</Source>
+								<Source>.*Module\.cs$</Source>
+								<Source>.*Program\.cs$</Source>
+
+								<!-- DTOs y modelos de transferencia de datos -->
+								<Source>.*Dto\.cs$</Source>
+
+								<!-- Codigo autogenerado por compilador o herramientas -->
+								<Source>.*\.g\.cs$</Source>
+								<Source>.*Designer\.cs$</Source>
+								<Source>.*AssemblyAttributes\.cs$</Source>
+								<Source>.*AssemblyInfo\.cs$</Source>
+							</Exclude>
+						</Sources>
+
+						<UseVerifiableInstrumentation>True</UseVerifiableInstrumentation>
+						<AllowLowIntegrityProcess>True</AllowLowIntegrityProcess>
+						<CollectFromChildProcesses>True</CollectFromChildProcesses>
+						<CollectAspDotNet>False</CollectAspDotNet>
+					</CodeCoverage>
+				</Configuration>
+			</DataCollector>
+		</DataCollectors>
+	</DataCollectionRunSettings>
+</RunSettings>

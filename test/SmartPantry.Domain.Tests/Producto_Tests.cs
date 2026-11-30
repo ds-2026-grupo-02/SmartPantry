@@ -228,4 +228,40 @@ public class Producto_Tests
         producto.NutriScore.ShouldBe("B");
         producto.Nova.ShouldBe(2);
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void SetCodigoBarras_Should_Throw_When_Null_Or_Whitespace(string? codigoInvalido)
+    {
+        var producto = new Producto(Guid.NewGuid(), "Nombre", null, "123456");
+        Should.Throw<ArgumentException>(() => producto.SetCodigoBarras(codigoInvalido!));
+    }
+
+    [Fact]
+    public void SetCodigoBarras_Should_Throw_When_Exceeding_MaxLength()
+    {
+        var producto = new Producto(Guid.NewGuid(), "Nombre", null, "123456");
+        var largo = new string('1', ProductoConsts.MaxCodigoBarrasLength + 1);
+        Should.Throw<ArgumentException>(() => producto.SetCodigoBarras(largo));
+    }
+
+    [Fact]
+    public void SetCantidad_Should_Throw_When_Exceeding_MaxLength()
+    {
+        var producto = new Producto(Guid.NewGuid(), "Nombre", null, "123456");
+        var largo = new string('c', ProductoConsts.MaxCantidadLength + 1);
+        Should.Throw<ArgumentException>(() => producto.SetCantidad(largo));
+    }
+
+    [Fact]
+    public void SetNombres_Should_Throw_When_Exceeding_MaxLength()
+    {
+        var largo = new string('n', ProductoConsts.MaxNombreLength + 1);
+        var producto = new Producto(Guid.NewGuid(), "Nombre", null, "123456");
+
+        Should.Throw<ArgumentException>(() => producto.SetNombres(largo, null));
+        Should.Throw<ArgumentException>(() => producto.SetNombres(null, largo));
+    }
 }

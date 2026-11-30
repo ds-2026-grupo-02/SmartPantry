@@ -62,4 +62,22 @@ public class RegistroLlamadaExternaTests
             )
         );
     }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(599)]
+    [InlineData(null)]
+    public void Debe_Permitir_Limites_Validos_De_CodigoHttp(int? codigoValido)
+    {
+        var reg = new RegistroLlamadaExterna(
+            Guid.NewGuid(),
+            TipoOperacionCatalogoExterno.BusquedaPorCodigo,
+            DateTime.UtcNow,
+            0,
+            ResultadoLlamadaExterna.Success,
+            codigoValido
+        );
+        reg.CodigoHttp.ShouldBe(codigoValido);
+        reg.DuracionMs.ShouldBe(0);
+    }
 }

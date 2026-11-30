@@ -133,4 +133,28 @@ public class PreferenciaUsuario_Tests
         preferencia.Ingredientes.Count.ShouldBe(1);
         preferencia.Ingredientes.First().Nombre.ShouldBe("Azúcar");
     }
+
+    [Fact]
+    public void AlergenoVigilar_And_IngredienteVigilar_ValueObjects_Should_Support_Equality_And_HashCode()
+    {
+        var a1 = new AlergenoVigilar("Gluten");
+        var a2 = new AlergenoVigilar("gluten");
+        var a3 = new AlergenoVigilar("Soja");
+
+        a1.Equals(a2).ShouldBeTrue();
+        a1.Equals(a3).ShouldBeFalse();
+        a1.Equals(null).ShouldBeFalse();
+        a1.Equals("not an alergeno").ShouldBeFalse();
+        a1.GetHashCode().ShouldBe(a2.GetHashCode());
+
+        var i1 = new IngredienteVigilar("Azúcar");
+        var i2 = new IngredienteVigilar("azúcar");
+        var i3 = new IngredienteVigilar("Sal");
+
+        i1.Equals(i2).ShouldBeTrue();
+        i1.Equals(i3).ShouldBeFalse();
+        i1.Equals(null).ShouldBeFalse();
+        i1.Equals(123).ShouldBeFalse();
+        i1.GetHashCode().ShouldBe(i2.GetHashCode());
+    }
 }

@@ -20,7 +20,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="EntityFrameworkCore\Applications\" />
     <Folder Include="EntityFrameworkCore\Domains\" />
   </ItemGroup>
 
