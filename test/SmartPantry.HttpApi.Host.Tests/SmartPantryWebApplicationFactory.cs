@@ -1,5 +1,4 @@
 ﻿using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -14,11 +13,11 @@ using SmartPantry.CatalogoExterno;
 using SmartPantry.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Threading.Tasks;
 using Volo.Abp.AspNetCore.ExceptionHandling;
+using Volo.Abp.AspNetCore.Mvc.Libs;
 using Volo.Abp.Data;
 using Volo.Abp.EntityFrameworkCore;
 using Volo.Abp.FeatureManagement;
@@ -36,13 +35,9 @@ public class SmartPantryWebApplicationFactory : WebApplicationFactory<Program>
     public const string PermissionClaimType = "permission";
 
     private readonly SqliteConnection _connection;
-    private readonly string? _hostProjectDir;
 
     public SmartPantryWebApplicationFactory()
     {
-        _hostProjectDir = FindHostProjectDirectory();
-        EnsureLibsFolderInHost(_hostProjectDir);
-
         _connection = new SqliteConnection("Data Source=:memory:");
         _connection.Open();
 
@@ -54,50 +49,17 @@ public class SmartPantryWebApplicationFactory : WebApplicationFactory<Program>
         dbContext.Database.EnsureCreated();
     }
 
-    private static string? FindHostProjectDirectory()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null)
-        {
-            var candidate = Path.Combine(dir.FullName, "src", "SmartPantry.HttpApi.Host");
-            if (Directory.Exists(candidate))
-            {
-                return candidate;
-            }
-            dir = dir.Parent;
-        }
-        return null;
-    }
-
-    private static void EnsureLibsFolderInHost(string? hostDir)
-    {
-        var baseDir = hostDir ?? AppContext.BaseDirectory;
-        var libsPath = Path.Combine(baseDir, "wwwroot", "libs");
-
-        try
-        {
-            Directory.CreateDirectory(libsPath);
-        }
-        catch
-        {
-            // Ignorar si no se puede crear
-        }
-    }
-
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        EnsureLibsFolderInHost(_hostProjectDir);
-
         builder.UseEnvironment("Development");
-
-        if (!string.IsNullOrWhiteSpace(_hostProjectDir))
-        {
-            builder.UseContentRoot(_hostProjectDir);
-            builder.UseWebRoot(Path.Combine(_hostProjectDir, "wwwroot"));
-        }
 
         builder.ConfigureTestServices(services =>
         {
+            services.Configure<AbpMvcLibsOptions>(options =>
+            {
+                options.CheckLibs = false;
+            });
+
             services.Configure<AbpExceptionHandlingOptions>(options =>
             {
                 options.SendExceptionsDetailsToClients = true;
@@ -209,4 +171,4 @@ public class SmartPantryWebApplicationFactory : WebApplicationFactory<Program>
             return Task.FromResult(AuthenticateResult.Success(ticket));
         }
     }
-}   
+}
