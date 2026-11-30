@@ -1,0 +1,150 @@
+﻿using System;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Threading.Tasks;
+using Microsoft.Extensions.DependencyInjection;
+using SmartPantry.Despensa;
+using Volo.Abp.Domain.Repositories;
+using Xunit;
+
+namespace SmartPantry.HttpApi.Host.Tests;
+
+public class HttpSeguridad_Tests : IClassFixture<SmartPantryWebApplicationFactory>
+{
+    private readonly SmartPantryWebApplicationFactory _factory;
+    private readonly HttpClient _client;
+
+    public HttpSeguridad_Tests(SmartPantryWebApplicationFactory factory)
+    {
+        _factory = factory;
+        _client = factory.CreateClient();
+    }
+
+    private static HttpRequestMessage CrearRequest(
+        HttpMethod method,
+        string url,
+        Guid? userId = null)
+    {
+        var request = new HttpRequestMessage(method, url);
+
+        if (userId.HasValue)
+        {
+            request.Headers.Add(SmartPantryWebApplicationFactory.UserIdHeader, userId.Value.ToString());
+        }
+
+        return request;
+    }
+
+    private static async Task AssertStatusAsync(HttpResponseMessage response, HttpStatusCode expected)
+    {
+        if (response.StatusCode != expected)
+        {
+            var body = await response.Content.ReadAsStringAsync();
+            throw new Xunit.Sdk.XunitException(
+                $"Esperado {expected} ({(int)expected}), pero se obtuvo {response.StatusCode} ({(int)response.StatusCode}). Respuesta: {body}");
+        }
+    }
+
+    private static async Task AssertForbiddenOrNotFoundAsync(HttpResponseMessage response, string operacion)
+    {
+        if (response.StatusCode is not (HttpStatusCode.Forbidden or HttpStatusCode.NotFound))
+        {
+            var body = await response.Content.ReadAsStringAsync();
+            throw new Xunit.Sdk.XunitException(
+                $"En '{operacion}' se esperaba Forbidden (403) o NotFound (404), pero se obtuvo {response.StatusCode} ({(int)response.StatusCode}). Respuesta: {body}");
+        }
+    }
+
+    private async Task<Guid> SembrarItemDespensaAsync(Guid usuarioId, DateTime? fechaVencimiento = null)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var repo = scope.ServiceProvider.GetRequiredService<IRepository<ItemDespensa, Guid>>();
+        var itemId = Guid.NewGuid();
+        var productoId = Guid.NewGuid();
+
+        await repo.InsertAsync(
+            new ItemDespensa(itemId, usuarioId, productoId, fechaVencimiento ?? DateTime.Today.AddDays(10)),
+            autoSave: true);
+
+        return itemId;
+    }
+
+    [Fact]
+    public async Task Endpoint_Protegido_Deberia_Retornar_401_Cuando_No_Esta_Autenticado()
+    {
+        var request = CrearRequest(HttpMethod.Get, "/api/app/despensa");
+
+        var response = await _client.SendAsync(request);
+
+        await AssertStatusAsync(response, HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Nota_Privada_Deberia_Retornar_401_Cuando_No_Esta_Autenticado()
+    {
+        var request = CrearRequest(HttpMethod.Get, $"/api/app/despensa/nota-privada/{Guid.NewGuid()}");
+
+        var response = await _client.SendAsync(request);
+
+        await AssertStatusAsync(response, HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Metricas_Catalogo_Externo_Deberia_Retornar_403_Sin_Permiso()
+    {
+        var usuarioSinPermiso = Guid.NewGuid();
+        var request = CrearRequest(
+            HttpMethod.Get,
+            "/api/app/metricas-catalogo-externo/resumen",
+            userId: usuarioSinPermiso);
+
+        var response = await _client.SendAsync(request);
+
+        await AssertStatusAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Operar_Recurso_De_Otro_Usuario_Deberia_Retornar_404()
+    {
+        var usuarioA = Guid.NewGuid();
+        var usuarioB = Guid.NewGuid();
+        var fechaOriginal = DateTime.Today.AddDays(10);
+
+        var itemUsuarioAId = await SembrarItemDespensaAsync(usuarioA, fechaOriginal);
+
+        var deleteAjeno = await _client.SendAsync(
+            CrearRequest(HttpMethod.Delete, $"/api/app/despensa/{itemUsuarioAId}", userId: usuarioB));
+        await AssertForbiddenOrNotFoundAsync(deleteAjeno, "DELETE /api/app/despensa/{id}");
+
+        var putRequest = CrearRequest(HttpMethod.Put, $"/api/app/despensa/{itemUsuarioAId}", userId: usuarioB);
+        putRequest.Content = JsonContent.Create(new UpdateDespensaDto
+        {
+            FechaVencimiento = DateTime.Today.AddDays(25)
+        });
+        var putAjeno = await _client.SendAsync(putRequest);
+        await AssertForbiddenOrNotFoundAsync(putAjeno, "PUT /api/app/despensa/{id}");
+
+        var marcarConsumidoAjeno = await _client.SendAsync(
+            CrearRequest(HttpMethod.Post, $"/api/app/despensa/{itemUsuarioAId}/marcar-consumido", userId: usuarioB));
+        await AssertForbiddenOrNotFoundAsync(marcarConsumidoAjeno, "POST /api/app/despensa/{id}/marcar-consumido");
+
+        var getNotaAjena = await _client.SendAsync(
+            CrearRequest(HttpMethod.Get, $"/api/app/despensa/nota-privada/{itemUsuarioAId}", userId: usuarioB));
+        await AssertForbiddenOrNotFoundAsync(getNotaAjena, "GET /api/app/despensa/nota-privada/{id}");
+
+        using var scope = _factory.Services.CreateScope();
+        var repo = scope.ServiceProvider.GetRequiredService<IRepository<ItemDespensa, Guid>>();
+        var itemEnDb = await repo.FindAsync(itemUsuarioAId);
+        if (itemEnDb == null)
+        {
+            throw new Xunit.Sdk.XunitException("El ítem de Usuario A no debería haber sido eliminado.");
+        }
+
+        if (itemEnDb.FechaVencimiento?.Date != fechaOriginal.Date)
+        {
+            throw new Xunit.Sdk.XunitException(
+                $"La fecha de vencimiento del ítem de Usuario A no debería haberse modificado. Esperada: {fechaOriginal:yyyy-MM-dd}, actual: {itemEnDb.FechaVencimiento:yyyy-MM-dd}.");
+        }
+    }
+}

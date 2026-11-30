@@ -5,7 +5,6 @@ using System.Threading.Tasks;
 using Shouldly;
 using SmartPantry.Despensa;
 using SmartPantry.Productos;
-using Volo.Abp.Application.Dtos;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Security.Claims;
@@ -41,6 +40,11 @@ public class DespensaAppServiceSecurityTests : SmartPantryEntityFrameworkCoreTes
         return _currentPrincipalAccessor.Change(principal);
     }
 
+    private IDisposable ChangeToAnonymousUser()
+    {
+        return _currentPrincipalAccessor.Change(new ClaimsPrincipal(new ClaimsIdentity()));
+    }
+
     [Fact]
     public async Task No_Deberia_Permitir_Consultar_Items_De_Otro_Usuario()
     {
@@ -64,7 +68,7 @@ public class DespensaAppServiceSecurityTests : SmartPantryEntityFrameworkCoreTes
             itemUser1Id = creado.Id;
 
             // Usuario 1 sí puede ver su propio ítem
-            var listaUser1 = await _despensaAppService.GetListAsync(new GetDespensaListInput ());
+            var listaUser1 = await _despensaAppService.GetListAsync(new GetDespensaListInput());
             listaUser1.Items.ShouldContain(x => x.Id == itemUser1Id);
         }
 
@@ -159,5 +163,104 @@ public class DespensaAppServiceSecurityTests : SmartPantryEntityFrameworkCoreTes
         // Verificar que el ítem sigue existiendo y no está consumido
         var itemEnDb = await _pantryItemRepository.GetAsync(itemUser1Id);
         itemEnDb.EsConsumido.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task No_Deberia_Permitir_Consultar_Guardar_Ni_Eliminar_Nota_Privada_De_Otro_Usuario()
+    {
+        // Arrange
+        var user1Id = Guid.NewGuid();
+        var user2Id = Guid.NewGuid();
+        const string notaOriginal = "Nota privada del usuario 1";
+
+        var producto = await _productoRepository.InsertAsync(
+            new Producto(Guid.NewGuid(), "Café", "Coffee", "7790000000004", "250 g")
+        );
+
+        Guid itemUser1Id;
+        using (ChangeUser(user1Id))
+        {
+            var creado = await _despensaAppService.CreateAsync(new CreateDespensaDto
+            {
+                ProductoId = producto.Id,
+                FechaVencimiento = DateTime.Today.AddDays(25)
+            });
+            itemUser1Id = creado.Id;
+
+            await _despensaAppService.GuardarNotaPrivadaAsync(
+                itemUser1Id,
+                new GuardarNotaPrivadaDto { Contenido = notaOriginal });
+        }
+
+        // Act & Assert: Usuario 2 intenta consultar, editar y borrar la nota del ítem de Usuario 1
+        using (ChangeUser(user2Id))
+        {
+            await Should.ThrowAsync<EntityNotFoundException>(async () =>
+            {
+                await _despensaAppService.GetNotaPrivadaAsync(itemUser1Id);
+            });
+
+            await Should.ThrowAsync<EntityNotFoundException>(async () =>
+            {
+                await _despensaAppService.GuardarNotaPrivadaAsync(
+                    itemUser1Id,
+                    new GuardarNotaPrivadaDto { Contenido = "Intento de sobrescribir" });
+            });
+
+            await Should.ThrowAsync<EntityNotFoundException>(async () =>
+            {
+                await _despensaAppService.EliminarNotaPrivadaAsync(itemUser1Id);
+            });
+        }
+
+        // Verificar que la nota de Usuario 1 sigue intacta
+        using (ChangeUser(user1Id))
+        {
+            var notaEnDb = await _despensaAppService.GetNotaPrivadaAsync(itemUser1Id);
+            notaEnDb.ShouldNotBeNull();
+            notaEnDb.Contenido.ShouldBe(notaOriginal);
+        }
+    }
+
+    [Fact]
+    public async Task No_Deberia_Permitir_Acceso_Anonimo_A_Notas_Privadas_Ni_Despensa()
+    {
+        // Arrange
+        var ownerId = Guid.NewGuid();
+        var producto = await _productoRepository.InsertAsync(
+            new Producto(Guid.NewGuid(), "Azúcar", "Sugar", "7790000000005", "1 kg")
+        );
+
+        Guid itemId;
+        using (ChangeUser(ownerId))
+        {
+            var creado = await _despensaAppService.CreateAsync(new CreateDespensaDto
+            {
+                ProductoId = producto.Id,
+                FechaVencimiento = DateTime.Today.AddDays(20)
+            });
+            itemId = creado.Id;
+        }
+
+        // Act & Assert: sin usuario autenticado debe ser rechazado
+        using (ChangeToAnonymousUser())
+        {
+            await Should.ThrowAsync<InvalidOperationException>(async () =>
+            {
+                await _despensaAppService.GetListAsync(new GetDespensaListInput());
+            });
+
+            await Should.ThrowAsync<InvalidOperationException>(async () =>
+            {
+                await _despensaAppService.GetNotaPrivadaAsync(itemId);
+            });
+
+            await Should.ThrowAsync<InvalidOperationException>(async () =>
+            {
+                await _despensaAppService.GuardarNotaPrivadaAsync(
+                    itemId,
+                    new GuardarNotaPrivadaDto { Contenido = "Anónimo" });
+            });
+        }
     }
 }

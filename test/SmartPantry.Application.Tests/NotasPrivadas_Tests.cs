@@ -100,4 +100,46 @@ public class NotasPrivadas_Tests
 
         await Should.ThrowAsync<EntityNotFoundException>(() => service.GetNotaPrivadaAsync(itemId));
     }
+
+    [Fact]
+    public async Task GetNotaPrivadaAsync_Deberia_Rechazar_Usuario_Anonimo()
+    {
+        // Arrange
+        var itemId = Guid.NewGuid();
+        var itemExistente = new ItemDespensa(itemId, Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow.AddDays(5));
+        _itemRepo.FindAsync(Arg.Any<Guid>(), Arg.Any<bool>(), default)
+            .Returns(Task.FromResult<ItemDespensa?>(itemExistente));
+
+        _currentUser.IsAuthenticated.Returns(false);
+        _currentUser.Id.Returns((Guid?)null);
+
+        var service = CrearService();
+
+        // Act & Assert
+        await Should.ThrowAsync<InvalidOperationException>(
+            () => service.GetNotaPrivadaAsync(itemId));
+    }
+
+    [Fact]
+    public async Task GuardarNotaPrivadaAsync_Deberia_Rechazar_Usuario_Anonimo()
+    {
+        // Arrange
+        var itemId = Guid.NewGuid();
+        var itemExistente = new ItemDespensa(itemId, Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow.AddDays(5));
+        _itemRepo.FindAsync(Arg.Any<Guid>(), Arg.Any<bool>(), default)
+            .Returns(Task.FromResult<ItemDespensa?>(itemExistente));
+
+        _currentUser.IsAuthenticated.Returns(false);
+        _currentUser.Id.Returns((Guid?)null);
+
+        var service = CrearService();
+
+        // Act & Assert
+        await Should.ThrowAsync<InvalidOperationException>(
+            () => service.GuardarNotaPrivadaAsync(
+                itemId,
+                new GuardarNotaPrivadaDto { Contenido = "Intento anónimo" }));
+
+        await _notaRepo.DidNotReceiveWithAnyArgs().InsertAsync(default!, default, default);
+    }
 }

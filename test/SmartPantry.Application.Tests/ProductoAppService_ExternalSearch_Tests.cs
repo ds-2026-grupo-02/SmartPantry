@@ -30,6 +30,7 @@ public class ProductoAppService_ExternalSearch_Tests
         _evaluadorMock);
     }
 
+
     [Fact]
     public async Task SearchByBarcodeAsync_Deberia_Retornar_ProductoDto_Cuando_Existe_En_API_Externa()
     {
