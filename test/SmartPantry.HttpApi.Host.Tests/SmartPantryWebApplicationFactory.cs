@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Threading.Tasks;
@@ -34,8 +35,32 @@ public class SmartPantryWebApplicationFactory : WebApplicationFactory<Program>
 
     private readonly SqliteConnection _connection;
 
+    private static void EnsureLibsFolderExists()
+    {
+        var candidatePaths = new[]
+        {
+            Path.Combine(AppContext.BaseDirectory, "wwwroot", "libs"),
+            Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "libs"),
+            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "SmartPantry.HttpApi.Host", "wwwroot", "libs"))
+        };
+
+        foreach (var path in candidatePaths)
+        {
+            try
+            {
+                Directory.CreateDirectory(path);
+            }
+            catch
+            {
+                // Ignorar si alguna ruta relativa no aplica en ese entorno
+            }
+        }
+    }
+
     public SmartPantryWebApplicationFactory()
     {
+        EnsureLibsFolderExists();
+
         _connection = new SqliteConnection("Data Source=:memory:");
         _connection.Open();
 
