@@ -393,7 +393,6 @@ public class GestorAdvertenciasVencimiento_UnitTests
     [Fact]
     public async Task ProcessExpirationsAsync_Sin_ReferenceDate_Deberia_Usar_Clock_Now()
     {
-        // Vence en 3 días respecto de _clock.Now: dentro del umbral sólo si se usa el reloj
         var item = ItemQueVenceEn(3);
 
         _itemRepo.GetListAsync().Returns(new List<ItemDespensa> { item });
@@ -415,7 +414,6 @@ public class GestorAdvertenciasVencimiento_UnitTests
         var gestor = CrearGestor();
         _clock.ClearReceivedCalls();
 
-        // Con referencia 10 días antes, el ítem vence en 13 días: fuera del umbral
         await gestor.ProcessExpirationsAsync(_now.AddDays(-10));
 
         _ = _clock.DidNotReceive().Now;
@@ -439,7 +437,7 @@ public class GestorAdvertenciasVencimiento_UnitTests
     }
 
     [Theory]
-    [InlineData(0, true)]  // con umbral 0 sólo alerta el mismo día del vencimiento
+    [InlineData(0, true)]
     [InlineData(1, false)]
     public async Task ProcessExpirationsAsync_Con_Umbral_Cero_Solo_Deberia_Alertar_Si_Vence_Hoy(int dias, bool debeCrear)
     {
