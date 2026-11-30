@@ -1,0 +1,208 @@
+.badge-origen-con-tooltip {
+  position: relative;
+  cursor: help;
+}
+
+.badge-origen-tooltip {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 260px;
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.375rem;
+  background-color: #212529;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.3;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.15s ease, visibility 0.15s ease;
+  z-index: 25;
+}
+
+.badge-origen-con-tooltip:hover .badge-origen-tooltip,
+.badge-origen-con-tooltip:focus-visible .badge-origen-tooltip {
+  opacity: 1;
+  visibility: visible;
+}
+
+.banner-desplegable {
+  cursor: pointer;
+}
+
+.banner-aviso-no-medico {
+  margin-top: 0.35rem;
+  padding-top: 0.50rem;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  font-size: 0.72rem;
+  line-height: 1.25;
+  opacity: 0.75;
+}
+
+.producto-cabecera-wrap {
+  container-type: inline-size;
+}
+
+.producto-cabecera {
+  display: flex;
+  align-items: stretch;
+  gap: 1.25rem;
+}
+
+.producto-imagen-col {
+  flex: 0 0 clamp(268px, 40cqi, 284px);
+}
+
+.producto-info-col {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.producto-metadatos {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 1rem;
+  row-gap: 0.25rem;
+  align-items: baseline;
+
+  dt {
+    white-space: nowrap;
+    margin-bottom: 0;
+  }
+
+  dd {
+    margin-bottom: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+@container (max-width: 575px) {
+  .producto-cabecera {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .producto-imagen-col {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 268px;
+  }
+}
+
+.producto-imagen-box {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background-color: transparent;
+  padding: 0;
+}
+
+.producto-imagen {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.indicador-card {
+  width: 65px;
+  height: 94px;
+  flex: 0 0 auto;
+  position: relative;
+  display: grid;
+  grid-template-rows: 2.3rem 1fr;
+  padding: 0.35rem 0.25rem;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+.indicador-con-tooltip {
+  cursor: help;
+}
+
+.indicador-info-icono {
+  position: absolute;
+  bottom: 5px;
+  right: 6px;
+  font-size: 0.7rem;
+  opacity: 0.85;
+}
+
+.indicador-tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 220px;
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.375rem;
+  background-color: #212529;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.3;
+  text-align: center;
+  text-shadow: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.15s ease, visibility 0.15s ease;
+  z-index: 20;
+}
+
+.indicador-con-tooltip:hover .indicador-tooltip,
+.indicador-con-tooltip:focus-visible .indicador-tooltip {
+  opacity: 1;
+  visibility: visible;
+}
+
+.indicador-titulo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.74rem;
+  line-height: 1.15;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.indicador-valor {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.nutriscore-a,
+.nova-1 {
+  background-color: #038141;
+}
+
+.nutriscore-b {
+  background-color: #85bb2f;
+}
+
+.nutriscore-c,
+.nova-2 {
+  background-color: #fecb02;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.38);
+}
+
+.nutriscore-d,
+.nova-3 {
+  background-color: #ee8100;
+}
+
+.nutriscore-e,
+.nova-4 {
+  background-color: #e63e11;
+}
+
+.indicador-sin-datos {
+  background-color: #6c757d;
+}

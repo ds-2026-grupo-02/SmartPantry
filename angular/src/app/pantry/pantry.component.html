@@ -66,7 +66,14 @@
           <tbody>
             <tr *ngFor="let row of items">
               <td>
-                <span *ngIf="getNombreProducto(row) as nombre" class="text-break">{{ nombre }}</span>
+                <a *ngIf="row.productoId && getNombreProducto(row) as nombre"
+                  [routerLink]="['/products', row.productoId]"
+                  class="text-break text-decoration-none fw-semibold">
+                  {{ nombre }}
+                </a>
+                <span *ngIf="!row.productoId && getNombreProducto(row) as nombre" class="text-break">
+                  {{ nombre }}
+                </span>
                 <span *ngIf="!getNombreProducto(row)" class="text-muted">{{ '::Pantry:WithoutName' | abpLocalization }}</span>
               </td>
 

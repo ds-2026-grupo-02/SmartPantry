@@ -8,6 +8,7 @@ import { DespensaService } from '../proxy/despensa/despensa.service';
 import { DespensaDto, GetDespensaListInput } from '../proxy/despensa/models';
 import { EstadoVencimiento } from '../proxy/despensa/estado-vencimiento.enum';
 import { AlertsComponent } from '../alertas/alerts.component';
+import { RouterModule } from '@angular/router';
 
 export function noSoloEspaciosValidator(control: AbstractControl): ValidationErrors | null {
   const value = control.value;
@@ -51,7 +52,7 @@ export function fechaValidaValidator(control: AbstractControl): ValidationErrors
 @Component({
   selector: 'app-pantry',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, LocalizationModule, ThemeSharedModule, AlertsComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterModule, LocalizationModule, ThemeSharedModule, AlertsComponent],
   providers: [ListService],
   templateUrl: './pantry.component.html',
   styles: [
