@@ -1,0 +1,177 @@
+<div class="card shadow-sm border-0">
+  <div class="card-header bg-body border-bottom py-3">
+    <div class="d-flex align-items-center">
+      <div class="metrics-icon bg-info-subtle text-info-emphasis rounded-3 p-2 me-3 d-flex align-items-center justify-content-center">
+        <i class="fas fa-chart-line fs-4"></i>
+      </div>
+      <div>
+        <h3 class="mb-0 fw-bold">{{ '::Metrics:Title' | abpLocalization }}</h3>
+        <p class="text-body-secondary small mb-0">{{ '::Metrics:Subtitle' | abpLocalization }}</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card-body p-4">
+    <!-- Filtros -->
+    <form [formGroup]="form" (ngSubmit)="aplicarFiltros()" class="row g-3 align-items-end mb-3" data-testid="filtros">
+      <div class="col-12 col-md-3">
+        <label for="metricsDesde" class="form-label fw-semibold">{{ '::Metrics:Filters:From' | abpLocalization }}</label>
+        <input id="metricsDesde" type="date" class="form-control" formControlName="desde" data-testid="input-desde" />
+      </div>
+
+      <div class="col-12 col-md-3">
+        <label for="metricsHasta" class="form-label fw-semibold">{{ '::Metrics:Filters:To' | abpLocalization }}</label>
+        <input id="metricsHasta" type="date" class="form-control" formControlName="hasta" data-testid="input-hasta" />
+      </div>
+
+      <div class="col-12 col-md-3">
+        <label for="metricsOperacion" class="form-label fw-semibold">{{ '::Metrics:Filters:Operation' | abpLocalization }}</label>
+        <select id="metricsOperacion" class="form-select" formControlName="tipoOperacion" data-testid="select-operacion">
+          <option [ngValue]="null">{{ '::Metrics:Filters:AllOperations' | abpLocalization }}</option>
+          <option *ngFor="let op of operaciones" [ngValue]="op.valor">{{ op.nombre }}</option>
+        </select>
+      </div>
+
+      <div class="col-12 col-md-3 d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary" [disabled]="isLoading" data-testid="btn-aplicar">
+          <i class="fas fa-filter me-1"></i>{{ '::Metrics:Filters:Apply' | abpLocalization }}
+        </button>
+        <button type="button" class="btn btn-outline-secondary" [disabled]="isLoading" (click)="limpiarFiltros()" data-testid="btn-limpiar">
+          {{ '::Metrics:Filters:Clear' | abpLocalization }}
+        </button>
+        <button type="button" class="btn btn-outline-primary" [disabled]="isLoading" (click)="recargar()" data-testid="btn-recargar">
+          <i class="fas fa-sync-alt me-1"></i>{{ '::Metrics:Reload' | abpLocalization }}
+        </button>
+      </div>
+    </form>
+
+    <div *ngIf="filtroError" class="alert alert-warning py-2" role="alert" data-testid="filtro-error">
+      {{ filtroError | abpLocalization }}
+    </div>
+
+    <p class="text-body-secondary small mb-4">{{ '::Metrics:DefaultRangeHint' | abpLocalization }}</p>
+
+    <!-- Carga -->
+    <div *ngIf="isLoading" class="text-center my-5" data-testid="loading-state">
+      <div class="spinner-border text-primary" role="status"></div>
+      <p class="mt-2 text-body-secondary">{{ '::Metrics:Loading' | abpLocalization }}</p>
+    </div>
+
+    <!-- Error -->
+    <div *ngIf="hasError && !isLoading" class="alert alert-danger text-center my-4" role="alert" data-testid="error-state">
+      <h5 class="alert-heading mb-2">
+        <i class="fas fa-exclamation-triangle me-2"></i>{{ errorKey | abpLocalization }}
+      </h5>
+      <button *ngIf="!esErrorDePermiso" type="button" class="btn btn-outline-danger mt-2" (click)="recargar()" data-testid="btn-reintentar">
+        <i class="fas fa-sync-alt me-1"></i>{{ '::Metrics:Retry' | abpLocalization }}
+      </button>
+    </div>
+
+    <!-- Vacío -->
+    <div
+      *ngIf="!isLoading && !hasError && metricas && estaVacio"
+      class="text-center py-5 border border-dashed rounded-3 bg-body-tertiary text-body-secondary"
+      data-testid="empty-state"
+    >
+      <i class="fas fa-inbox fs-3 mb-2 d-block"></i>
+      <p class="fw-semibold mb-1">{{ '::Metrics:Empty' | abpLocalization }}</p>
+      <p class="small mb-0">{{ '::Metrics:EmptyHint' | abpLocalization }}</p>
+    </div>
+
+    <!-- Contenido -->
+    <ng-container *ngIf="!isLoading && !hasError && metricas && !estaVacio">
+      <p class="text-body-secondary small mb-3" data-testid="periodo">
+        {{ '::Metrics:Period' | abpLocalization }}:
+        {{ metricas.fechaDesdeUtc | date: 'dd/MM/yyyy HH:mm' : 'UTC' }} –
+        {{ metricas.fechaHastaUtc | date: 'dd/MM/yyyy HH:mm' : 'UTC' }} (UTC)
+      </p>
+
+      <div class="row g-3 mb-3" data-testid="tarjetas">
+        <div class="col-6 col-lg-3" *ngFor="let tarjeta of tarjetas">
+          <div
+            class="card h-100 border-0"
+            [ngClass]="'bg-' + tarjeta.estilo + '-subtle text-' + tarjeta.estilo + '-emphasis'"
+            [attr.data-testid]="'card-' + tarjeta.clave"
+          >
+            <div class="card-body">
+              <div class="small fw-semibold">{{ '::Metrics:Card:' + tarjeta.clave | abpLocalization }}</div>
+              <div class="metric-value">
+                {{ tarjeta.valor | number: '1.0-2' }}
+                <span *ngIf="tarjeta.unidad" class="fs-6 fw-normal">{{ tarjeta.unidad }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <ul class="list-inline text-body-secondary small mb-4" data-testid="resumen">
+        <li class="list-inline-item me-3">
+          {{ '::Metrics:Summary:SuccessRate' | abpLocalization }}: <strong>{{ metricas.porcentajeExito | number: '1.0-2' }}%</strong>
+        </li>
+        <li class="list-inline-item me-3">
+          {{ '::Metrics:Summary:ErrorRate' | abpLocalization }}: <strong>{{ metricas.porcentajeError | number: '1.0-2' }}%</strong>
+        </li>
+        <li class="list-inline-item me-3">
+          {{ '::Metrics:Summary:P95' | abpLocalization }}: <strong>{{ metricas.latenciaP95Ms | number: '1.0-0' }} ms</strong>
+        </li>
+        <li class="list-inline-item">
+          {{ '::Metrics:Summary:Max' | abpLocalization }}: <strong>{{ metricas.latenciaMaximaMs | number: '1.0-0' }} ms</strong>
+        </li>
+      </ul>
+
+      <h5 class="fw-bold mb-2">{{ '::Metrics:ByOperation' | abpLocalization }}</h5>
+      <div class="table-responsive mb-4">
+        <table class="table table-sm table-striped align-middle mb-0" data-testid="tabla-operaciones">
+          <thead>
+            <tr>
+              <th scope="col">{{ '::Metrics:Col:Operation' | abpLocalization }}</th>
+              <th scope="col" class="text-end">{{ '::Metrics:Col:Total' | abpLocalization }}</th>
+              <th scope="col" class="text-end">{{ '::Metrics:Col:Success' | abpLocalization }}</th>
+              <th scope="col" class="text-end">{{ '::Metrics:Col:NotFound' | abpLocalization }}</th>
+              <th scope="col" class="text-end">{{ '::Metrics:Col:Failed' | abpLocalization }}</th>
+              <th scope="col" class="text-end">{{ '::Metrics:Col:SuccessRate' | abpLocalization }}</th>
+              <th scope="col" class="text-end">{{ '::Metrics:Col:ErrorRate' | abpLocalization }}</th>
+              <th scope="col" class="text-end">{{ '::Metrics:Col:AvgMs' | abpLocalization }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let op of metricas.porOperacion" data-testid="fila-operacion">
+              <td>{{ etiquetaOperacion(op.tipoOperacion) }}</td>
+              <td class="text-end">{{ op.totalLlamadas | number }}</td>
+              <td class="text-end">{{ op.exitosas | number }}</td>
+              <td class="text-end">{{ op.noEncontradas | number }}</td>
+              <td class="text-end">{{ op.fallidas | number }}</td>
+              <td class="text-end">{{ op.porcentajeExito | number: '1.0-2' }}%</td>
+              <td class="text-end">{{ op.porcentajeError | number: '1.0-2' }}%</td>
+              <td class="text-end">{{ op.latenciaPromedioMs | number: '1.0-2' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h5 class="fw-bold mb-2">{{ '::Metrics:ByDay' | abpLocalization }}</h5>
+      <div class="table-responsive">
+        <table class="table table-sm table-striped align-middle mb-0" data-testid="tabla-dias">
+          <thead>
+            <tr>
+              <th scope="col">{{ '::Metrics:Col:Date' | abpLocalization }}</th>
+              <th scope="col" class="text-end">{{ '::Metrics:Col:Total' | abpLocalization }}</th>
+              <th scope="col" class="text-end">{{ '::Metrics:Col:Success' | abpLocalization }}</th>
+              <th scope="col" class="text-end">{{ '::Metrics:Col:Failed' | abpLocalization }}</th>
+              <th scope="col" class="text-end">{{ '::Metrics:Col:AvgMs' | abpLocalization }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let dia of metricas.serieDiaria" data-testid="fila-dia">
+              <td>{{ dia.fechaUtc | date: 'dd/MM/yyyy' : 'UTC' }}</td>
+              <td class="text-end">{{ dia.totalLlamadas | number }}</td>
+              <td class="text-end">{{ dia.exitosas | number }}</td>
+              <td class="text-end">{{ dia.fallidas | number }}</td>
+              <td class="text-end">{{ dia.latenciaPromedioMs | number: '1.0-2' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </ng-container>
+  </div>
+</div>
