@@ -1,17 +1,15 @@
+using System;
+using System.Collections.Generic;
+using System.Security.Claims;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
-using NSubstitute;
 using Shouldly;
 using SmartPantry.Advertencias;
 using SmartPantry.CatalogoExterno;
 using SmartPantry.Despensa;
 using SmartPantry.Preferencias;
 using SmartPantry.Productos;
-using System;
-using System.Collections.Generic;
-using System.Security.Claims;
-using System.Threading;
-using System.Threading.Tasks;
-using Volo.Abp;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Security.Claims;
 using Xunit;
@@ -463,28 +461,4 @@ public class AdvertenciasAlimentariasIntegracionTests : SmartPantryEntityFramewo
             });
         }
     }
-
- 
-
-    [Fact]
-    public async Task SearchByBarcodeAsync_Y_SaveFromExternalAsync_Deberian_Validar_Codigo_Requerido()
-    {
-        var usuario = Guid.NewGuid();
-        using (ChangeUser(usuario))
-        {
-            await Should.ThrowAsync<Volo.Abp.Validation.AbpValidationException>(async () =>
-            {
-                await _productoAppService.SearchByBarcodeAsync(null!);
-            });
-
-            await Should.ThrowAsync<Volo.Abp.Validation.AbpValidationException>(async () =>
-            {
-                await _productoAppService.SaveFromExternalAsync(new SearchProductInputDto { CodigoBarras = "" });
-            });
-        }
-    }
-
- 
-
-
 }

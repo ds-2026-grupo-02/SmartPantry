@@ -26,7 +26,7 @@ public class PreferenciaAppService_UnitTests
     {
         _currentUser.Id.Returns(_usuarioId);
         _currentUser.IsAuthenticated.Returns(true);
-        _guidGenerator.Create().Returns(Guid.NewGuid());
+        _guidGenerator.Create().Returns(_ => Guid.NewGuid());
 
         _preferenciaRepo.GetQueryableAsync()
             .Returns(Task.FromResult(listaInicial.AsQueryable()));
@@ -110,6 +110,8 @@ public class PreferenciaAppService_UnitTests
 
         list.Count.ShouldBe(1);
         list[0].UsuarioId.ShouldBe(_usuarioId);
+        await _preferenciaRepo.Received(1).InsertAsync(Arg.Any<PreferenciaUsuario>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _preferenciaRepo.DidNotReceive().UpdateAsync(Arg.Any<PreferenciaUsuario>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -134,6 +136,10 @@ public class PreferenciaAppService_UnitTests
         result.Alergenos.ShouldContain("Huevo");
         result.Alergenos.ShouldNotContain("Gluten");
         result.Ingredientes.ShouldContain("Azúcar");
+
+        list.Count.ShouldBe(1);
+        await _preferenciaRepo.Received(1).UpdateAsync(pref, Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _preferenciaRepo.DidNotReceive().InsertAsync(Arg.Any<PreferenciaUsuario>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

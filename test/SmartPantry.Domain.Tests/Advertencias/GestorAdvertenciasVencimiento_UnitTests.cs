@@ -94,7 +94,7 @@ public class GestorAdvertenciasVencimiento_UnitTests
     }
 
     [Fact]
-    public async Task ProcessExpirationsAsync_Item_Consumido_O_Sin_Fecha_Deberia_Desactivar_Advertencia_Existente()
+    public async Task ProcessExpirationsAsync_Item_Consumido_Deberia_Desactivar_Advertencia_Existente()
     {
         var itemId = Guid.NewGuid();
         var itemConsumido = new ItemDespensa(itemId, Guid.NewGuid(), Guid.NewGuid(), _now.AddDays(1));
@@ -205,5 +205,270 @@ public class GestorAdvertenciasVencimiento_UnitTests
         adv.Reactivar(fecha1);
         adv.EsActiva.ShouldBeTrue();
         adv.FechaVencimiento.ShouldBe(fecha1);
+    }
+
+    // ---------- Casos límite y ramas adicionales ----------
+
+    private AdvertenciaVencimiento AdvertenciaPara(ItemDespensa item, DateTime? fecha, bool activa = true)
+    {
+        var advertencia = new AdvertenciaVencimiento(
+            Guid.NewGuid(),
+            item.UsuarioId,
+            item.Id,
+            GestorAdvertenciasVencimiento.TipoVencimientoProximo,
+            fecha);
+
+        if (!activa)
+        {
+            advertencia.Desactivar();
+        }
+
+        return advertencia;
+    }
+
+    private ItemDespensa ItemQueVenceEn(int dias)
+    {
+        return new ItemDespensa(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), _now.AddDays(dias));
+    }
+
+    [Fact]
+    public async Task ProcessExpirationsAsync_Item_Sin_Fecha_Deberia_Desactivar_Advertencia_Existente()
+    {
+        var itemSinFecha = new ItemDespensa(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null);
+        var advertencia = AdvertenciaPara(itemSinFecha, _now.AddDays(1));
+
+        _itemRepo.GetListAsync().Returns(new List<ItemDespensa> { itemSinFecha });
+        var gestor = CrearGestor(new List<AdvertenciaVencimiento> { advertencia });
+
+        await gestor.ProcessExpirationsAsync(_now);
+
+        advertencia.EsActiva.ShouldBeFalse();
+        await _advertenciaRepo.Received(1).UpdateAsync(advertencia, autoSave: true);
+        await _advertenciaRepo.DidNotReceive().InsertAsync(Arg.Any<AdvertenciaVencimiento>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ProcessExpirationsAsync_Item_Sin_Fecha_Y_Sin_Advertencia_No_Deberia_Hacer_Nada()
+    {
+        var itemSinFecha = new ItemDespensa(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null);
+
+        _itemRepo.GetListAsync().Returns(new List<ItemDespensa> { itemSinFecha });
+        var gestor = CrearGestor();
+
+        await gestor.ProcessExpirationsAsync(_now);
+
+        await _advertenciaRepo.DidNotReceive().InsertAsync(Arg.Any<AdvertenciaVencimiento>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _advertenciaRepo.DidNotReceive().UpdateAsync(Arg.Any<AdvertenciaVencimiento>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ProcessExpirationsAsync_Item_Consumido_Con_Advertencia_Ya_Inactiva_No_Deberia_Actualizar()
+    {
+        var item = ItemQueVenceEn(1);
+        item.MarcarComoConsumido();
+        var advertencia = AdvertenciaPara(item, item.FechaVencimiento, activa: false);
+
+        _itemRepo.GetListAsync().Returns(new List<ItemDespensa> { item });
+        var gestor = CrearGestor(new List<AdvertenciaVencimiento> { advertencia });
+
+        await gestor.ProcessExpirationsAsync(_now);
+
+        await _advertenciaRepo.DidNotReceive().UpdateAsync(Arg.Any<AdvertenciaVencimiento>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(0)] // vence hoy: límite inferior del umbral
+    [InlineData(3)] // límite superior del umbral por defecto
+    public async Task ProcessExpirationsAsync_Item_En_Limites_Del_Umbral_Deberia_Crear_Advertencia(int dias)
+    {
+        var item = ItemQueVenceEn(dias);
+
+        _itemRepo.GetListAsync().Returns(new List<ItemDespensa> { item });
+        var gestor = CrearGestor();
+
+        await gestor.ProcessExpirationsAsync(_now);
+
+        await _advertenciaRepo.Received(1).InsertAsync(
+            Arg.Is<AdvertenciaVencimiento>(a => a.ItemDespensaId == item.Id && a.EsActiva),
+            autoSave: true);
+    }
+
+    [Theory]
+    [InlineData(4)]  // primer día fuera del umbral
+    [InlineData(-1)] // ya vencido
+    public async Task ProcessExpirationsAsync_Item_Fuera_De_Limites_Sin_Advertencia_No_Deberia_Crearla(int dias)
+    {
+        var item = ItemQueVenceEn(dias);
+
+        _itemRepo.GetListAsync().Returns(new List<ItemDespensa> { item });
+        var gestor = CrearGestor();
+
+        await gestor.ProcessExpirationsAsync(_now);
+
+        await _advertenciaRepo.DidNotReceive().InsertAsync(Arg.Any<AdvertenciaVencimiento>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _advertenciaRepo.DidNotReceive().UpdateAsync(Arg.Any<AdvertenciaVencimiento>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(-1)]
+    public async Task ProcessExpirationsAsync_Item_Fuera_De_Limites_Con_Advertencia_Activa_Deberia_Desactivarla(int dias)
+    {
+        var item = ItemQueVenceEn(dias);
+        var advertencia = AdvertenciaPara(item, item.FechaVencimiento);
+
+        _itemRepo.GetListAsync().Returns(new List<ItemDespensa> { item });
+        var gestor = CrearGestor(new List<AdvertenciaVencimiento> { advertencia });
+
+        await gestor.ProcessExpirationsAsync(_now);
+
+        advertencia.EsActiva.ShouldBeFalse();
+        await _advertenciaRepo.Received(1).UpdateAsync(advertencia, autoSave: true);
+    }
+
+    [Fact]
+    public async Task ProcessExpirationsAsync_Item_Fuera_Del_Umbral_Con_Advertencia_Inactiva_No_Deberia_Actualizar()
+    {
+        var item = ItemQueVenceEn(10);
+        var advertencia = AdvertenciaPara(item, item.FechaVencimiento, activa: false);
+
+        _itemRepo.GetListAsync().Returns(new List<ItemDespensa> { item });
+        var gestor = CrearGestor(new List<AdvertenciaVencimiento> { advertencia });
+
+        await gestor.ProcessExpirationsAsync(_now);
+
+        await _advertenciaRepo.DidNotReceive().UpdateAsync(Arg.Any<AdvertenciaVencimiento>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ProcessExpirationsAsync_Con_Advertencia_Activa_Y_Misma_Fecha_Deberia_Ser_Idempotente()
+    {
+        var item = ItemQueVenceEn(2);
+        var advertencia = AdvertenciaPara(item, item.FechaVencimiento);
+
+        _itemRepo.GetListAsync().Returns(new List<ItemDespensa> { item });
+        var gestor = CrearGestor(new List<AdvertenciaVencimiento> { advertencia });
+
+        await gestor.ProcessExpirationsAsync(_now);
+        await gestor.ProcessExpirationsAsync(_now);
+
+        advertencia.EsActiva.ShouldBeTrue();
+        await _advertenciaRepo.DidNotReceive().InsertAsync(Arg.Any<AdvertenciaVencimiento>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _advertenciaRepo.DidNotReceive().UpdateAsync(Arg.Any<AdvertenciaVencimiento>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ProcessExpirationsAsync_Cambio_De_Fecha_Dentro_Del_Umbral_Deberia_Actualizar_La_Advertencia_Existente()
+    {
+        var item = ItemQueVenceEn(1);
+        var advertencia = AdvertenciaPara(item, _now.AddDays(3));
+
+        _itemRepo.GetListAsync().Returns(new List<ItemDespensa> { item });
+        var gestor = CrearGestor(new List<AdvertenciaVencimiento> { advertencia });
+
+        await gestor.ProcessExpirationsAsync(_now);
+
+        advertencia.EsActiva.ShouldBeTrue();
+        advertencia.FechaVencimiento.ShouldBe(item.FechaVencimiento);
+        await _advertenciaRepo.Received(1).UpdateAsync(advertencia, autoSave: true);
+        await _advertenciaRepo.DidNotReceive().InsertAsync(Arg.Any<AdvertenciaVencimiento>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ProcessExpirationsAsync_Advertencia_De_Otro_Tipo_No_Deberia_Reutilizarse()
+    {
+        var item = ItemQueVenceEn(2);
+        var advertenciaOtroTipo = new AdvertenciaVencimiento(Guid.NewGuid(), item.UsuarioId, item.Id, "OtroTipo", item.FechaVencimiento);
+
+        _itemRepo.GetListAsync().Returns(new List<ItemDespensa> { item });
+        var gestor = CrearGestor(new List<AdvertenciaVencimiento> { advertenciaOtroTipo });
+
+        await gestor.ProcessExpirationsAsync(_now);
+
+        await _advertenciaRepo.Received(1).InsertAsync(
+            Arg.Is<AdvertenciaVencimiento>(a => a.TipoAdvertencia == GestorAdvertenciasVencimiento.TipoVencimientoProximo),
+            autoSave: true);
+    }
+
+    [Fact]
+    public async Task ProcessExpirationsAsync_Sin_ReferenceDate_Deberia_Usar_Clock_Now()
+    {
+        // Vence en 3 días respecto de _clock.Now: dentro del umbral sólo si se usa el reloj
+        var item = ItemQueVenceEn(3);
+
+        _itemRepo.GetListAsync().Returns(new List<ItemDespensa> { item });
+        var gestor = CrearGestor();
+
+        await gestor.ProcessExpirationsAsync(referenceDate: null);
+
+        _ = _clock.Received().Now;
+        await _advertenciaRepo.Received(1).InsertAsync(
+            Arg.Is<AdvertenciaVencimiento>(a => a.ItemDespensaId == item.Id),
+            autoSave: true);
+    }
+
+    [Fact]
+    public async Task ProcessExpirationsAsync_Con_ReferenceDate_Explicita_No_Deberia_Usar_Clock()
+    {
+        var item = ItemQueVenceEn(3);
+        _itemRepo.GetListAsync().Returns(new List<ItemDespensa> { item });
+        var gestor = CrearGestor();
+        _clock.ClearReceivedCalls();
+
+        // Con referencia 10 días antes, el ítem vence en 13 días: fuera del umbral
+        await gestor.ProcessExpirationsAsync(_now.AddDays(-10));
+
+        _ = _clock.DidNotReceive().Now;
+        await _advertenciaRepo.DidNotReceive().InsertAsync(Arg.Any<AdvertenciaVencimiento>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(6, true)]
+    [InlineData(7, true)]
+    [InlineData(8, false)]
+    public async Task ProcessExpirationsAsync_Con_Umbral_Personalizado_Deberia_Respetar_Su_Limite(int dias, bool debeCrear)
+    {
+        var item = ItemQueVenceEn(dias);
+
+        _itemRepo.GetListAsync().Returns(new List<ItemDespensa> { item });
+        var gestor = CrearGestor();
+
+        await gestor.ProcessExpirationsAsync(_now, new UmbralVencimiento(7));
+
+        await _advertenciaRepo.Received(debeCrear ? 1 : 0).InsertAsync(Arg.Any<AdvertenciaVencimiento>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(0, true)]  // con umbral 0 sólo alerta el mismo día del vencimiento
+    [InlineData(1, false)]
+    public async Task ProcessExpirationsAsync_Con_Umbral_Cero_Solo_Deberia_Alertar_Si_Vence_Hoy(int dias, bool debeCrear)
+    {
+        var item = ItemQueVenceEn(dias);
+
+        _itemRepo.GetListAsync().Returns(new List<ItemDespensa> { item });
+        var gestor = CrearGestor();
+
+        await gestor.ProcessExpirationsAsync(_now, new UmbralVencimiento(0));
+
+        await _advertenciaRepo.Received(debeCrear ? 1 : 0).InsertAsync(Arg.Any<AdvertenciaVencimiento>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void UmbralVencimiento_Deberia_Aceptar_Cero_Dias()
+    {
+        var umbral = new UmbralVencimiento(0);
+        umbral.Dias.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task ProcessExpirationsAsync_Sin_Items_No_Deberia_Consultar_Ni_Modificar_Advertencias()
+    {
+        _itemRepo.GetListAsync().Returns(new List<ItemDespensa>());
+        var gestor = CrearGestor();
+
+        await gestor.ProcessExpirationsAsync(_now);
+
+        await _advertenciaRepo.DidNotReceive().GetQueryableAsync();
+        await _advertenciaRepo.DidNotReceive().InsertAsync(Arg.Any<AdvertenciaVencimiento>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 }

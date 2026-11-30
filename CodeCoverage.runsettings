@@ -16,7 +16,7 @@
               </Include>
             </ModulePaths>
 
-            <!-- Exclusiones a nivel de c骴igo fuente: DTOs, migraciones, c骴igo generado y arranque -->
+            <!-- Exclusiones a nivel de c贸digo fuente: DTOs, migraciones, c贸digo generado y arranque -->
             <Sources>
               <Include>
                 <Source>.*</Source>
@@ -27,7 +27,7 @@
                 <Source>.*MigrationService.*</Source>
                 <Source>.*Migrator.*</Source>
 
-                <!-- Semillas de datos, configuraci髇 de identidad y arranque -->
+                <!-- Semillas de datos, configuraci贸n de identidad y arranque -->
                 <Source>.*DataSeedContributor.*</Source>
                 <Source>.*SettingDefinitionProvider.*</Source>
                 <Source>.*Module\.cs$</Source>
@@ -35,9 +35,8 @@
 
                 <!-- DTOs y modelos de transferencia de datos -->
                 <Source>.*Dto\.cs$</Source>
-                <Source>.*Dto.*</Source>
 
-                <!-- C骴igo autogenerado por compilador o herramientas -->
+                <!-- C贸digo autogenerado por compilador o herramientas -->
                 <Source>.*\.g\.cs$</Source>
                 <Source>.*Designer\.cs$</Source>
                 <Source>.*AssemblyAttributes\.cs$</Source>

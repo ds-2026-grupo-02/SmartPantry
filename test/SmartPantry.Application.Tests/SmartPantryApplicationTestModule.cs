@@ -7,7 +7,7 @@ namespace SmartPantry;
 
 [DependsOn(
     typeof(SmartPantryApplicationModule),
-    typeof(SmartPantryDomainTestModule)
+    typeof(SmartPantryTestBaseModule)
 )]
 public class SmartPantryApplicationTestModule : AbpModule
 {

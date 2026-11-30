@@ -57,6 +57,9 @@ public class EvaluadorAdvertenciasAlimentarias_Tests
         resultado.DebeMostrarAlerta.ShouldBeFalse();
         resultado.PreferenciasConfiguradas.ShouldBeFalse();
         resultado.Coincidencias.ShouldBeEmpty();
+
+        // Sin usuario en sesión no se consultan preferencias
+        await _preferenciaRepo.DidNotReceive().GetQueryableAsync();
     }
 
     [Fact]
@@ -90,7 +93,20 @@ public class EvaluadorAdvertenciasAlimentarias_Tests
         resultado.MostrarAlertas.ShouldBeTrue();
         resultado.DebeMostrarAlerta.ShouldBeTrue();
         resultado.PreferenciasConfiguradas.ShouldBeTrue();
+        resultado.Estado.ShouldBe(EstadoAdvertenciaAlimentaria.ConAdvertencias);
         resultado.Coincidencias.Count.ShouldBeGreaterThan(0);
+
+        // Los campos de cada coincidencia se mapean desde el validador de dominio
+        resultado.Coincidencias.ShouldContain(c =>
+            c.TipoVigilado == TipoDatoAlimentario.Alergeno &&
+            c.TerminoVigilado == "Gluten" &&
+            c.OrigenProducto == TipoDatoAlimentario.Alergeno &&
+            c.TerminoProducto.Equals("Gluten", StringComparison.OrdinalIgnoreCase));
+
+        resultado.Coincidencias.ShouldContain(c =>
+            c.TipoVigilado == TipoDatoAlimentario.Ingrediente &&
+            c.TerminoVigilado == "Azúcar" &&
+            c.OrigenProducto == TipoDatoAlimentario.Ingrediente);
     }
 
     [Fact]
@@ -109,6 +125,9 @@ public class EvaluadorAdvertenciasAlimentarias_Tests
         resultado.MostrarAlertas.ShouldBeFalse();
         resultado.DebeMostrarAlerta.ShouldBeFalse();
         resultado.Coincidencias.ShouldBeEmpty();
+
+        // El estado se informa igual aunque el usuario haya desactivado las alertas
+        resultado.Estado.ShouldBe(EstadoAdvertenciaAlimentaria.ConAdvertencias);
     }
 
     [Fact]

@@ -67,6 +67,27 @@ public class NotaPrivadaDespensa_Tests
         var nota = new NotaPrivadaDespensa(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Texto inicial");
 
         Should.Throw<ArgumentException>(() => nota.ActualizarContenido("   "));
-        Should.Throw<ArgumentException>(() => nota.ActualizarContenido(new string('a', 501)));
+        Should.Throw<ArgumentException>(() => nota.ActualizarContenido(new string('a', NotaPrivadaDespensa.MaxContenidoLength + 1)));
+    }
+
+    [Fact]
+    public void Should_Accept_Contenido_With_Exactly_MaxLength()
+    {
+        var contenidoLimite = new string('x', NotaPrivadaDespensa.MaxContenidoLength);
+
+        var nota = new NotaPrivadaDespensa(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), contenidoLimite);
+
+        nota.Contenido.Length.ShouldBe(NotaPrivadaDespensa.MaxContenidoLength);
+    }
+
+    [Fact]
+    public void Should_Apply_MaxLength_After_Trimming()
+    {
+        // MaxContenidoLength caracteres útiles rodeados de espacios: válido porque el límite se mide tras el Trim()
+        var contenido = "  " + new string('x', NotaPrivadaDespensa.MaxContenidoLength) + "  ";
+
+        var nota = new NotaPrivadaDespensa(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), contenido);
+
+        nota.Contenido.Length.ShouldBe(NotaPrivadaDespensa.MaxContenidoLength);
     }
 }
