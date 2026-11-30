@@ -27,11 +27,5 @@
 		<Using Include="Xunit" />
 	</ItemGroup>
 
-	<Target Name="EnsureLibsFolder" BeforeTargets="Build">
-		<MakeDir Directories="$(OutDir)wwwroot\libs" />
-		<MakeDir Directories="$(MSBuildProjectDirectory)\bin\$(Configuration)\$(TargetFramework)\wwwroot\libs" />
-		<MakeDir Directories="$(MSBuildProjectDirectory)\..\..\src\SmartPantry.HttpApi.Host\wwwroot\libs" />
-		<MakeDir Directories="$(MSBuildProjectDirectory)\..\..\src\SmartPantry.HttpApi.Host\bin\$(Configuration)\$(TargetFramework)\wwwroot\libs" />
-	</Target>
 
 </Project>

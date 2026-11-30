@@ -37,25 +37,21 @@ public class SmartPantryWebApplicationFactory : WebApplicationFactory<Program>
 
     private static void EnsureLibsFolderExists()
     {
-        var candidatePaths = new[]
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null)
         {
-            Path.Combine(AppContext.BaseDirectory, "wwwroot", "libs"),
-            Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "libs"),
-            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "SmartPantry.HttpApi.Host", "wwwroot", "libs"))
-        };
-
-        foreach (var path in candidatePaths)
-        {
-            try
+            var candidateHostDir = Path.Combine(dir.FullName, "src", "SmartPantry.HttpApi.Host");
+            if (Directory.Exists(candidateHostDir))
             {
-                Directory.CreateDirectory(path);
+                Directory.CreateDirectory(Path.Combine(candidateHostDir, "wwwroot", "libs"));
+                break;
             }
-            catch
-            {
-                // Ignorar si alguna ruta relativa no aplica en ese entorno
-            }
+            dir = dir.Parent;
         }
+
+        Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "wwwroot", "libs"));
     }
+
 
     public SmartPantryWebApplicationFactory()
     {
