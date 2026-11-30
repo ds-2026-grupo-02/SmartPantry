@@ -42,6 +42,16 @@ public class HttpSeguridad_Tests : IClassFixture<SmartPantryWebApplicationFactor
         return request;
     }
 
+    private static async Task AssertStatusAsync(HttpResponseMessage response, HttpStatusCode expected)
+    {
+        if (response.StatusCode != expected)
+        {
+            var body = await response.Content.ReadAsStringAsync();
+            throw new Xunit.Sdk.XunitException(
+                $"Esperado {expected} ({(int)expected}), pero se obtuvo {response.StatusCode} ({(int)response.StatusCode}). Respuesta: {body}");
+        }
+    }
+
     private async Task<Guid> SembrarProductoAsync(string codigoBarras, string nombre = "Producto de Prueba")
     {
         using var scope = _factory.Services.CreateScope();
@@ -62,7 +72,7 @@ public class HttpSeguridad_Tests : IClassFixture<SmartPantryWebApplicationFactor
 
         var response = await _client.SendAsync(request);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        await AssertStatusAsync(response, HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -76,7 +86,7 @@ public class HttpSeguridad_Tests : IClassFixture<SmartPantryWebApplicationFactor
 
         var response = await _client.SendAsync(request);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        await AssertStatusAsync(response, HttpStatusCode.Forbidden);
     }
 
     private async Task<Guid> SembrarItemDespensaAsync(Guid usuarioId, Guid productoId, DateTime? fechaVencimiento = null)
@@ -105,6 +115,6 @@ public class HttpSeguridad_Tests : IClassFixture<SmartPantryWebApplicationFactor
         // Usuario B intenta consultar el ítem de Usuario A por HTTP -> debe responder 404
         var getAjeno = await _client.SendAsync(
             CrearRequest(HttpMethod.Get, $"/api/app/despensa/{itemUsuarioAId}", userId: usuarioB));
-        getAjeno.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        await AssertStatusAsync(getAjeno, HttpStatusCode.NotFound);
     }
 }

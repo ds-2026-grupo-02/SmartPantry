@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -37,12 +38,17 @@ public class SmartPantryWebApplicationFactory : WebApplicationFactory<Program>
     {
         _connection = new SqliteConnection("Data Source=:memory:");
         _connection.Open();
+
+        var dbOptions = new DbContextOptionsBuilder<SmartPantryDbContext>()
+            .UseSqlite(_connection)
+            .Options;
+
+        using var dbContext = new SmartPantryDbContext(dbOptions);
+        dbContext.Database.EnsureCreated();
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseEnvironment("Development");
-
         builder.ConfigureTestServices(services =>
         {
             services.Configure<FeatureManagementOptions>(options =>
@@ -72,6 +78,15 @@ public class SmartPantryWebApplicationFactory : WebApplicationFactory<Program>
                 });
             });
 
+            services.RemoveAll<DbContextOptions<SmartPantryDbContext>>();
+            services.AddSingleton(_ =>
+            {
+                var optionsBuilder = new DbContextOptionsBuilder<SmartPantryDbContext>();
+                optionsBuilder.UseSqlite(_connection);
+                return optionsBuilder.Options;
+            });
+
+            services.RemoveAll<IExternalProductCatalogClient>();
             services.AddSingleton(_ => Substitute.For<IExternalProductCatalogClient>());
 
             services.AddAuthentication(options =>
@@ -81,14 +96,6 @@ public class SmartPantryWebApplicationFactory : WebApplicationFactory<Program>
                 options.DefaultForbidScheme = SchemeName;
             })
             .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(SchemeName, _ => { });
-
-            // Crea las tablas sobre la misma conexión en memoria abierta
-            var dbOptions = new DbContextOptionsBuilder<SmartPantryDbContext>()
-                .UseSqlite(_connection)
-                .Options;
-
-            using var dbContext = new SmartPantryDbContext(dbOptions);
-            dbContext.Database.EnsureCreated();
         });
     }
 
