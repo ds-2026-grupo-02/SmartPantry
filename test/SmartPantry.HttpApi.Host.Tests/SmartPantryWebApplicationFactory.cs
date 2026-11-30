@@ -37,11 +37,35 @@ public class SmartPantryWebApplicationFactory : WebApplicationFactory<Program>
 
     private static void EnsureLibsFolderExists()
     {
-        var roots = new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() };
+        var roots = new List<string>
+        {
+            AppContext.BaseDirectory,
+            Directory.GetCurrentDirectory()
+        };
+
+        var programAssemblyDir = Path.GetDirectoryName(typeof(Program).Assembly.Location);
+        if (!string.IsNullOrWhiteSpace(programAssemblyDir))
+        {
+            roots.Add(programAssemblyDir);
+        }
+
+        var visitedRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var root in roots)
         {
-            Directory.CreateDirectory(Path.Combine(root, "wwwroot", "libs"));
+            if (!visitedRoots.Add(root))
+            {
+                continue;
+            }
+
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(root, "wwwroot", "libs"));
+            }
+            catch
+            {
+                // Ignorar si no es escribible
+            }
 
             var dir = new DirectoryInfo(root);
             while (dir != null)
@@ -49,15 +73,20 @@ public class SmartPantryWebApplicationFactory : WebApplicationFactory<Program>
                 var hostDir = Path.Combine(dir.FullName, "src", "SmartPantry.HttpApi.Host");
                 if (Directory.Exists(hostDir))
                 {
-                    Directory.CreateDirectory(Path.Combine(hostDir, "wwwroot", "libs"));
-                    Directory.CreateDirectory(Path.Combine(hostDir, "bin", "Release", "net10.0", "wwwroot", "libs"));
-                    Directory.CreateDirectory(Path.Combine(hostDir, "bin", "Debug", "net10.0", "wwwroot", "libs"));
+                    try
+                    {
+                        Directory.CreateDirectory(Path.Combine(hostDir, "wwwroot", "libs"));
+                    }
+                    catch
+                    {
+                        // Ignorar si no es escribible
+                    }
+                    break;
                 }
                 dir = dir.Parent;
             }
         }
     }
-
 
     public SmartPantryWebApplicationFactory()
     {
@@ -76,7 +105,9 @@ public class SmartPantryWebApplicationFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        EnsureLibsFolderExists();
         builder.UseEnvironment("Development");
+
         builder.ConfigureTestServices(services =>
         {
             services.Configure<FeatureManagementOptions>(options =>
