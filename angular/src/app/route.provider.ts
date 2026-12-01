@@ -47,6 +47,15 @@ function configureRoutes() {
       order: 5,
       layout: eLayoutType.application,
     },
+    {
+      // Solo se muestra a quien tenga el permiso de métricas (los administradores).
+      path: '/admin/metrics',
+      name: '::Menu:Metrics',
+      iconClass: 'fas fa-chart-line',
+      order: 6,
+      layout: eLayoutType.application,
+      requiredPolicy: 'SmartPantry.Metricas.CatalogoExterno',
+    },
   ]);
 
   configState.getOne$('currentUser').subscribe(currentUser => {
