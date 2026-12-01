@@ -59,15 +59,28 @@ function sonListasIguales(
   actual: string | number | null,
   externo: string | number | null
 ): boolean {
-  const itemsActual = parsearListaComas(typeof actual === 'string' ? actual : null);
-  const itemsExterno = parsearListaComas(typeof externo === 'string' ? externo : null);
+  const conjuntoActual = new Set(
+    parsearListaComas(typeof actual === 'string' ? actual : null).map(item =>
+      item.toLocaleLowerCase()
+    )
+  );
+  const conjuntoExterno = new Set(
+    parsearListaComas(typeof externo === 'string' ? externo : null).map(item =>
+      item.toLocaleLowerCase()
+    )
+  );
 
-  if (itemsActual.length !== itemsExterno.length) {
+  if (conjuntoActual.size !== conjuntoExterno.size) {
     return false;
   }
 
-  const conjuntoActual = new Set(itemsActual.map(item => item.toLocaleLowerCase()));
-  return itemsExterno.every(item => conjuntoActual.has(item.toLocaleLowerCase()));
+  for (const item of conjuntoActual) {
+    if (!conjuntoExterno.has(item)) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 function sonValoresIguales(

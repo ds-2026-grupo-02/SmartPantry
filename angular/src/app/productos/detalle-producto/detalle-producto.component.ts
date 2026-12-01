@@ -133,6 +133,7 @@ export class DetalleProductoComponent implements OnInit {
       return;
     }
 
+    this.verificacionGuardadoSub?.unsubscribe();
     this.guardandoProducto = true;
     this.productoService
       .saveFromExternal(
@@ -326,6 +327,7 @@ export class DetalleProductoComponent implements OnInit {
     }
 
     // Si aún proviene del proveedor externo, primero se guarda (idempotente por código de barras)
+    this.verificacionGuardadoSub?.unsubscribe();
     this.productoService
       .saveFromExternal(
         { codigoBarras: this.producto.codigoBarras },
