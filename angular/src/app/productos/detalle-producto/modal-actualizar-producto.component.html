@@ -7,10 +7,10 @@
   data-testid="modal-actualizar-producto"
   (click)="onBackdropClick($event)"
 >
-  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+  <div class="modal-dialog modal-actualizar-dialog modal-dialog-scrollable">
     <div class="modal-content shadow">
-      <div class="modal-header">
-        <div>
+      <div class="modal-header align-items-start gap-2">
+        <div class="min-w-0">
           <h5 class="modal-title mb-1">
             <i class="fas fa-sync-alt me-2 text-primary"></i>
             {{ '::ProductDetail:UpdateModal:Title' | abpLocalization }}
@@ -21,7 +21,7 @@
         </div>
         <button
           type="button"
-          class="btn-close"
+          class="btn-close flex-shrink-0"
           [disabled]="aplicando"
           [attr.aria-label]="'::ProductDetail:UpdateModal:CancelButton' | abpLocalization"
           (click)="onCancelarClick()"
@@ -31,7 +31,7 @@
       <div class="modal-body">
         <!-- Acciones rápidas de selección -->
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-          <div class="btn-group btn-group-sm" role="group">
+          <div class="btn-group btn-group-sm flex-wrap" role="group">
             <button
               type="button"
               class="btn btn-outline-primary"
@@ -73,94 +73,98 @@
           {{ '::ProductDetail:UpdateModal:NameRequiredWarning' | abpLocalization }}
         </div>
 
-        <!-- Tabla comparativa de campos -->
-        <div class="table-responsive">
-          <table class="table table-bordered align-middle mb-0 tabla-diff-producto">
-            <thead class="table-light">
-              <tr>
-                <th class="col-check text-center"></th>
-                <th class="col-campo">
-                  {{ '::ProductDetail:UpdateModal:ColumnField' | abpLocalization }}
-                </th>
-                <th class="col-valor">
+        <!-- Lista/tabla responsive de diferencias -->
+        <div class="diff-contenedor-wrap">
+          <div class="diff-lista border rounded overflow-hidden">
+            <div class="diff-cabecera" aria-hidden="true">
+              <div class="diff-celda diff-celda-check"></div>
+              <div class="diff-celda diff-celda-campo">
+                {{ '::ProductDetail:UpdateModal:ColumnField' | abpLocalization }}
+              </div>
+              <div class="diff-celda diff-celda-valor">
+                {{ '::ProductDetail:UpdateModal:ColumnCurrent' | abpLocalization }}
+              </div>
+              <div class="diff-celda diff-celda-valor">
+                {{ '::ProductDetail:UpdateModal:ColumnExternal' | abpLocalization }}
+              </div>
+            </div>
+
+            <div
+              *ngFor="let dif of diferencias"
+              class="diff-fila"
+              [attr.data-testid]="'fila-diferencia-' + dif.clave"
+              [class.fila-seleccionada]="estaSeleccionado(dif.clave)"
+            >
+              <div class="diff-celda diff-celda-check">
+                <input
+                  type="checkbox"
+                  class="form-check-input mt-0"
+                  [id]="'chk-campo-' + dif.clave"
+                  [attr.data-testid]="'checkbox-campo-' + dif.clave"
+                  [checked]="estaSeleccionado(dif.clave)"
+                  [disabled]="aplicando"
+                  (change)="alternarCampo(dif.clave)"
+                />
+              </div>
+
+              <div class="diff-celda diff-celda-campo">
+                <label class="fw-semibold d-block mb-1 cursor-pointer" [for]="'chk-campo-' + dif.clave">
+                  {{ dif.etiquetaClave | abpLocalization }}
+                </label>
+                <span class="badge border small" [ngClass]="claseBadgeTipo(dif.tipo)">
+                  {{ claveBadgeTipo(dif.tipo) | abpLocalization }}
+                </span>
+              </div>
+
+              <!-- Valor actual en SmartPantry -->
+              <div class="diff-celda diff-celda-valor diff-celda-actual">
+                <div class="diff-valor-etiqueta">
                   {{ '::ProductDetail:UpdateModal:ColumnCurrent' | abpLocalization }}
-                </th>
-                <th class="col-valor">
-                  {{ '::ProductDetail:UpdateModal:ColumnExternal' | abpLocalization }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                *ngFor="let dif of diferencias"
-                [attr.data-testid]="'fila-diferencia-' + dif.clave"
-                [class.fila-seleccionada]="estaSeleccionado(dif.clave)"
-              >
-                <td class="text-center">
-                  <input
-                    type="checkbox"
-                    class="form-check-input"
-                    [id]="'chk-campo-' + dif.clave"
-                    [attr.data-testid]="'checkbox-campo-' + dif.clave"
-                    [checked]="estaSeleccionado(dif.clave)"
-                    [disabled]="aplicando"
-                    (change)="alternarCampo(dif.clave)"
-                  />
-                </td>
-
-                <td>
-                  <label class="fw-semibold d-block mb-1 cursor-pointer" [for]="'chk-campo-' + dif.clave">
-                    {{ dif.etiquetaClave | abpLocalization }}
-                  </label>
-                  <span class="badge border small" [ngClass]="claseBadgeTipo(dif.tipo)">
-                    {{ claveBadgeTipo(dif.tipo) | abpLocalization }}
+                </div>
+                <ng-container *ngIf="dif.esImagen; else textoActualTpl">
+                  <div *ngIf="dif.valorActual; else sinDatoTpl" class="diff-imagen-bloque">
+                    <img
+                      *ngIf="mostrarMiniatura(dif.valorActual, 'actual-' + dif.clave)"
+                      [src]="dif.valorActual"
+                      [alt]="dif.etiquetaClave | abpLocalization"
+                      class="miniatura-diff border rounded"
+                      (error)="onErrorImagen('actual-' + dif.clave)"
+                    />
+                    <span class="small text-muted diff-texto-valor">{{ dif.valorActual }}</span>
+                  </div>
+                </ng-container>
+                <ng-template #textoActualTpl>
+                  <span *ngIf="dif.valorActual !== null; else sinDatoTpl" class="diff-texto-valor">
+                    {{ dif.valorActual }}
                   </span>
-                </td>
+                </ng-template>
+              </div>
 
-                <!-- Valor actual en SmartPantry -->
-                <td class="valor-celda">
-                  <ng-container *ngIf="dif.esImagen; else textoActualTpl">
-                    <div *ngIf="dif.valorActual; else sinDatoTpl" class="d-flex align-items-center gap-2">
-                      <img
-                        *ngIf="mostrarMiniatura(dif.valorActual, 'actual-' + dif.clave)"
-                        [src]="dif.valorActual"
-                        [alt]="dif.etiquetaClave | abpLocalization"
-                        class="miniatura-diff border rounded"
-                        (error)="onErrorImagen('actual-' + dif.clave)"
-                      />
-                      <span class="small text-break text-muted">{{ dif.valorActual }}</span>
-                    </div>
-                  </ng-container>
-                  <ng-template #textoActualTpl>
-                    <span *ngIf="dif.valorActual !== null; else sinDatoTpl" class="text-break">
-                      {{ dif.valorActual }}
-                    </span>
-                  </ng-template>
-                </td>
-
-                <!-- Valor nuevo en Open Food Facts -->
-                <td class="valor-celda">
-                  <ng-container *ngIf="dif.esImagen; else textoExternoTpl">
-                    <div *ngIf="dif.valorExterno; else sinDatoTpl" class="d-flex align-items-center gap-2">
-                      <img
-                        *ngIf="mostrarMiniatura(dif.valorExterno, 'externo-' + dif.clave)"
-                        [src]="dif.valorExterno"
-                        [alt]="dif.etiquetaClave | abpLocalization"
-                        class="miniatura-diff border rounded"
-                        (error)="onErrorImagen('externo-' + dif.clave)"
-                      />
-                      <span class="small text-break">{{ dif.valorExterno }}</span>
-                    </div>
-                  </ng-container>
-                  <ng-template #textoExternoTpl>
-                    <span *ngIf="dif.valorExterno !== null; else sinDatoTpl" class="text-break">
-                      {{ dif.valorExterno }}
-                    </span>
-                  </ng-template>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+              <!-- Valor nuevo en Open Food Facts -->
+              <div class="diff-celda diff-celda-valor diff-celda-externo">
+                <div class="diff-valor-etiqueta">
+                  {{ '::ProductDetail:UpdateModal:ColumnExternal' | abpLocalization }}
+                </div>
+                <ng-container *ngIf="dif.esImagen; else textoExternoTpl">
+                  <div *ngIf="dif.valorExterno; else sinDatoTpl" class="diff-imagen-bloque">
+                    <img
+                      *ngIf="mostrarMiniatura(dif.valorExterno, 'externo-' + dif.clave)"
+                      [src]="dif.valorExterno"
+                      [alt]="dif.etiquetaClave | abpLocalization"
+                      class="miniatura-diff border rounded"
+                      (error)="onErrorImagen('externo-' + dif.clave)"
+                    />
+                    <span class="small diff-texto-valor">{{ dif.valorExterno }}</span>
+                  </div>
+                </ng-container>
+                <ng-template #textoExternoTpl>
+                  <span *ngIf="dif.valorExterno !== null; else sinDatoTpl" class="diff-texto-valor">
+                    {{ dif.valorExterno }}
+                  </span>
+                </ng-template>
+              </div>
+            </div>
+          </div>
         </div>
 
         <ng-template #sinDatoTpl>
@@ -177,7 +181,7 @@
           </span>
         </div>
 
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2 ms-auto">
           <button
             type="button"
             class="btn btn-outline-secondary"
