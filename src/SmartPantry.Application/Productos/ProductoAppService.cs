@@ -9,32 +9,36 @@ using Volo.Abp.Domain.Repositories;
 using Microsoft.AspNetCore.Authorization;
 using SmartPantry.Advertencias;
 using SmartPantry.CatalogoExterno;
+using Volo.Abp.Threading;
 
 namespace SmartPantry.Productos;
 
 [Authorize]
-public class ProductoAppService : 
+public class ProductoAppService :
     CrudAppService<
-        Producto, 
-        ProductoDto, 
-        Guid, 
-        PagedAndSortedResultRequestDto, 
+        Producto,
+        ProductoDto,
+        Guid,
+        PagedAndSortedResultRequestDto,
         CreateUpdateProductoDto>,
     IProductoAppService
 {
     private readonly IRepository<Producto, Guid> _productoRepository;
     private readonly IExternalProductCatalogClient _externalProductCatalogClient;
     private readonly IEvaluadorAdvertenciasAlimentarias _evaluadorAdvertencias;
+    private readonly ICancellationTokenProvider _cancellationTokenProvider;
 
     public ProductoAppService(
         IRepository<Producto, Guid> repository,
         IExternalProductCatalogClient externalProductCatalogClient,
-        IEvaluadorAdvertenciasAlimentarias evaluadorAdvertencias)
+        IEvaluadorAdvertenciasAlimentarias evaluadorAdvertencias,
+        ICancellationTokenProvider cancellationTokenProvider)
         : base(repository)
     {
         _productoRepository = repository;
         _externalProductCatalogClient = externalProductCatalogClient;
         _evaluadorAdvertencias = evaluadorAdvertencias;
+        _cancellationTokenProvider = cancellationTokenProvider;
     }
 
     public override async Task<ProductoDto> CreateAsync(CreateUpdateProductoDto input)
@@ -136,7 +140,7 @@ public class ProductoAppService :
         }
 
         var externalProduct = await EjecutarConsultaCatalogoExternoAsync(
-            () => _externalProductCatalogClient.GetByBarcodeAsync(input.CodigoBarras.Trim()));
+            () => _externalProductCatalogClient.GetByBarcodeAsync(input.CodigoBarras.Trim(), _cancellationTokenProvider.Token));
 
         if (externalProduct == null)
         {
@@ -196,7 +200,8 @@ public class ProductoAppService :
                 texto,
                 input.Pagina,
                 input.TamanioPagina,
-                idiomas));
+                idiomas,
+                _cancellationTokenProvider.Token));
 
         return resultado ?? new ResultadoBusquedaCatalogoExternoDto
         {
@@ -226,7 +231,8 @@ public class ProductoAppService :
 
         // 2. Consultar el catálogo externo (Open Food Facts)
         var externalProduct = await EjecutarConsultaCatalogoExternoAsync(
-            () => _externalProductCatalogClient.GetByBarcodeAsync(codigoBarras));
+            () => _externalProductCatalogClient.GetByBarcodeAsync(codigoBarras, _cancellationTokenProvider.Token));
+
         if (externalProduct == null)
         {
             throw new UserFriendlyException($"No se encontró ningún producto con el código de barras '{codigoBarras}'.");

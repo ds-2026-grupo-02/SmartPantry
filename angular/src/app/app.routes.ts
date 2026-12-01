@@ -1,4 +1,4 @@
-import { authGuard } from '@abp/ng.core';
+import { authGuard, permissionGuard } from '@abp/ng.core';
 import { Routes } from '@angular/router';
 
 export const APP_ROUTES: Routes = [
@@ -58,5 +58,12 @@ export const APP_ROUTES: Routes = [
         c => c.DetalleProductoComponent
       ),
     canActivate: [authGuard],
+  },
+  {
+    path: 'admin/metrics',
+    loadComponent: () =>
+      import('./admin-metrics/admin-metrics.component').then(c => c.AdminMetricsComponent),
+    canActivate: [authGuard, permissionGuard],
+    data: { requiredPolicy: 'SmartPantry.Metricas.CatalogoExterno' },
   },
 ];
