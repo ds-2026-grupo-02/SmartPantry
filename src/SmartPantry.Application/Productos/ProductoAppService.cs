@@ -114,6 +114,25 @@ public class ProductoAppService :
         return dto;
     }
 
+    public async Task<ProductoDto?> FindByBarcodeAsync(string codigoBarras)
+    {
+        if (string.IsNullOrWhiteSpace(codigoBarras))
+        {
+            return null;
+        }
+
+        var codigoLimpio = codigoBarras.Trim();
+        var producto = await _productoRepository.FirstOrDefaultAsync(
+            p => p.CodigoBarras == codigoLimpio,
+            _cancellationTokenProvider.Token);
+        if (producto == null)
+        {
+            return null;
+        }
+
+        return await MapearConAdvertenciaAsync(producto);
+    }
+
     [AllowAnonymous]
     public async Task<ExternalProductDto?> SearchByBarcodeAsync(SearchProductInputDto input)
     {

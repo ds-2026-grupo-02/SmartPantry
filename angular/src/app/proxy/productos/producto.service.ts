@@ -29,6 +29,16 @@ export class ProductoService {
     { apiName: this.apiName,...config });
   
 
+  findByBarcode = (codigoBarras: string, config?: Partial<Rest.Config>) =>
+    this.restService.request<any, ProductoDto>({
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      url: '/api/app/producto/find-by-barcode',
+      params: { codigoBarras },
+    },
+    { apiName: this.apiName,...config });
+  
+
   get = (id: string, config?: Partial<Rest.Config>) =>
     this.restService.request<any, ProductoDto>({
       method: 'GET',

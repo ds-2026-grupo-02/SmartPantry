@@ -15,6 +15,7 @@ import {
   CANTIDAD_UNIDADES_MAX,
   CANTIDAD_UNIDADES_MIN,
   DetalleProductoViewModel,
+  EstadoProductoGuardado,
   ProgresoLoteDespensa,
   resolverIngredientesSegunIdioma,
   resolverNombreSegunIdioma,
@@ -43,10 +44,17 @@ export class DetalleProductoPanelComponent implements OnChanges {
   @Input() formularioDespensa!: FormGroup;
   @Input() fechaComunBadInput = false;
   @Input() fechasIndividualesBadInput: boolean[] = [];
+  @Input() estadoGuardado: EstadoProductoGuardado = 'no-verificado';
+  @Input() productoGuardadoId: string | null = null;
+  @Input() cantidadDiferencias = 0;
+  @Input() buscandoActualizaciones = false;
+  @Input() actualizandoProducto = false;
 
   @Output() reintentar = new EventEmitter<void>();
   @Output() volver = new EventEmitter<void>();
   @Output() guardarProducto = new EventEmitter<void>();
+  @Output() revisarActualizacion = new EventEmitter<void>();
+  @Output() buscarActualizaciones = new EventEmitter<void>();
   @Output() enviarLoteDespensa = new EventEmitter<void>();
   @Output() fechaComunInputChange = new EventEmitter<Event>();
   @Output() fechaIndividualInputChange = new EventEmitter<{ indice: number; evento: Event }>();
@@ -154,7 +162,34 @@ export class DetalleProductoPanelComponent implements OnChanges {
       Boolean(this.producto) &&
       this.esProveedor &&
       Boolean(this.producto?.codigoBarras) &&
+      this.estadoGuardado !== 'verificando' &&
+      this.estadoGuardado !== 'al-dia' &&
+      this.estadoGuardado !== 'desactualizado' &&
       !this.guardandoProducto &&
+      !this.actualizandoProducto &&
+      !this.agregandoDespensa
+    );
+  }
+
+  get puedeRevisarActualizacion(): boolean {
+    return (
+      Boolean(this.producto) &&
+      this.esProveedor &&
+      this.estadoGuardado === 'desactualizado' &&
+      Boolean(this.productoGuardadoId) &&
+      !this.guardandoProducto &&
+      !this.actualizandoProducto &&
+      !this.agregandoDespensa
+    );
+  }
+
+  get puedeBuscarActualizaciones(): boolean {
+    return (
+      Boolean(this.producto) &&
+      !this.esProveedor &&
+      Boolean(this.producto?.codigoBarras) &&
+      !this.buscandoActualizaciones &&
+      !this.actualizandoProducto &&
       !this.agregandoDespensa
     );
   }
@@ -167,6 +202,8 @@ export class DetalleProductoPanelComponent implements OnChanges {
     return (
       tieneIdentificador &&
       !this.guardandoProducto &&
+      !this.buscandoActualizaciones &&
+      !this.actualizandoProducto &&
       !this.agregandoDespensa &&
       !this.formularioDespensa.invalid &&
       !this.tieneAlgunBadInput

@@ -365,4 +365,54 @@ public class ProductoAppServiceTests : SmartPantryEntityFrameworkCoreTestBase
         await Should.ThrowAsync<AbpValidationException>(async () =>
             await _productoAppService.SaveFromExternalAsync(new SearchProductInputDto { CodigoBarras = "" }));
     }
+
+    [Fact]
+    public async Task FindByBarcodeAsync_Should_Return_Producto_With_Details_When_Exists()
+    {
+        const string barcode = "7795555555551";
+        _externalProductCatalogClient.ClearReceivedCalls();
+
+        var creado = await _productoAppService.CreateAsync(new CreateUpdateProductoDto
+        {
+            CodigoBarras = barcode,
+            NombreEs = "Yerba Mate",
+            NombreEn = "Mate Tea",
+            Cantidad = "500 g",
+            Marca = "Taragüi",
+            Categorias = "Infusiones, Yerba mate",
+            Ingredientes = "Yerba mate con palo",
+            Alergenos = "ninguno",
+            NutriScore = "A",
+            Nova = 1
+        });
+
+        var encontrado = await _productoAppService.FindByBarcodeAsync($"  {barcode}  ");
+
+        encontrado.ShouldNotBeNull();
+        encontrado!.Id.ShouldBe(creado.Id);
+        encontrado.CodigoBarras.ShouldBe(barcode);
+        encontrado.NombreEs.ShouldBe("Yerba Mate");
+        encontrado.NombreEn.ShouldBe("Mate Tea");
+        encontrado.Cantidad.ShouldBe("500 g");
+        encontrado.Marca.ShouldBe("Taragüi");
+        encontrado.Categorias.ShouldBe("Infusiones, Yerba mate");
+        encontrado.Ingredientes.ShouldBe("Yerba mate con palo");
+        encontrado.Alergenos.ShouldBe("ninguno");
+        encontrado.NutriScore.ShouldBe("A");
+        encontrado.Nova.ShouldBe(1);
+        encontrado.Advertencia.ShouldNotBeNull();
+
+        await _externalProductCatalogClient.DidNotReceiveWithAnyArgs().GetByBarcodeAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task FindByBarcodeAsync_Should_Return_Null_When_Barcode_Does_Not_Exist()
+    {
+        _externalProductCatalogClient.ClearReceivedCalls();
+
+        var encontrado = await _productoAppService.FindByBarcodeAsync("7790000000999");
+
+        encontrado.ShouldBeNull();
+        await _externalProductCatalogClient.DidNotReceiveWithAnyArgs().GetByBarcodeAsync(default!, default);
+    }
 }

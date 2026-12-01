@@ -10,10 +10,18 @@ import { ProductoService } from '../../proxy/productos/producto.service';
 import type { ExternalProductDto, ProductoDto } from '../../proxy/productos/models';
 import { DespensaService } from '../../proxy/despensa/despensa.service';
 import { DetalleProductoPanelComponent } from './detalle-producto-panel.component';
+import { ModalActualizarProductoComponent } from './modal-actualizar-producto.component';
+import {
+  ClaveCampoProducto,
+  DiferenciaCampoProducto,
+  compararProductoConExterno,
+  construirDtoActualizacionProducto,
+} from './comparador-producto';
 import {
   CANTIDAD_UNIDADES_MAX,
   CANTIDAD_UNIDADES_MIN,
   DetalleProductoViewModel,
+  EstadoProductoGuardado,
   ProgresoLoteDespensa,
   mapearDesdeProductoExterno,
   mapearDesdeProductoGuardado,
@@ -26,7 +34,7 @@ import {
 @Component({
   selector: 'app-detalle-producto',
   standalone: true,
-  imports: [DetalleProductoPanelComponent],
+  imports: [DetalleProductoPanelComponent, ModalActualizarProductoComponent],
   templateUrl: './detalle-producto.component.html',
 })
 export class DetalleProductoComponent implements OnInit {
@@ -48,6 +56,14 @@ export class DetalleProductoComponent implements OnInit {
   agregandoDespensa = false;
   progresoLote: ProgresoLoteDespensa | null = null;
 
+  estadoGuardado: EstadoProductoGuardado = 'no-verificado';
+  productoExternoActual: ExternalProductDto | null = null;
+  productoGuardadoActual: ProductoDto | null = null;
+  diferenciasModal: DiferenciaCampoProducto[] = [];
+  modalActualizacionAbierto = false;
+  buscandoActualizaciones = false;
+  actualizandoProducto = false;
+
   formularioDespensa!: FormGroup;
   fechaComunBadInput = false;
   fechasIndividualesBadInput: boolean[] = [];
@@ -55,6 +71,8 @@ export class DetalleProductoComponent implements OnInit {
   private codigoBarrasRuta: string | null = null;
   private productoIdRuta: string | null = null;
   private cargaSub?: Subscription;
+  private verificacionGuardadoSub?: Subscription;
+  private busquedaActualizacionSub?: Subscription;
 
   constructor() {
     this.construirFormularioDespensa();
@@ -104,10 +122,18 @@ export class DetalleProductoComponent implements OnInit {
     if (!this.producto || this.producto.productoId || !this.producto.codigoBarras) {
       return;
     }
-    if (this.guardandoProducto || this.agregandoDespensa) {
+    if (
+      this.guardandoProducto ||
+      this.agregandoDespensa ||
+      this.actualizandoProducto ||
+      this.estadoGuardado === 'al-dia' ||
+      this.estadoGuardado === 'desactualizado' ||
+      this.estadoGuardado === 'verificando'
+    ) {
       return;
     }
 
+    this.verificacionGuardadoSub?.unsubscribe();
     this.guardandoProducto = true;
     this.productoService
       .saveFromExternal(
@@ -117,6 +143,10 @@ export class DetalleProductoComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (productoGuardado: ProductoDto) => {
+          this.productoGuardadoActual = productoGuardado;
+          this.productoExternoActual = null;
+          this.estadoGuardado = 'no-verificado';
+          this.diferenciasModal = [];
           this.producto = mapearDesdeProductoGuardado(productoGuardado);
           this.guardandoProducto = false;
           this.toaster.success('::ProductDetail:SaveSuccessMessage');
@@ -132,8 +162,138 @@ export class DetalleProductoComponent implements OnInit {
       });
   }
 
+  onRevisarActualizacion(): void {
+    if (
+      this.estadoGuardado !== 'desactualizado' ||
+      !this.productoGuardadoActual?.id ||
+      !this.productoExternoActual ||
+      this.diferenciasModal.length === 0 ||
+      this.actualizandoProducto
+    ) {
+      return;
+    }
+
+    this.modalActualizacionAbierto = true;
+    this.cdr.detectChanges();
+  }
+
+  onBuscarActualizaciones(): void {
+    if (
+      !this.producto ||
+      this.producto.origen !== 'interno' ||
+      !this.producto.codigoBarras ||
+      !this.productoGuardadoActual?.id ||
+      this.buscandoActualizaciones ||
+      this.actualizandoProducto ||
+      this.agregandoDespensa
+    ) {
+      return;
+    }
+
+    const productoLocal = this.productoGuardadoActual;
+    this.buscandoActualizaciones = true;
+    this.busquedaActualizacionSub?.unsubscribe();
+
+    this.busquedaActualizacionSub = this.productoService
+      .searchByBarcode({ codigoBarras: this.producto.codigoBarras }, { skipHandleError: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (externo: ExternalProductDto) => {
+          this.buscandoActualizaciones = false;
+          if (!externo) {
+            this.toaster.error(
+              '::ProductDetail:NotFoundMessage',
+              '::Pantry:Error:ConnectionTitle'
+            );
+            this.cdr.detectChanges();
+            return;
+          }
+
+          const diferencias = compararProductoConExterno(productoLocal, externo);
+          if (diferencias.length === 0) {
+            this.toaster.info('::ProductDetail:AlreadyUpToDateMessage');
+          } else {
+            this.productoExternoActual = externo;
+            this.diferenciasModal = diferencias;
+            this.modalActualizacionAbierto = true;
+          }
+          this.cdr.detectChanges();
+        },
+        error: err => {
+          this.buscandoActualizaciones = false;
+          const mensaje =
+            this.extraerMensajeError(err) || '::ProductDetail:CheckUpdatesErrorMessage';
+          this.toaster.error(mensaje, '::Pantry:Error:ConnectionTitle');
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  onCancelarActualizacion(): void {
+    if (this.actualizandoProducto) {
+      return;
+    }
+    this.modalActualizacionAbierto = false;
+    this.cdr.detectChanges();
+  }
+
+  onConfirmarActualizacion(camposSeleccionados: ClaveCampoProducto[]): void {
+    if (
+      !this.productoGuardadoActual?.id ||
+      !this.productoExternoActual ||
+      this.actualizandoProducto ||
+      camposSeleccionados.length === 0
+    ) {
+      return;
+    }
+
+    const productoId = this.productoGuardadoActual.id;
+    const dto = construirDtoActualizacionProducto(
+      this.productoGuardadoActual,
+      this.productoExternoActual,
+      new Set(camposSeleccionados)
+    );
+
+    this.actualizandoProducto = true;
+    this.productoService
+      .update(productoId, dto, { skipHandleError: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (actualizado: ProductoDto) => {
+          this.actualizandoProducto = false;
+          this.modalActualizacionAbierto = false;
+          this.diferenciasModal = [];
+          this.toaster.success('::ProductDetail:UpdateSuccessMessage');
+
+          if (this.codigoBarrasRuta) {
+            const idDestino = actualizado.id ?? productoId;
+            this.router.navigate(['/products', idDestino]);
+          } else {
+            this.productoGuardadoActual = actualizado;
+            this.productoExternoActual = null;
+            this.producto = mapearDesdeProductoGuardado(actualizado);
+          }
+
+          this.cdr.detectChanges();
+        },
+        error: err => {
+          this.actualizandoProducto = false;
+          const mensaje =
+            this.extraerMensajeError(err) || '::ProductDetail:UpdateErrorMessage';
+          this.toaster.error(mensaje, '::Pantry:Error:ConnectionTitle');
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
   onAgregarADespensa(): void {
-    if (!this.producto || this.guardandoProducto || this.agregandoDespensa) {
+    if (
+      !this.producto ||
+      this.guardandoProducto ||
+      this.buscandoActualizaciones ||
+      this.actualizandoProducto ||
+      this.agregandoDespensa
+    ) {
       return;
     }
 
@@ -154,8 +314,9 @@ export class DetalleProductoComponent implements OnInit {
     this.agregandoDespensa = true;
     this.progresoLote = { completados: 0, total: fechasAEnviar.length };
 
-    if (this.producto.productoId) {
-      this.crearItemsSecuencialmente(this.producto.productoId, fechasAEnviar, 0);
+    const productoIdExistente = this.producto.productoId ?? this.productoGuardadoActual?.id ?? null;
+    if (productoIdExistente) {
+      this.crearItemsSecuencialmente(productoIdExistente, fechasAEnviar, 0);
       return;
     }
 
@@ -166,6 +327,7 @@ export class DetalleProductoComponent implements OnInit {
     }
 
     // Si aún proviene del proveedor externo, primero se guarda (idempotente por código de barras)
+    this.verificacionGuardadoSub?.unsubscribe();
     this.productoService
       .saveFromExternal(
         { codigoBarras: this.producto.codigoBarras },
@@ -174,6 +336,10 @@ export class DetalleProductoComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (productoGuardado: ProductoDto) => {
+          this.productoGuardadoActual = productoGuardado;
+          this.productoExternoActual = null;
+          this.estadoGuardado = 'no-verificado';
+          this.diferenciasModal = [];
           this.producto = mapearDesdeProductoGuardado(productoGuardado);
           if (!productoGuardado.id) {
             this.finalizarErrorTotalDespensa();
@@ -407,14 +573,17 @@ export class DetalleProductoComponent implements OnInit {
 
   private cargarProducto(permitirState: boolean): void {
     this.cargaSub?.unsubscribe();
+    this.resetearEstadoActualizacion();
     this.errorMensaje = null;
 
     if (this.codigoBarrasRuta) {
       if (permitirState) {
         const stateProducto = this.leerProductoExternoDesdeState(this.codigoBarrasRuta);
         if (stateProducto) {
+          this.productoExternoActual = stateProducto;
           this.producto = mapearDesdeProductoExterno(stateProducto);
           this.cargando = false;
+          this.verificarProductoGuardado(this.producto.codigoBarras ?? this.codigoBarrasRuta);
           this.cdr.detectChanges();
           return;
         }
@@ -433,7 +602,9 @@ export class DetalleProductoComponent implements OnInit {
                 '::ProductDetail:NotFoundMessage'
               );
             } else {
+              this.productoExternoActual = externo;
               this.producto = mapearDesdeProductoExterno(externo);
+              this.verificarProductoGuardado(this.producto.codigoBarras ?? this.codigoBarrasRuta);
             }
             this.cargando = false;
             this.cdr.detectChanges();
@@ -458,6 +629,7 @@ export class DetalleProductoComponent implements OnInit {
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: (guardado: ProductoDto) => {
+            this.productoGuardadoActual = guardado;
             this.producto = mapearDesdeProductoGuardado(guardado);
             this.cargando = false;
             this.cdr.detectChanges();
@@ -477,6 +649,59 @@ export class DetalleProductoComponent implements OnInit {
     this.producto = null;
     this.errorMensaje = this.localizationService.instant('::ProductDetail:NotFoundMessage');
     this.cdr.detectChanges();
+  }
+
+  private verificarProductoGuardado(codigoBarras: string | null): void {
+    this.verificacionGuardadoSub?.unsubscribe();
+
+    const codigoLimpio = codigoBarras?.trim();
+    if (!codigoLimpio || !this.productoExternoActual) {
+      this.estadoGuardado = 'no-verificado';
+      return;
+    }
+
+    const externoSnapshot = this.productoExternoActual;
+    this.estadoGuardado = 'verificando';
+
+    this.verificacionGuardadoSub = this.productoService
+      .findByBarcode(codigoLimpio, { skipHandleError: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (guardado: ProductoDto | null) => {
+          if (!guardado || !guardado.id) {
+            this.productoGuardadoActual = null;
+            this.diferenciasModal = [];
+            this.estadoGuardado = 'no-existe';
+            this.cdr.detectChanges();
+            return;
+          }
+
+          this.productoGuardadoActual = guardado;
+          const diferencias = compararProductoConExterno(guardado, externoSnapshot);
+          this.diferenciasModal = diferencias;
+          this.estadoGuardado = diferencias.length === 0 ? 'al-dia' : 'desactualizado';
+          this.cdr.detectChanges();
+        },
+        error: () => {
+          // Degradación silenciosa: si falla la consulta interna no bloqueamos la vista externa
+          this.productoGuardadoActual = null;
+          this.diferenciasModal = [];
+          this.estadoGuardado = 'no-verificado';
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  private resetearEstadoActualizacion(): void {
+    this.verificacionGuardadoSub?.unsubscribe();
+    this.busquedaActualizacionSub?.unsubscribe();
+    this.estadoGuardado = 'no-verificado';
+    this.productoExternoActual = null;
+    this.productoGuardadoActual = null;
+    this.diferenciasModal = [];
+    this.modalActualizacionAbierto = false;
+    this.buscandoActualizaciones = false;
+    this.actualizandoProducto = false;
   }
 
   private leerProductoExternoDesdeState(codigoBarras: string): ExternalProductDto | null {

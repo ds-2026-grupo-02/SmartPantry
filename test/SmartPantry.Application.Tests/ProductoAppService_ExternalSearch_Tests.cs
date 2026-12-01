@@ -9,7 +9,10 @@ using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Volo.Abp;
+using Volo.Abp.DependencyInjection;
 using Volo.Abp.Domain.Repositories;
+using Volo.Abp.Linq;
+using Volo.Abp.ObjectMapping;
 using Volo.Abp.Threading;
 using Xunit;
 
@@ -33,6 +36,21 @@ public class ProductoAppService_ExternalSearch_Tests
             _externalClientMock,
             _evaluadorMock,
             _cancellationTokenProvider);
+
+        var mapper = new ProductoMapper();
+        var objectMapperMock = Substitute.For<IObjectMapper>();
+        objectMapperMock.Map<Producto, ProductoDto>(Arg.Any<Producto>())
+            .Returns(ci => mapper.Map(ci.Arg<Producto>()));
+
+        var lazyServiceProviderMock = Substitute.For<IAbpLazyServiceProvider>();
+        lazyServiceProviderMock
+            .LazyGetService<IObjectMapper>(Arg.Any<Func<IServiceProvider, object>>())
+            .Returns(objectMapperMock);
+        lazyServiceProviderMock
+            .LazyGetRequiredService<IObjectMapper>()
+            .Returns(objectMapperMock);
+
+        _productoAppService.LazyServiceProvider = lazyServiceProviderMock;
     }
 
 
@@ -484,6 +502,108 @@ public class ProductoAppService_ExternalSearch_Tests
         ex.Code.ShouldBe(codigoEsperado);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task FindByBarcodeAsync_Deberia_Retornar_Null_Cuando_Codigo_Es_Vacio_O_Espacios(string codigoBarras)
+    {
+        var result = await _productoAppService.FindByBarcodeAsync(codigoBarras);
+
+        result.ShouldBeNull();
+        await _productoRepositoryMock.DidNotReceive().GetQueryableAsync();
+        await _externalClientMock.DidNotReceiveWithAnyArgs()
+            .GetByBarcodeAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task FindByBarcodeAsync_Deberia_Retornar_Null_Sin_Consultar_API_Externa_Cuando_No_Existe()
+    {
+        ConfigurarRepositorioProductos();
+
+        var result = await _productoAppService.FindByBarcodeAsync("7790895000997");
+
+        result.ShouldBeNull();
+        await _externalClientMock.DidNotReceiveWithAnyArgs()
+            .GetByBarcodeAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task FindByBarcodeAsync_Deberia_Retornar_ProductoDto_Con_Advertencia_Cuando_Existe()
+    {
+        var productoId = Guid.NewGuid();
+        var producto = new Producto(
+            productoId,
+            "Gaseosa Cola",
+            "Cola Soda",
+            "7790895000997",
+            cantidad: "354 mL",
+            marca: "Coca-Cola",
+            ingredientes: "Agua carbonatada, azúcar",
+            alergenos: "sulfitos",
+            nutriScore: "E",
+            nova: 4);
+
+        var advertenciaEsperada = new AdvertenciaAlimentariaDto
+        {
+            Estado = EstadoAdvertenciaAlimentaria.ConAdvertencias
+        };
+
+        ConfigurarRepositorioProductos(producto);
+
+        _evaluadorMock
+            .EvaluarAsync("Agua carbonatada, azúcar", "sulfitos")
+            .Returns(Task.FromResult(advertenciaEsperada));
+
+        var result = await _productoAppService.FindByBarcodeAsync("  7790895000997  ");
+
+        result.ShouldNotBeNull();
+        result!.Id.ShouldBe(productoId);
+        result.CodigoBarras.ShouldBe("7790895000997");
+        result.NombreEs.ShouldBe("Gaseosa Cola");
+        result.NombreEn.ShouldBe("Cola Soda");
+        result.Marca.ShouldBe("Coca-Cola");
+        result.Advertencia.ShouldBeSameAs(advertenciaEsperada);
+
+        await _externalClientMock.DidNotReceiveWithAnyArgs()
+            .GetByBarcodeAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task FindByBarcodeAsync_Deberia_Propagar_CancellationToken()
+    {
+        using var cts = new CancellationTokenSource();
+        _cancellationTokenProvider.Token.Returns(cts.Token);
+
+        var asyncExecuter = ConfigurarRepositorioProductos();
+
+        await _productoAppService.FindByBarcodeAsync("7790895000997");
+
+        await asyncExecuter.Received(1).FirstOrDefaultAsync(
+            Arg.Any<IQueryable<Producto>>(),
+            Arg.Any<Expression<Func<Producto, bool>>>(),
+            cts.Token);
+    }
+
+    private IAsyncQueryableExecuter ConfigurarRepositorioProductos(params Producto[] productos)
+    {
+        var asyncExecuter = Substitute.For<IAsyncQueryableExecuter>();
+        asyncExecuter
+            .FirstOrDefaultAsync(
+                Arg.Any<IQueryable<Producto>>(),
+                Arg.Any<Expression<Func<Producto, bool>>>(),
+                Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                var query = ci.Arg<IQueryable<Producto>>();
+                var predicate = ci.Arg<Expression<Func<Producto, bool>>>().Compile();
+                return Task.FromResult(query.FirstOrDefault(predicate));
+            });
+
+        _productoRepositoryMock.AsyncExecuter.Returns(asyncExecuter);
+        _productoRepositoryMock.GetQueryableAsync().Returns(Task.FromResult(productos.AsQueryable()));
+        return asyncExecuter;
+    }
+    
     [Fact]
     public async Task Should_Propagate_CancellationToken_On_SearchByBarcodeAsync()
     {

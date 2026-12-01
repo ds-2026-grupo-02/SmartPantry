@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Pipe, PipeTransform } from '@angular/core';
-import { ActivatedRoute, convertToParamMap, ParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, ParamMap, provideRouter, Router } from '@angular/router';
 import { LocalizationPipe, LocalizationService } from '@abp/ng.core';
 import { ToasterService } from '@abp/ng.theme.shared';
 import { BehaviorSubject, of, throwError } from 'rxjs';
@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DetalleProductoComponent } from './detalle-producto.component';
 import { DetalleProductoPanelComponent } from './detalle-producto-panel.component';
+import { ModalActualizarProductoComponent } from './modal-actualizar-producto.component';
 import { ProductoService } from '../../proxy/productos/producto.service';
 import { DespensaService } from '../../proxy/despensa/despensa.service';
 import type { ExternalProductDto, ProductoDto } from '../../proxy/productos/models';
@@ -34,8 +35,10 @@ describe('DetalleProductoComponent', () => {
 
   let mockProductoService: {
     searchByBarcode: ReturnType<typeof vi.fn>;
+    findByBarcode: ReturnType<typeof vi.fn>;
     get: ReturnType<typeof vi.fn>;
     saveFromExternal: ReturnType<typeof vi.fn>;
+    update: ReturnType<typeof vi.fn>;
   };
 
   let mockDespensaService: {
@@ -46,6 +49,7 @@ describe('DetalleProductoComponent', () => {
     success: ReturnType<typeof vi.fn>;
     error: ReturnType<typeof vi.fn>;
     warn: ReturnType<typeof vi.fn>;
+    info: ReturnType<typeof vi.fn>;
   };
 
   let mockLocalizationService: {
@@ -104,8 +108,10 @@ describe('DetalleProductoComponent', () => {
 
     mockProductoService = {
       searchByBarcode: vi.fn().mockReturnValue(of(productoExternoCompleto)),
+      findByBarcode: vi.fn().mockReturnValue(of(null)),
       get: vi.fn().mockReturnValue(of(productoGuardadoDto)),
       saveFromExternal: vi.fn().mockReturnValue(of(productoGuardadoDto)),
+      update: vi.fn().mockReturnValue(of(productoGuardadoDto)),
     };
 
     mockDespensaService = {
@@ -116,6 +122,7 @@ describe('DetalleProductoComponent', () => {
       success: vi.fn(),
       error: vi.fn(),
       warn: vi.fn(),
+      info: vi.fn(),
     };
 
     mockLocalizationService = {
@@ -140,6 +147,10 @@ describe('DetalleProductoComponent', () => {
       ],
     })
       .overrideComponent(DetalleProductoPanelComponent, {
+        remove: { imports: [LocalizationPipe] },
+        add: { imports: [MockLocalizationPipe] },
+      })
+      .overrideComponent(ModalActualizarProductoComponent, {
         remove: { imports: [LocalizationPipe] },
         add: { imports: [MockLocalizationPipe] },
       })
@@ -838,6 +849,291 @@ describe('DetalleProductoComponent', () => {
       );
       expect(el.querySelector('[data-testid="aviso-no-medico"]')?.textContent).toContain(
         '::MedicalDisclaimer'
+      );
+    });
+  });
+
+  // =========================================================================
+  // 8. DETECCIÓN DE PRODUCTO GUARDADO Y ACTUALIZACIÓN DESDE OFF (Issue #64)
+  // =========================================================================
+  describe('Detección de producto guardado y actualización desde Open Food Facts (Issue #64)', () => {
+    it('en vista externa cuando el producto NO existe internamente debe mantener Guardar producto sin banners de guardado', () => {
+      mockProductoService.findByBarcode.mockReturnValue(of(null));
+      fixture.detectChanges();
+
+      expect(mockProductoService.findByBarcode).toHaveBeenCalledWith('7790895000997', {
+        skipHandleError: true,
+      });
+      expect(component.estadoGuardado).toBe('no-existe');
+
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelector('[data-testid="banner-guardado-al-dia"]')).toBeFalsy();
+      expect(el.querySelector('[data-testid="banner-guardado-desactualizado"]')).toBeFalsy();
+
+      const btnGuardar = el.querySelector('[data-testid="btn-guardar-producto"]') as HTMLButtonElement;
+      expect(btnGuardar).toBeTruthy();
+      expect(btnGuardar.disabled).toBe(false);
+    });
+
+    it('en vista externa cuando ya existe y coincide debe mostrar banner al día con enlace y deshabilitar guardado', () => {
+      mockProductoService.findByBarcode.mockReturnValue(of(productoGuardadoDto));
+      fixture.detectChanges();
+
+      expect(component.estadoGuardado).toBe('al-dia');
+
+      const el: HTMLElement = fixture.nativeElement;
+      const banner = el.querySelector('[data-testid="banner-guardado-al-dia"]');
+      expect(banner).toBeTruthy();
+      expect(el.querySelector('[data-testid="banner-guardado-desactualizado"]')).toBeFalsy();
+
+      const link = banner?.querySelector(
+        '[data-testid="link-ver-producto-guardado"]'
+      ) as HTMLAnchorElement;
+      expect(link).toBeTruthy();
+      expect(link.getAttribute('href')).toContain(`/products/${productoGuardadoDto.id}`);
+
+      const btnGuardar = el.querySelector('[data-testid="btn-guardar-producto"]') as HTMLButtonElement;
+      expect(btnGuardar.disabled).toBe(true);
+      expect(btnGuardar.textContent).toContain('::ProductDetail:AlreadySaved');
+    });
+
+    it('en vista externa cuando ya existe con diferencias debe permitir abrir el modal, cancelar o confirmar redirigiendo a /products/:id', () => {
+      const productoDesactualizado: ProductoDto = {
+        ...productoGuardadoDto,
+        marca: null,
+        cantidad: '300 mL',
+      };
+      const productoActualizado: ProductoDto = {
+        ...productoGuardadoDto,
+        marca: 'Coca-Cola',
+        cantidad: '354 mL',
+      };
+
+      mockProductoService.findByBarcode.mockReturnValue(of(productoDesactualizado));
+      mockProductoService.update.mockReturnValue(of(productoActualizado));
+      const router = TestBed.inject(Router);
+      const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      fixture.detectChanges();
+
+      expect(component.estadoGuardado).toBe('desactualizado');
+      expect(component.diferenciasModal.map(d => d.clave)).toEqual(['marca', 'cantidad']);
+
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelector('[data-testid="banner-guardado-desactualizado"]')).toBeTruthy();
+
+      const btnRevisar = el.querySelector(
+        '[data-testid="btn-revisar-actualizacion"]'
+      ) as HTMLButtonElement;
+      expect(btnRevisar).toBeTruthy();
+      expect(btnRevisar.disabled).toBe(false);
+
+      // Abrir modal y cancelar -> no llama a update
+      btnRevisar.click();
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="modal-actualizar-producto"]')).toBeTruthy();
+
+      (el.querySelector('[data-testid="btn-cancelar-actualizacion"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="modal-actualizar-producto"]')).toBeFalsy();
+      expect(mockProductoService.update).not.toHaveBeenCalled();
+
+      // Reabrir modal, destildar cantidad y confirmar -> solo aplica marca y redirige a /products/:id
+      btnRevisar.click();
+      fixture.detectChanges();
+      (el.querySelector('[data-testid="checkbox-campo-cantidad"]') as HTMLInputElement).click();
+      fixture.detectChanges();
+      (
+        el.querySelector('[data-testid="btn-confirmar-actualizacion"]') as HTMLButtonElement
+      ).click();
+      fixture.detectChanges();
+
+      expect(mockProductoService.update).toHaveBeenCalledWith(
+        productoGuardadoDto.id,
+        expect.objectContaining({
+          codigoBarras: '7790895000997',
+          marca: 'Coca-Cola',
+          cantidad: '300 mL',
+        }),
+        { skipHandleError: true }
+      );
+      expect(mockToasterService.success).toHaveBeenCalledWith(
+        '::ProductDetail:UpdateSuccessMessage'
+      );
+      expect(navigateSpy).toHaveBeenCalledWith(['/products', productoGuardadoDto.id]);
+    });
+
+    it('en vista externa cuando ya existe guardado y se agrega a Mi Despensa debe usar el id existente sin llamar a saveFromExternal', () => {
+      mockProductoService.findByBarcode.mockReturnValue(of(productoGuardadoDto));
+      fixture.detectChanges();
+
+      component.onAgregarADespensa();
+
+      expect(mockProductoService.saveFromExternal).not.toHaveBeenCalled();
+      expect(mockDespensaService.create).toHaveBeenCalledWith(
+        { productoId: productoGuardadoDto.id, fechaVencimiento: null },
+        { skipHandleError: true }
+      );
+    });
+
+    it('en vista externa si falla findByBarcode debe degradar silenciosamente sin romper la vista', () => {
+      mockProductoService.findByBarcode.mockReturnValue(throwError(() => new Error('500')));
+      fixture.detectChanges();
+
+      expect(component.estadoGuardado).toBe('no-verificado');
+      expect(component.errorMensaje).toBeNull();
+      const el: HTMLElement = fixture.nativeElement;
+      const btnGuardar = el.querySelector('[data-testid="btn-guardar-producto"]') as HTMLButtonElement;
+      expect(btnGuardar.disabled).toBe(false);
+    });
+
+    it('en vista interna (/products/:id) NO debe llamar a searchByBarcode al cargar', () => {
+      paramMap$.next(convertToParamMap({ id: productoGuardadoDto.id }));
+      fixture.detectChanges();
+
+      expect(mockProductoService.get).toHaveBeenCalledWith(productoGuardadoDto.id, {
+        skipHandleError: true,
+      });
+      expect(mockProductoService.searchByBarcode).not.toHaveBeenCalled();
+      expect(mockProductoService.findByBarcode).not.toHaveBeenCalled();
+    });
+
+    it('en vista interna al buscar actualizaciones sin diferencias debe informar que ya está al día sin abrir el modal', () => {
+      mockProductoService.get.mockReturnValue(of(productoGuardadoDto));
+      mockProductoService.searchByBarcode.mockReturnValue(of(productoExternoCompleto));
+      paramMap$.next(convertToParamMap({ id: productoGuardadoDto.id }));
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      (el.querySelector('[data-testid="btn-actualizar-producto"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(mockProductoService.searchByBarcode).toHaveBeenCalledWith(
+        { codigoBarras: productoGuardadoDto.codigoBarras },
+        { skipHandleError: true }
+      );
+      expect(el.querySelector('[data-testid="modal-actualizar-producto"]')).toBeFalsy();
+      expect(mockToasterService.info).toHaveBeenCalledWith(
+        '::ProductDetail:AlreadyUpToDateMessage'
+      );
+    });
+
+    it('en vista interna al buscar actualizaciones con diferencias debe abrir modal, actualizar en BD y refrescar ficha y advertencias', () => {
+      const guardadoViejo: ProductoDto = {
+        ...productoGuardadoDto,
+        marca: 'Marca Vieja',
+        alergenos: null,
+        advertencia: {
+          estado: EstadoAdvertenciaAlimentaria.NoVerificable,
+          mostrarAlertas: true,
+          debeMostrarAlerta: false,
+          datosIncompletos: true,
+          preferenciasConfiguradas: true,
+          coincidencias: [],
+        },
+      };
+      const actualizadoConAdvertencia: ProductoDto = {
+        ...productoGuardadoDto,
+        marca: 'Coca-Cola',
+        alergenos: 'Sulfitos',
+        advertencia: {
+          estado: EstadoAdvertenciaAlimentaria.ConAdvertencias,
+          mostrarAlertas: true,
+          debeMostrarAlerta: true,
+          datosIncompletos: false,
+          preferenciasConfiguradas: true,
+          coincidencias: [
+            {
+              tipoVigilado: TipoDatoAlimentario.Alergeno,
+              terminoVigilado: 'Sulfitos',
+              origenProducto: TipoDatoAlimentario.Alergeno,
+              terminoProducto: 'Sulfitos',
+            },
+          ],
+        },
+      };
+
+      mockProductoService.get.mockReturnValue(of(guardadoViejo));
+      mockProductoService.searchByBarcode.mockReturnValue(of(productoExternoCompleto));
+      mockProductoService.update.mockReturnValue(of(actualizadoConAdvertencia));
+      paramMap$.next(convertToParamMap({ id: guardadoViejo.id }));
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      (el.querySelector('[data-testid="btn-actualizar-producto"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(el.querySelector('[data-testid="modal-actualizar-producto"]')).toBeTruthy();
+
+      (
+        el.querySelector('[data-testid="btn-confirmar-actualizacion"]') as HTMLButtonElement
+      ).click();
+      fixture.detectChanges();
+
+      expect(mockProductoService.update).toHaveBeenCalledWith(
+        guardadoViejo.id,
+        expect.objectContaining({
+          marca: 'Coca-Cola',
+          alergenos: 'Sulfitos',
+        }),
+        { skipHandleError: true }
+      );
+      expect(el.querySelector('[data-testid="modal-actualizar-producto"]')).toBeFalsy();
+      expect(component.producto?.marca).toBe('Coca-Cola');
+      expect(component.producto?.compatibilidad?.debeMostrarAlerta).toBe(true);
+      expect(mockToasterService.success).toHaveBeenCalledWith(
+        '::ProductDetail:UpdateSuccessMessage'
+      );
+    });
+
+    it('en vista interna si falla la consulta a Open Food Facts debe mostrar error y conservar datos locales', () => {
+      mockProductoService.get.mockReturnValue(of(productoGuardadoDto));
+      mockProductoService.searchByBarcode.mockReturnValue(
+        throwError(() => ({
+          error: { error: { message: 'Open Food Facts no disponible.' } },
+        }))
+      );
+      paramMap$.next(convertToParamMap({ id: productoGuardadoDto.id }));
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      (el.querySelector('[data-testid="btn-actualizar-producto"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(component.buscandoActualizaciones).toBe(false);
+      expect(component.producto?.marca).toBe('Coca-Cola');
+      expect(el.querySelector('[data-testid="modal-actualizar-producto"]')).toBeFalsy();
+      expect(mockToasterService.error).toHaveBeenCalledWith(
+        'Open Food Facts no disponible.',
+        '::Pantry:Error:ConnectionTitle'
+      );
+    });
+
+    it('si falla update al confirmar cambios debe mantener el modal abierto y mostrar toast de error', () => {
+      const productoDesactualizado: ProductoDto = {
+        ...productoGuardadoDto,
+        marca: null,
+      };
+      mockProductoService.findByBarcode.mockReturnValue(of(productoDesactualizado));
+      mockProductoService.update.mockReturnValue(
+        throwError(() => ({ error: { error: { message: 'Error de validación en servidor.' } } }))
+      );
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      (el.querySelector('[data-testid="btn-revisar-actualizacion"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      (
+        el.querySelector('[data-testid="btn-confirmar-actualizacion"]') as HTMLButtonElement
+      ).click();
+      fixture.detectChanges();
+
+      expect(component.actualizandoProducto).toBe(false);
+      expect(el.querySelector('[data-testid="modal-actualizar-producto"]')).toBeTruthy();
+      expect(mockToasterService.error).toHaveBeenCalledWith(
+        'Error de validación en servidor.',
+        '::Pantry:Error:ConnectionTitle'
       );
     });
   });
