@@ -122,7 +122,9 @@ public class ProductoAppService :
         }
 
         var codigoLimpio = codigoBarras.Trim();
-        var producto = await _productoRepository.FirstOrDefaultAsync(p => p.CodigoBarras == codigoLimpio);
+        var producto = await _productoRepository.FirstOrDefaultAsync(
+            p => p.CodigoBarras == codigoLimpio,
+            _cancellationTokenProvider.Token);
         if (producto == null)
         {
             return null;

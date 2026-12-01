@@ -568,7 +568,23 @@ public class ProductoAppService_ExternalSearch_Tests
             .GetByBarcodeAsync(default!, default);
     }
 
-    private void ConfigurarRepositorioProductos(params Producto[] productos)
+    [Fact]
+    public async Task FindByBarcodeAsync_Deberia_Propagar_CancellationToken()
+    {
+        using var cts = new CancellationTokenSource();
+        _cancellationTokenProvider.Token.Returns(cts.Token);
+
+        var asyncExecuter = ConfigurarRepositorioProductos();
+
+        await _productoAppService.FindByBarcodeAsync("7790895000997");
+
+        await asyncExecuter.Received(1).FirstOrDefaultAsync(
+            Arg.Any<IQueryable<Producto>>(),
+            Arg.Any<Expression<Func<Producto, bool>>>(),
+            cts.Token);
+    }
+
+    private IAsyncQueryableExecuter ConfigurarRepositorioProductos(params Producto[] productos)
     {
         var asyncExecuter = Substitute.For<IAsyncQueryableExecuter>();
         asyncExecuter
@@ -585,6 +601,7 @@ public class ProductoAppService_ExternalSearch_Tests
 
         _productoRepositoryMock.AsyncExecuter.Returns(asyncExecuter);
         _productoRepositoryMock.GetQueryableAsync().Returns(Task.FromResult(productos.AsQueryable()));
+        return asyncExecuter;
     }
     
     [Fact]
