@@ -531,7 +531,7 @@ public class ProductoAppService_ExternalSearch_Tests
 
         const string barcode = "3017620422099";
         _productoRepositoryMock
-            .FirstOrDefaultAsync(Arg.Any<Expression<Func<Producto, bool>>>(), cts.Token)
+            .FirstOrDefaultAsync(Arg.Any<Expression<Func<Producto, bool>>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<Producto?>(null));
         _externalClientMock.GetByBarcodeAsync(barcode, cts.Token)
             .Returns(Task.FromResult<ExternalProductDto?>(null));
@@ -584,7 +584,7 @@ public class ProductoAppService_ExternalSearch_Tests
 
         const string barcode = "3017620422099";
         _productoRepositoryMock
-            .FirstOrDefaultAsync(Arg.Any<Expression<Func<Producto, bool>>>(), cts.Token)
+            .FirstOrDefaultAsync(Arg.Any<Expression<Func<Producto, bool>>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<Producto?>(null));
         _externalClientMock.GetByBarcodeAsync(barcode, cts.Token)
             .Returns(Task.FromException<ExternalProductDto?>(new TaskCanceledException("Canceled", null, cts.Token)));
