@@ -268,6 +268,29 @@ public class OpenFoodFactsProductCatalogClientTests : SmartPantryEntityFramework
     }
 
     [Fact]
+    public async Task GetByBarcodeAsync_Deberia_Propagar_Cancelacion_Sin_Registrar_Metrica_Cuando_Caller_Cancela()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var handler = new FakeHttpMessageHandler(_ =>
+            throw new TaskCanceledException("Cancelado por el llamador", null, cts.Token));
+
+        var client = CrearClienteConHandler(handler);
+
+        await Should.ThrowAsync<OperationCanceledException>(async () =>
+        {
+            await client.GetByBarcodeAsync("3017620422003", cancellationToken: cts.Token);
+        });
+
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var registros = await _registroRepository.GetListAsync();
+            registros.ShouldBeEmpty();
+        });
+    }
+
+    [Fact]
     public async Task SearchByTextAsync_Deberia_Enviar_Post_Mapear_Hits_Y_Registrar_Metrica_Success()
     {
         HttpRequestMessage? capturedRequest = null;

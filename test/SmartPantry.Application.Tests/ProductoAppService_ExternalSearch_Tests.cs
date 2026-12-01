@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Volo.Abp;
 using Volo.Abp.Domain.Repositories;
+using Volo.Abp.Threading;
 using Xunit;
 
 namespace SmartPantry.Productos;
@@ -18,6 +19,7 @@ public class ProductoAppService_ExternalSearch_Tests
     private readonly IExternalProductCatalogClient _externalClientMock;
     private readonly IRepository<Producto, Guid> _productoRepositoryMock;
     private readonly IEvaluadorAdvertenciasAlimentarias _evaluadorMock;
+    private readonly ICancellationTokenProvider _cancellationTokenProvider;
     private readonly ProductoAppService _productoAppService;
 
     public ProductoAppService_ExternalSearch_Tests()
@@ -25,9 +27,12 @@ public class ProductoAppService_ExternalSearch_Tests
         _externalClientMock = Substitute.For<IExternalProductCatalogClient>();
         _productoRepositoryMock = Substitute.For<IRepository<Producto, Guid>>();
         _evaluadorMock = Substitute.For<IEvaluadorAdvertenciasAlimentarias>();
+        _cancellationTokenProvider = Substitute.For<ICancellationTokenProvider>();
         _productoAppService = new ProductoAppService(
-        _productoRepositoryMock, _externalClientMock, 
-        _evaluadorMock);
+            _productoRepositoryMock,
+            _externalClientMock,
+            _evaluadorMock,
+            _cancellationTokenProvider);
     }
 
 
@@ -477,5 +482,116 @@ public class ProductoAppService_ExternalSearch_Tests
         });
 
         ex.Code.ShouldBe(codigoEsperado);
+    }
+
+    [Fact]
+    public async Task Should_Propagate_CancellationToken_On_SearchByBarcodeAsync()
+    {
+        using var cts = new CancellationTokenSource();
+        _cancellationTokenProvider.Token.Returns(cts.Token);
+
+        const string barcode = "3017620422099";
+        _externalClientMock.GetByBarcodeAsync(barcode, cts.Token)
+            .Returns(Task.FromResult<ExternalProductDto?>(new ExternalProductDto
+            {
+                CodigoBarras = barcode,
+                NombreEs = "Test Token Barcode"
+            }));
+
+        await _productoAppService.SearchByBarcodeAsync(new SearchProductInputDto { CodigoBarras = barcode });
+
+        await _externalClientMock.Received(1).GetByBarcodeAsync(barcode, cts.Token);
+    }
+
+    [Fact]
+    public async Task Should_Propagate_CancellationToken_On_SearchByTextAsync()
+    {
+        using var cts = new CancellationTokenSource();
+        _cancellationTokenProvider.Token.Returns(cts.Token);
+
+        _externalClientMock.SearchByTextAsync("nutella", 1, 10, Arg.Any<IReadOnlyList<string>?>(), cts.Token)
+            .Returns(Task.FromResult(new ResultadoBusquedaCatalogoExternoDto()));
+
+        await _productoAppService.SearchByTextAsync(new BuscarProductoPorTextoInputDto
+        {
+            Texto = "nutella",
+            Pagina = 1,
+            TamanioPagina = 10
+        });
+
+        await _externalClientMock.Received(1)
+            .SearchByTextAsync("nutella", 1, 10, Arg.Any<IReadOnlyList<string>?>(), cts.Token);
+    }
+
+    [Fact]
+    public async Task Should_Propagate_CancellationToken_On_SaveFromExternalAsync()
+    {
+        using var cts = new CancellationTokenSource();
+        _cancellationTokenProvider.Token.Returns(cts.Token);
+
+        const string barcode = "3017620422099";
+        _productoRepositoryMock
+            .FirstOrDefaultAsync(Arg.Any<Expression<Func<Producto, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<Producto?>(null));
+        _externalClientMock.GetByBarcodeAsync(barcode, cts.Token)
+            .Returns(Task.FromResult<ExternalProductDto?>(null));
+
+        await Should.ThrowAsync<UserFriendlyException>(async () =>
+        {
+            await _productoAppService.SaveFromExternalAsync(new SearchProductInputDto { CodigoBarras = barcode });
+        });
+
+        await _externalClientMock.Received(1).GetByBarcodeAsync(barcode, cts.Token);
+    }
+
+    [Fact]
+    public async Task Should_Propagate_OperationCanceledException_Without_Translating_To_Timeout()
+    {
+        using var cts = new CancellationTokenSource();
+        _cancellationTokenProvider.Token.Returns(cts.Token);
+
+        const string barcode = "3017620422099";
+
+        _externalClientMock.GetByBarcodeAsync(barcode, cts.Token)
+            .Returns(Task.FromException<ExternalProductDto?>(new OperationCanceledException(cts.Token)));
+
+        await Should.ThrowAsync<OperationCanceledException>(async () =>
+        {
+            await _productoAppService.SearchByBarcodeAsync(new SearchProductInputDto { CodigoBarras = barcode });
+        });
+    }
+
+    [Fact]
+    public async Task SearchByTextAsync_Should_Propagate_TaskCanceledException_Without_Translating_To_Timeout()
+    {
+        using var cts = new CancellationTokenSource();
+        _cancellationTokenProvider.Token.Returns(cts.Token);
+
+        _externalClientMock.SearchByTextAsync("cafe", 1, 20, null, cts.Token)
+            .Returns(Task.FromException<ResultadoBusquedaCatalogoExternoDto>(new TaskCanceledException("Canceled", null, cts.Token)));
+
+        await Should.ThrowAsync<TaskCanceledException>(async () =>
+        {
+            await _productoAppService.SearchByTextAsync(new BuscarProductoPorTextoInputDto { Texto = "cafe" });
+        });
+    }
+
+    [Fact]
+    public async Task SaveFromExternalAsync_Should_Propagate_TaskCanceledException_Without_Translating_To_Timeout()
+    {
+        using var cts = new CancellationTokenSource();
+        _cancellationTokenProvider.Token.Returns(cts.Token);
+
+        const string barcode = "3017620422099";
+        _productoRepositoryMock
+            .FirstOrDefaultAsync(Arg.Any<Expression<Func<Producto, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<Producto?>(null));
+        _externalClientMock.GetByBarcodeAsync(barcode, cts.Token)
+            .Returns(Task.FromException<ExternalProductDto?>(new TaskCanceledException("Canceled", null, cts.Token)));
+
+        await Should.ThrowAsync<TaskCanceledException>(async () =>
+        {
+            await _productoAppService.SaveFromExternalAsync(new SearchProductInputDto { CodigoBarras = barcode });
+        });
     }
 }
