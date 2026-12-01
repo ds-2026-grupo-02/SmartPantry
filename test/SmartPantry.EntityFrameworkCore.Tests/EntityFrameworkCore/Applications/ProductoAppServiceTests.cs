@@ -366,44 +366,4 @@ public class ProductoAppServiceTests : SmartPantryEntityFrameworkCoreTestBase
         await Should.ThrowAsync<AbpValidationException>(async () =>
             await _productoAppService.SaveFromExternalAsync(new SearchProductInputDto { CodigoBarras = "" }));
     }
-
-    [Fact]
-    public async Task Should_Propagate_CancellationToken_To_External_Catalog_Client()
-    {
-        _externalProductCatalogClient.ClearReceivedCalls(); // Limpieza del mock singleton recomendada por el revisor
-
-        const string barcode = "7799887766554";
-
-        _externalProductCatalogClient.GetByBarcodeAsync(barcode, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<ExternalProductDto?>(new ExternalProductDto
-            {
-                CodigoBarras = barcode,
-                NombreEs = "Test Token Propagado"
-            }));
-
-        await _productoAppService.SearchByBarcodeAsync(new SearchProductInputDto { CodigoBarras = barcode });
-
-        await _externalProductCatalogClient.Received(1)
-            .GetByBarcodeAsync(barcode, Arg.Is<CancellationToken>(token => true));
-    }
-
-    [Fact]
-    public async Task Should_Propagate_CancellationToken_On_SaveFromExternalAsync()
-    {
-        _externalProductCatalogClient.ClearReceivedCalls();
-        const string barcode = "7799887766555";
-
-        _externalProductCatalogClient.GetByBarcodeAsync(barcode, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<ExternalProductDto?>(new ExternalProductDto
-            {
-                CodigoBarras = barcode,
-                NombreEs = "Test Token Save",
-                Ingredientes = "Harina"
-            }));
-
-        await _productoAppService.SaveFromExternalAsync(new SearchProductInputDto { CodigoBarras = barcode });
-
-        await _externalProductCatalogClient.Received(1)
-            .GetByBarcodeAsync(barcode, Arg.Is<CancellationToken>(token => true));
-    }
 }

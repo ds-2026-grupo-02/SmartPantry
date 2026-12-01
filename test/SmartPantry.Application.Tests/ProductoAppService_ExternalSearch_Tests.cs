@@ -14,31 +14,32 @@ using Volo.Abp.Threading;
 using Xunit;
 
 namespace SmartPantry.Productos;
-
 public class ProductoAppService_ExternalSearch_Tests
 {
     private readonly IExternalProductCatalogClient _externalClientMock;
     private readonly IRepository<Producto, Guid> _productoRepositoryMock;
     private readonly IEvaluadorAdvertenciasAlimentarias _evaluadorMock;
+    private readonly ICancellationTokenProvider _cancellationTokenProvider;
     private readonly ProductoAppService _productoAppService;
-    private readonly ICancellationTokenProvider _cancellationTokenProvider = Substitute.For<ICancellationTokenProvider>();
 
     public ProductoAppService_ExternalSearch_Tests()
     {
         _externalClientMock = Substitute.For<IExternalProductCatalogClient>();
         _productoRepositoryMock = Substitute.For<IRepository<Producto, Guid>>();
         _evaluadorMock = Substitute.For<IEvaluadorAdvertenciasAlimentarias>();
+        _cancellationTokenProvider = Substitute.For<ICancellationTokenProvider>();
         _productoAppService = new ProductoAppService(
             _productoRepositoryMock,
             _externalClientMock,
             _evaluadorMock,
-            _cancellationTokenProvider
-        );
+            _cancellationTokenProvider);
     }
+
 
     [Fact]
     public async Task SearchByBarcodeAsync_Deberia_Retornar_ProductoDto_Cuando_Existe_En_API_Externa()
     {
+        // Arrange (Preparación)
         var barcodeValido = "3017620422003";
         var mockExternalDto = new ExternalProductDto
         {
@@ -55,13 +56,22 @@ public class ProductoAppService_ExternalSearch_Tests
             Nova = 4
         };
 
-        _externalClientMock.GetByBarcodeAsync(barcodeValido, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<ExternalProductDto?>(mockExternalDto));
+        // Configuramos el mock para que devuelva el producto simulado al buscar este código
+        _externalClientMock.GetByBarcodeAsync(barcodeValido).Returns(Task.FromResult<ExternalProductDto?>(mockExternalDto));
 
         var result = await _productoAppService.SearchByBarcodeAsync(new SearchProductInputDto { CodigoBarras = barcodeValido });
         result.ShouldNotBeNull();
         result.CodigoBarras.ShouldBe(barcodeValido);
         result.Nombre.ShouldBe("Nutella");
+        result.NombreEs.ShouldBe("Nutella");
+        result.Cantidad.ShouldBe("400 g");
+        result.Marca.ShouldBe("Ferrero");
+        result.ImagenUrl.ShouldBe("https://images.openfoodfacts.org/nutella.jpg");
+        result.Categorias.ShouldBe("Untables, Chocolates");
+        result.Ingredientes.ShouldBe("Azúcar, aceite de palma, avellanas");
+        result.Alergenos.ShouldBe("milk, nuts, soybeans");
+        result.NutriScore.ShouldBe("E");
+        result.Nova.ShouldBe(4);
     }
 
     [Fact]
@@ -77,8 +87,7 @@ public class ProductoAppService_ExternalSearch_Tests
         };
         var esperada = new AdvertenciaAlimentariaDto { Estado = EstadoAdvertenciaAlimentaria.ConAdvertencias };
 
-        _externalClientMock.GetByBarcodeAsync(barcode, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<ExternalProductDto?>(externo));
+        _externalClientMock.GetByBarcodeAsync(barcode).Returns(Task.FromResult<ExternalProductDto?>(externo));
         _evaluadorMock.EvaluarAsync("Azúcar, leche", "milk").Returns(Task.FromResult(esperada));
 
         var result = await _productoAppService.SearchByBarcodeAsync(new SearchProductInputDto { CodigoBarras = barcode });
@@ -90,13 +99,15 @@ public class ProductoAppService_ExternalSearch_Tests
     [Fact]
     public async Task SearchByBarcodeAsync_Deberia_Lanzar_UserFriendlyException_Cuando_Producto_No_Existe()
     {
+        // Arrange
         var barcodeInexistente = "0000000000000";
 
-        _externalClientMock.GetByBarcodeAsync(barcodeInexistente, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<ExternalProductDto?>(null));
+        // Simulamos que el proveedor externo devuelve null (404/No encontrado)
+        _externalClientMock.GetByBarcodeAsync(barcodeInexistente).Returns(Task.FromResult<ExternalProductDto?>(null));
 
         var input = new SearchProductInputDto { CodigoBarras = barcodeInexistente };
 
+        // Act & Assert
         await Should.ThrowAsync<UserFriendlyException>(async () =>
         {
             await _productoAppService.SearchByBarcodeAsync(input);
@@ -106,8 +117,10 @@ public class ProductoAppService_ExternalSearch_Tests
     [Fact]
     public async Task SearchByBarcodeAsync_Deberia_Lanzar_Excepcion_Si_Input_Es_Invalido_O_Vacio()
     {
+        // Arrange
         var inputVacio = new SearchProductInputDto { CodigoBarras = "" };
 
+        // Act & Assert
         await Should.ThrowAsync<UserFriendlyException>(async () =>
         {
             await _productoAppService.SearchByBarcodeAsync(inputVacio);
@@ -117,6 +130,7 @@ public class ProductoAppService_ExternalSearch_Tests
     [Fact]
     public async Task SearchByBarcodeAsync_Deberia_Preservar_Campos_Nulos_Cuando_Proveedor_No_Informa_Datos()
     {
+        // Arrange (RF-09: Producto sin marca ni imagen)
         var barcode = "1234567890123";
         var mockExternalDto = new ExternalProductDto
         {
@@ -125,15 +139,23 @@ public class ProductoAppService_ExternalSearch_Tests
             ImagenUrl = null
         };
 
-        _externalClientMock.GetByBarcodeAsync(barcode, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<ExternalProductDto?>(mockExternalDto));
+        _externalClientMock.GetByBarcodeAsync(barcode).Returns(Task.FromResult<ExternalProductDto?>(mockExternalDto));
 
+        // Act
         var result = await _productoAppService.SearchByBarcodeAsync(new SearchProductInputDto { CodigoBarras = barcode });
 
+        // Assert: los campos ausentes deben permanecer nulos (no inventar valores)
         result.ShouldNotBeNull();
         result.Nombre.ShouldBe("Galletitas");
+        result.NombreEs.ShouldBeNull();
+        result.Cantidad.ShouldBeNull();
         result.Marca.ShouldBeNull();
         result.ImagenUrl.ShouldBeNull();
+        result.Categorias.ShouldBeNull();
+        result.Ingredientes.ShouldBeNull();
+        result.Alergenos.ShouldBeNull();
+        result.NutriScore.ShouldBeNull();
+        result.Nova.ShouldBeNull();
     }
 
     [Fact]
@@ -152,8 +174,7 @@ public class ProductoAppService_ExternalSearch_Tests
         _productoRepositoryMock
             .FirstOrDefaultAsync(Arg.Any<Expression<Func<Producto, bool>>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<Producto?>(null));
-        _externalClientMock.GetByBarcodeAsync(barcode, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<ExternalProductDto?>(null));
+        _externalClientMock.GetByBarcodeAsync(barcode).Returns(Task.FromResult<ExternalProductDto?>(null));
 
         await Should.ThrowAsync<UserFriendlyException>(async () =>
         {
@@ -168,14 +189,13 @@ public class ProductoAppService_ExternalSearch_Tests
         _productoRepositoryMock
             .FirstOrDefaultAsync(Arg.Any<Expression<Func<Producto, bool>>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<Producto?>(null));
-        _externalClientMock.GetByBarcodeAsync(barcode, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<ExternalProductDto?>(new ExternalProductDto
-            {
-                CodigoBarras = barcode,
-                Nombre = null,
-                NombreEs = null,
-                Marca = "Marca sin nombre"
-            }));
+        _externalClientMock.GetByBarcodeAsync(barcode).Returns(Task.FromResult<ExternalProductDto?>(new ExternalProductDto
+        {
+            CodigoBarras = barcode,
+            Nombre = null,
+            NombreEs = null,
+            Marca = "Marca sin nombre"
+        }));
 
         await Should.ThrowAsync<UserFriendlyException>(async () =>
         {
@@ -227,7 +247,11 @@ public class ProductoAppService_ExternalSearch_Tests
         result.ShouldNotBeNull();
         result.TotalResultados.ShouldBe(42);
         result.Pagina.ShouldBe(2);
+        result.TamanioPagina.ShouldBe(10);
+        result.TotalPaginas.ShouldBe(5);
         result.Items.Count.ShouldBe(1);
+        result.Items[0].CodigoBarras.ShouldBe("3017620422003");
+        result.Items[0].Marca.ShouldBe("ferrero");
     }
 
     [Fact]
@@ -253,6 +277,106 @@ public class ProductoAppService_ExternalSearch_Tests
         });
 
         result.Items.ShouldBeEmpty();
+        await _externalClientMock.Received(1)
+            .SearchByTextAsync("cafe", 1, 20, null, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SearchByTextAsync_Deberia_Retornar_Lista_Vacia_Sin_Excepcion_Cuando_No_Hay_Resultados()
+    {
+        _externalClientMock
+            .SearchByTextAsync("inexistente", 1, 20, null, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ResultadoBusquedaCatalogoExternoDto
+            {
+                Items = Array.Empty<ExternalProductDto>(),
+                TotalResultados = 0,
+                Pagina = 1,
+                TamanioPagina = 20,
+                TotalPaginas = 0
+            }));
+
+        var result = await _productoAppService.SearchByTextAsync(new BuscarProductoPorTextoInputDto
+        {
+            Texto = "inexistente"
+        });
+
+        result.ShouldNotBeNull();
+        result.Items.ShouldBeEmpty();
+        result.TotalResultados.ShouldBe(0);
+        result.TotalPaginas.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task SearchByTextAsync_Deberia_Retornar_Resultado_Vacio_Cuando_Cliente_Devuelve_Null()
+    {
+        _externalClientMock
+            .SearchByTextAsync("inexistente", 3, 15, null, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<ResultadoBusquedaCatalogoExternoDto>(null!));
+
+        var result = await _productoAppService.SearchByTextAsync(new BuscarProductoPorTextoInputDto
+        {
+            Texto = "inexistente",
+            Pagina = 3,
+            TamanioPagina = 15
+        });
+
+        result.ShouldNotBeNull();
+        result.Items.ShouldBeEmpty();
+        result.TotalResultados.ShouldBe(0);
+        result.Pagina.ShouldBe(3);
+        result.TamanioPagina.ShouldBe(15);
+        result.TotalPaginas.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task SearchByTextAsync_Deberia_Preservar_Campos_Nulos_En_Productos_Incompletos()
+    {
+        _externalClientMock
+            .SearchByTextAsync("agua", 1, 10, null, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ResultadoBusquedaCatalogoExternoDto
+            {
+                Items = new[]
+                {
+                    new ExternalProductDto
+                    {
+                        CodigoBarras = "7790001000001",
+                        Nombre = "Agua Mineral",
+                        NombreEs = null,
+                        Cantidad = null,
+                        Marca = null,
+                        ImagenUrl = null,
+                        Categorias = null,
+                        Ingredientes = null,
+                        Alergenos = null,
+                        NutriScore = null,
+                        Nova = null
+                    }
+                },
+                TotalResultados = 1,
+                Pagina = 1,
+                TamanioPagina = 10,
+                TotalPaginas = 1
+            }));
+
+        var result = await _productoAppService.SearchByTextAsync(new BuscarProductoPorTextoInputDto
+        {
+            Texto = "agua",
+            Pagina = 1,
+            TamanioPagina = 10
+        });
+
+        result.Items.Count.ShouldBe(1);
+        var item = result.Items[0];
+        item.Nombre.ShouldBe("Agua Mineral");
+        item.NombreEs.ShouldBeNull();
+        item.Cantidad.ShouldBeNull();
+        item.Marca.ShouldBeNull();
+        item.ImagenUrl.ShouldBeNull();
+        item.Categorias.ShouldBeNull();
+        item.Ingredientes.ShouldBeNull();
+        item.Alergenos.ShouldBeNull();
+        item.NutriScore.ShouldBeNull();
+        item.Nova.ShouldBeNull();
     }
 
     [Theory]
@@ -276,6 +400,9 @@ public class ProductoAppService_ExternalSearch_Tests
                 TamanioPagina = tamanioPagina
             });
         });
+
+        await _externalClientMock.DidNotReceiveWithAnyArgs()
+            .SearchByTextAsync(default!, default, default, default, default);
     }
 
     [Fact]
@@ -357,8 +484,6 @@ public class ProductoAppService_ExternalSearch_Tests
         ex.Code.ShouldBe(codigoEsperado);
     }
 
-    // --- NUEVOS TESTS ESPECÍFICOS PARA CUMPLIR CON LOS CRITERIOS DE PROPAGACIÓN DE TOKEN Y CANCELACIÓN ---
-
     [Fact]
     public async Task Should_Propagate_CancellationToken_On_SearchByBarcodeAsync()
     {
@@ -398,6 +523,26 @@ public class ProductoAppService_ExternalSearch_Tests
             .SearchByTextAsync("nutella", 1, 10, Arg.Any<IReadOnlyList<string>?>(), cts.Token);
     }
 
+    [Fact]
+    public async Task Should_Propagate_CancellationToken_On_SaveFromExternalAsync()
+    {
+        using var cts = new CancellationTokenSource();
+        _cancellationTokenProvider.Token.Returns(cts.Token);
+
+        const string barcode = "3017620422099";
+        _productoRepositoryMock
+            .FirstOrDefaultAsync(Arg.Any<Expression<Func<Producto, bool>>>(), cts.Token)
+            .Returns(Task.FromResult<Producto?>(null));
+        _externalClientMock.GetByBarcodeAsync(barcode, cts.Token)
+            .Returns(Task.FromResult<ExternalProductDto?>(null));
+
+        await Should.ThrowAsync<UserFriendlyException>(async () =>
+        {
+            await _productoAppService.SaveFromExternalAsync(new SearchProductInputDto { CodigoBarras = barcode });
+        });
+
+        await _externalClientMock.Received(1).GetByBarcodeAsync(barcode, cts.Token);
+    }
 
     [Fact]
     public async Task Should_Propagate_OperationCanceledException_Without_Translating_To_Timeout()
@@ -413,6 +558,40 @@ public class ProductoAppService_ExternalSearch_Tests
         await Should.ThrowAsync<OperationCanceledException>(async () =>
         {
             await _productoAppService.SearchByBarcodeAsync(new SearchProductInputDto { CodigoBarras = barcode });
+        });
+    }
+
+    [Fact]
+    public async Task SearchByTextAsync_Should_Propagate_TaskCanceledException_Without_Translating_To_Timeout()
+    {
+        using var cts = new CancellationTokenSource();
+        _cancellationTokenProvider.Token.Returns(cts.Token);
+
+        _externalClientMock.SearchByTextAsync("cafe", 1, 20, null, cts.Token)
+            .Returns(Task.FromException<ResultadoBusquedaCatalogoExternoDto>(new TaskCanceledException("Canceled", null, cts.Token)));
+
+        await Should.ThrowAsync<TaskCanceledException>(async () =>
+        {
+            await _productoAppService.SearchByTextAsync(new BuscarProductoPorTextoInputDto { Texto = "cafe" });
+        });
+    }
+
+    [Fact]
+    public async Task SaveFromExternalAsync_Should_Propagate_TaskCanceledException_Without_Translating_To_Timeout()
+    {
+        using var cts = new CancellationTokenSource();
+        _cancellationTokenProvider.Token.Returns(cts.Token);
+
+        const string barcode = "3017620422099";
+        _productoRepositoryMock
+            .FirstOrDefaultAsync(Arg.Any<Expression<Func<Producto, bool>>>(), cts.Token)
+            .Returns(Task.FromResult<Producto?>(null));
+        _externalClientMock.GetByBarcodeAsync(barcode, cts.Token)
+            .Returns(Task.FromException<ExternalProductDto?>(new TaskCanceledException("Canceled", null, cts.Token)));
+
+        await Should.ThrowAsync<TaskCanceledException>(async () =>
+        {
+            await _productoAppService.SaveFromExternalAsync(new SearchProductInputDto { CodigoBarras = barcode });
         });
     }
 }
