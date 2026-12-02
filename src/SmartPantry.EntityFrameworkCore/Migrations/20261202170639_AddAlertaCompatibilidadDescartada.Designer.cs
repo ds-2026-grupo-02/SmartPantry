@@ -13,7 +13,7 @@ using Volo.Abp.EntityFrameworkCore;
 namespace SmartPantry.Migrations
 {
     [DbContext(typeof(SmartPantryDbContext))]
-    [Migration("20261202023730_AddAlertaCompatibilidadDescartada")]
+    [Migration("20261202170639_AddAlertaCompatibilidadDescartada")]
     partial class AddAlertaCompatibilidadDescartada
     {
         /// <inheritdoc />
