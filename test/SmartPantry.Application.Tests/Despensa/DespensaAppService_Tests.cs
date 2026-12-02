@@ -32,10 +32,12 @@ public class DespensaAppService_Tests
 
     private readonly List<ItemDespensa> _items = new();
     private readonly List<NotaPrivadaDespensa> _notas = new();
+    private readonly List<AdvertenciaVencimiento> _advertencias = new();
 
     private readonly IRepository<ItemDespensa, Guid> _itemRepo = Substitute.For<IRepository<ItemDespensa, Guid>>();
     private readonly IRepository<Producto, Guid> _productoRepo = Substitute.For<IRepository<Producto, Guid>>();
     private readonly IRepository<NotaPrivadaDespensa, Guid> _notaRepo = Substitute.For<IRepository<NotaPrivadaDespensa, Guid>>();
+    private readonly IRepository<AdvertenciaVencimiento, Guid> _advertenciaRepo = Substitute.For<IRepository<AdvertenciaVencimiento, Guid>>();
     private readonly IEvaluadorAdvertenciasAlimentarias _evaluador = Substitute.For<IEvaluadorAdvertenciasAlimentarias>();
 
     private readonly Producto _producto;
@@ -71,6 +73,27 @@ public class DespensaAppService_Tests
         _notaRepo.AsyncExecuter.Returns(asyncExecuter);
         _notaRepo.UpdateAsync(Arg.Any<NotaPrivadaDespensa>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult(call.Arg<NotaPrivadaDespensa>()));
+
+        _advertenciaRepo.GetQueryableAsync().Returns(_ => Task.FromResult(_advertencias.AsQueryable()));
+        _advertenciaRepo.AsyncExecuter.Returns(asyncExecuter);
+        _advertenciaRepo.GetListAsync(
+                Arg.Any<System.Linq.Expressions.Expression<Func<AdvertenciaVencimiento, bool>>>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var predicate = call.Arg<System.Linq.Expressions.Expression<Func<AdvertenciaVencimiento, bool>>>().Compile();
+                return Task.FromResult(_advertencias.Where(predicate).ToList());
+            });
+        _advertenciaRepo.InsertAsync(Arg.Any<AdvertenciaVencimiento>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var adv = call.Arg<AdvertenciaVencimiento>();
+                _advertencias.Add(adv);
+                return Task.FromResult(adv);
+            });
+        _advertenciaRepo.UpdateAsync(Arg.Any<AdvertenciaVencimiento>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult(call.Arg<AdvertenciaVencimiento>()));
 
         _evaluador.EvaluarAsync(Arg.Any<string?>(), Arg.Any<string?>())
             .Returns(new AdvertenciaAlimentariaDto
@@ -115,9 +138,15 @@ public class DespensaAppService_Tests
         serviceProvider.GetService(typeof(IAsyncQueryableExecuter))
             .Returns(new AsyncQueryableExecuter(Array.Empty<IAsyncQueryableProvider>()));
 
-        return new DespensaAppService(_itemRepo, _productoRepo, _notaRepo, _evaluador)
+        var lazyProvider = new AbpLazyServiceProvider(serviceProvider);
+        var gestorAdvertencias = new GestorAdvertenciasVencimiento(_itemRepo, _advertenciaRepo, clock)
         {
-            LazyServiceProvider = new AbpLazyServiceProvider(serviceProvider)
+            LazyServiceProvider = lazyProvider
+        };
+
+        return new DespensaAppService(_itemRepo, _productoRepo, _notaRepo, _evaluador, gestorAdvertencias)
+        {
+            LazyServiceProvider = lazyProvider
         };
     }
 
@@ -377,5 +406,55 @@ public class DespensaAppService_Tests
         await Should.ThrowAsync<EntityNotFoundException>(() => CrearServicio().EliminarNotaPrivadaAsync(itemAjeno.Id));
 
         await _notaRepo.DidNotReceive().DeleteAsync(Arg.Any<NotaPrivadaDespensa>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task DeleteAsync_Deberia_Desactivar_Advertencia_Del_Item()
+    {
+        var item = AgregarItem(_usuarioId, vence: _hoy.AddDays(1));
+        var advertencia = new AdvertenciaVencimiento(
+            Guid.NewGuid(), _usuarioId, item.Id, GestorAdvertenciasVencimiento.TipoVencimientoProximo, item.FechaVencimiento);
+        _advertencias.Add(advertencia);
+
+        await CrearServicio().DeleteAsync(item.Id);
+
+        advertencia.EsActiva.ShouldBeFalse();
+        await _advertenciaRepo.Received(1).UpdateAsync(advertencia, true, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task MarcarConsumidoAsync_Deberia_Desactivar_Advertencia_Del_Item()
+    {
+        var item = AgregarItem(_usuarioId, vence: _hoy.AddDays(1));
+        var advertencia = new AdvertenciaVencimiento(
+            Guid.NewGuid(), _usuarioId, item.Id, GestorAdvertenciasVencimiento.TipoVencimientoProximo, item.FechaVencimiento);
+        _advertencias.Add(advertencia);
+
+        await CrearServicio().MarcarConsumidoAsync(item.Id);
+
+        item.EsConsumido.ShouldBeTrue();
+        advertencia.EsActiva.ShouldBeFalse();
+        await _advertenciaRepo.Received(1).UpdateAsync(advertencia, true, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_Deberia_Sincronizar_Advertencia_Al_Cambiar_Fecha()
+    {
+        var item = AgregarItem(_usuarioId, vence: _hoy.AddDays(1));
+        var advertencia = new AdvertenciaVencimiento(
+            Guid.NewGuid(), _usuarioId, item.Id, GestorAdvertenciasVencimiento.TipoVencimientoProximo, item.FechaVencimiento);
+        _advertencias.Add(advertencia);
+
+        var service = CrearServicio();
+
+        // Al mover la fecha fuera del umbral (+15 días), debe desactivar la advertencia inmediatamente
+        await service.UpdateAsync(item.Id, new UpdateDespensaDto { FechaVencimiento = _hoy.AddDays(15) });
+        advertencia.EsActiva.ShouldBeFalse();
+
+        // Al volverla dentro del umbral (+2 días), debe reactivarla con la nueva fecha
+        var nuevaFecha = _hoy.AddDays(2);
+        await service.UpdateAsync(item.Id, new UpdateDespensaDto { FechaVencimiento = nuevaFecha });
+        advertencia.EsActiva.ShouldBeTrue();
+        advertencia.FechaVencimiento.ShouldBe(nuevaFecha);
     }
 }
