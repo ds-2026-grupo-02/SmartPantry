@@ -2,6 +2,8 @@
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
+using Volo.Abp.Data;
+using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Users;
@@ -24,24 +26,24 @@ public class AlertaCompatibilidadAppService : SmartPantryAppService, IAlertaComp
         var userId = CurrentUser.GetId();
         var queryable = await _alertaDescartadaRepository.GetQueryableAsync();
 
-        var claves = queryable
+        var query = queryable
             .Where(x => x.UsuarioId == userId)
-            .Select(x => x.AlertaKey)
-            .Distinct()
-            .ToList();
+            .Select(x => x.AlertaKey);
+
+        var claves = await AsyncExecuter.ToListAsync(query);
 
         return new ListResultDto<string>(claves);
     }
 
     public async Task DescartarAsync(DescartarAlertaCompatibilidadInput input)
     {
-        var userId = CurrentUser.GetId();
-        var alertaKey = input.AlertaKey?.Trim();   //lo normaliza
+        Check.NotNull(input, nameof(input));
 
-        if (string.IsNullOrWhiteSpace(alertaKey))
-        {
-            return;
-        }
+        var userId = CurrentUser.GetId();
+        var alertaKey = Check.NotNullOrWhiteSpace(
+            input.AlertaKey,
+            nameof(input.AlertaKey),
+            AlertaCompatibilidadDescartadaConsts.MaxAlertaKeyLength).Trim().ToLowerInvariant();
 
         var existente = await _alertaDescartadaRepository.FirstOrDefaultAsync(
             x => x.UsuarioId == userId && x.AlertaKey == alertaKey);
@@ -51,13 +53,24 @@ public class AlertaCompatibilidadAppService : SmartPantryAppService, IAlertaComp
             return;
         }
 
-        // si no existe registro para (userId, alertaKey) lo crea
-
         var entidad = new AlertaCompatibilidadDescartada(
             GuidGenerator.Create(),
             userId,
             alertaKey);
 
-        await _alertaDescartadaRepository.InsertAsync(entidad, autoSave: true);
+        try
+        {
+            await _alertaDescartadaRepository.InsertAsync(entidad, autoSave: true);
+        }
+        catch (AbpDbConcurrencyException)
+        {
+            var yaExiste = await _alertaDescartadaRepository.AnyAsync(
+                x => x.UsuarioId == userId && x.AlertaKey == alertaKey);
+
+            if (!yaExiste)
+            {
+                throw;
+            }
+        }
     }
 }

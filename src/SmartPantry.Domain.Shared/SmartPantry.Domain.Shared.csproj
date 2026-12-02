@@ -34,4 +34,8 @@
     <Content Remove="Localization\SmartPantry\*.json" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="NewFolder\" />
+  </ItemGroup>
+
 </Project>

@@ -5,6 +5,6 @@ namespace SmartPantry.Advertencias;
 public class DescartarAlertaCompatibilidadInput
 {
     [Required]
-    [StringLength(256)]
+    [StringLength(AlertaCompatibilidadDescartadaConsts.MaxAlertaKeyLength)] 
     public string AlertaKey { get; set; } = string.Empty;
 }

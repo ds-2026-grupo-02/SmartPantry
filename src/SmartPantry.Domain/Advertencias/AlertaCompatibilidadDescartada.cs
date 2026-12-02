@@ -4,7 +4,7 @@ using Volo.Abp.Domain.Entities.Auditing;
 
 namespace SmartPantry.Advertencias;
 
-public class AlertaCompatibilidadDescartada : FullAuditedEntity<Guid>
+public class AlertaCompatibilidadDescartada : CreationAuditedEntity<Guid>
 {
     public Guid UsuarioId { get; private set; }
     public string AlertaKey { get; private set; } = string.Empty;
@@ -25,7 +25,9 @@ public class AlertaCompatibilidadDescartada : FullAuditedEntity<Guid>
         }
 
         UsuarioId = usuarioId;
-        AlertaKey = Check.NotNullOrWhiteSpace(alertaKey, nameof(alertaKey)).Trim();
+        AlertaKey = Check.NotNullOrWhiteSpace(
+            alertaKey,
+            nameof(alertaKey),
+            AlertaCompatibilidadDescartadaConsts.MaxAlertaKeyLength).Trim().ToLowerInvariant();
     }
-
 }

@@ -86,7 +86,7 @@ public class SmartPantryDbContext :
 
             b.Property(x => x.AlertaKey)
              .IsRequired()
-             .HasMaxLength(256);
+             .HasMaxLength(AlertaCompatibilidadDescartadaConsts.MaxAlertaKeyLength);
 
             b.HasIndex(x => new { x.UsuarioId, x.AlertaKey })
              .IsUnique();
