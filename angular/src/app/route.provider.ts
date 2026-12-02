@@ -60,6 +60,7 @@ function configureRoutes() {
 
   configState.getOne$('currentUser').subscribe(currentUser => {
     const isAuth = !!currentUser?.isAuthenticated;
+    routes.patch('::Menu:Search', { invisible: !isAuth });
     routes.patch('::Menu:Pantry', { invisible: !isAuth });
     routes.patch('::Menu:Preferences', { invisible: !isAuth });
     routes.patch('::Menu:Alerts', { invisible: !isAuth });

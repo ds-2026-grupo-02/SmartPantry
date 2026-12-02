@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -84,6 +85,26 @@ public class HttpSeguridad_Tests : IClassFixture<SmartPantryWebApplicationFactor
     public async Task Nota_Privada_Deberia_Retornar_401_Cuando_No_Esta_Autenticado()
     {
         var request = CrearRequest(HttpMethod.Get, $"/api/app/despensa/nota-privada/{Guid.NewGuid()}");
+
+        var response = await _client.SendAsync(request);
+
+        await AssertStatusAsync(response, HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task SearchByBarcode_Deberia_Retornar_401_Cuando_No_Esta_Autenticado()
+    {
+        var request = CrearRequest(HttpMethod.Get, "/api/app/producto/search-by-barcode?codigoBarras=3017620422003");
+
+        var response = await _client.SendAsync(request);
+
+        await AssertStatusAsync(response, HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task SearchByText_Deberia_Retornar_401_Cuando_No_Esta_Autenticado()
+    {
+        var request = CrearRequest(HttpMethod.Get, "/api/app/producto/search-by-text?texto=nutella");
 
         var response = await _client.SendAsync(request);
 

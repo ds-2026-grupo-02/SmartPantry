@@ -13,7 +13,8 @@ import { PerfilStateService } from './perfil-state.service';
   imports: [CommonModule, RouterModule, NgbDropdownModule, LocalizationPipe],
   template: `
     <ng-container *ngIf="currentUser$ | async as user">
-      <div *ngIf="user.isAuthenticated" ngbDropdown class="dropdown">
+      <!-- Si el usuario está autenticado -->
+      <div *ngIf="user.isAuthenticated; else guestTemplate" ngbDropdown class="dropdown">
         <button
           ngbDropdownToggle
           type="button"
@@ -43,6 +44,18 @@ import { PerfilStateService } from './perfil-state.service';
           </button>
         </div>
       </div>
+
+      <!-- Si el usuario NO está autenticado (invitado) -->
+      <ng-template #guestTemplate>
+        <button
+          type="button"
+          class="btn btn-outline-primary btn-sm d-flex align-items-center gap-2 px-3 py-1"
+          (click)="login()"
+        >
+          <i class="fas fa-sign-in-alt"></i>
+          <span class="small fw-semibold">{{ 'AbpAccount::Login' | abpLocalization }}</span>
+        </button>
+      </ng-template>
     </ng-container>
   `,
 })
@@ -56,11 +69,17 @@ export class CustomCurrentUserComponent implements OnInit {
   fotoPerfil$ = this.perfilState.fotoPerfil$;
 
   ngOnInit(): void {
-    if (this.configState.getOne('currentUser')?.isAuthenticated) {
-      this.perfilService.get().subscribe({
-        next: (perfil) => this.perfilState.setFotoPerfil(perfil.fotoPerfil || null),
-      });
-    }
+    // Suscripción reactiva a currentUser$ en lugar de getOne estático
+    this.currentUser$.subscribe((user) => {
+      if (user?.isAuthenticated) {
+        this.perfilService.get().subscribe({
+          next: (perfil) => this.perfilState.setFotoPerfil(perfil.fotoPerfil || null),
+          error: () => this.perfilState.setFotoPerfil(null),
+        });
+      } else {
+        this.perfilState.setFotoPerfil(null);
+      }
+    });
   }
 
   login(): void {
@@ -68,6 +87,7 @@ export class CustomCurrentUserComponent implements OnInit {
   }
 
   logout(): void {
+    this.perfilState.setFotoPerfil(null); // Limpia la foto de perfil en el logout
     this.authService.logout().subscribe();
   }
 }
