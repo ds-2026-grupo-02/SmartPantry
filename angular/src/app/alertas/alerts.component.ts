@@ -42,6 +42,7 @@ export class AlertsComponent implements OnInit {
   private nombresItemsActivos = new Map<string, string>();
   private productoIdsItemsActivos = new Map<string, string>();
   private alertasCompatibilidadDescartadas = new Set<string>();
+  private descartandoClaves = new Set<string>();
 
   constructor(
     private despensaService: DespensaService,
@@ -56,6 +57,15 @@ export class AlertsComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadAlertas();
+  }
+
+  private normalizarClave(clave?: string | null): string {
+    return (clave ?? '').trim().toLowerCase();
+  }
+
+  estaDescartandoAlerta(alerta: AlertaCompatibilidad): boolean {
+    const clave = this.normalizarClave(alerta?.id);
+    return Boolean(clave) && this.descartandoClaves.has(clave);
   }
 
   getNombreProducto(item: { nombreProductoEs?: string | null; nombreProductoEn?: string | null }): string | null {
@@ -136,12 +146,16 @@ export class AlertsComponent implements OnInit {
         .pipe(catchError(() => of({ items: [] as DespensaDto[], totalCount: 0 }))),
       clavesDescartadas: this.alertaCompatibilidadService
         .getClavesDescartadas({ skipHandleError: true })
-        .pipe(catchError(() => of({ items: [] as string[] }))),
+        .pipe(catchError(() => of(null as { items?: string[] } | null))),
     }).subscribe({
       next: ({ vencimientos, preferencias, activos, clavesDescartadas }) => {
-        this.alertasCompatibilidadDescartadas = new Set<string>(
-          (clavesDescartadas?.items ?? []).filter(Boolean)
-        );
+        if (clavesDescartadas?.items) {
+          this.alertasCompatibilidadDescartadas = new Set<string>(
+            clavesDescartadas.items
+              .map(c => this.normalizarClave(c))
+              .filter(Boolean)
+          );
+        }
 
         const itemsActivos = activos.items ?? [];
         this.registrarNombresActivos(itemsActivos);
@@ -245,10 +259,11 @@ export class AlertsComponent implements OnInit {
       const textoIngredientes = `${ingredientesProducto} ${nombresProducto}`;
 
       for (const alergeno of alergenos) {
-        const idAlerta = `compat-alergeno-${item.id}-${alergeno.toLowerCase()}`;
+        const alergenoNorm = this.normalizarClave(alergeno);
+        const idAlerta = this.normalizarClave(`compat-alergeno-${item.id}-${alergenoNorm}`);
         if (this.alertasCompatibilidadDescartadas.has(idAlerta)) continue;
 
-        if (textoAlergenos.includes(alergeno.toLowerCase())) {
+        if (textoAlergenos.includes(alergenoNorm)) {
           resultado.push({
             id: idAlerta,
             itemDespensaId: item.id,
@@ -260,10 +275,11 @@ export class AlertsComponent implements OnInit {
       }
 
       for (const ingrediente of ingredientes) {
-        const idAlerta = `compat-ingrediente-${item.id}-${ingrediente.toLowerCase()}`;
+        const ingredienteNorm = this.normalizarClave(ingrediente);
+        const idAlerta = this.normalizarClave(`compat-ingrediente-${item.id}-${ingredienteNorm}`);
         if (this.alertasCompatibilidadDescartadas.has(idAlerta)) continue;
 
-        if (textoIngredientes.includes(ingrediente.toLowerCase())) {
+        if (textoIngredientes.includes(ingredienteNorm)) {
           resultado.push({
             id: idAlerta,
             itemDespensaId: item.id,
@@ -279,19 +295,26 @@ export class AlertsComponent implements OnInit {
   }
 
   descartarAlertaCompatibilidad(alerta: AlertaCompatibilidad) {
-    if (!alerta?.id) return;
+    const claveNormalizada = this.normalizarClave(alerta?.id);
+    if (!claveNormalizada || this.descartandoClaves.has(claveNormalizada)) return;
+
+    this.descartandoClaves.add(claveNormalizada);
 
     const input: DescartarAlertaCompatibilidadInput = {
-      alertaKey: alerta.id,
+      alertaKey: claveNormalizada,
     };
 
     this.alertaCompatibilidadService.descartar(input, { skipHandleError: true }).subscribe({
       next: () => {
-        this.alertasCompatibilidadDescartadas.add(alerta.id);
-        this.alertasCompatibilidad = this.alertasCompatibilidad.filter(x => x.id !== alerta.id);
+        this.descartandoClaves.delete(claveNormalizada);
+        this.alertasCompatibilidadDescartadas.add(claveNormalizada);
+        this.alertasCompatibilidad = this.alertasCompatibilidad.filter(
+          x => this.normalizarClave(x.id) !== claveNormalizada
+        );
         this.cdr.detectChanges();
       },
       error: () => {
+        this.descartandoClaves.delete(claveNormalizada);
         this.toaster.error('::Pantry:Error:SaveFailed', '::Pantry:Error:ConnectionTitle');
         this.cdr.detectChanges();
       },

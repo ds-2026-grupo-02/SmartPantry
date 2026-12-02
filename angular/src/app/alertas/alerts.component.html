@@ -80,7 +80,9 @@
         </div>
         <button type="button"
                 class="btn btn-sm btn-outline-secondary"
+                [disabled]="estaDescartandoAlerta(compat)"
                 (click)="descartarAlertaCompatibilidad(compat)">
+          <span *ngIf="estaDescartandoAlerta(compat)" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
           {{ '::Pantry:DismissAlert' | abpLocalization }}
         </button>
       </li>

@@ -3,9 +3,7 @@ import { CommonModule } from '@angular/common';
 import { provideRouter } from '@angular/router';
 import { LocalizationModule, LocalizationService, PagedResultDto } from '@abp/ng.core';
 import { ToasterService, ThemeSharedModule } from '@abp/ng.theme.shared';
-import { of, throwError } from 'rxjs';
-import { vi, describe, it, expect, beforeEach } from 'vitest';
-
+import { Subject, of, throwError } from 'rxjs'; import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { AlertsComponent } from './alerts.component';
 import { DespensaService } from '../proxy/despensa/despensa.service';
 import { DespensaDto } from '../proxy/despensa/models';
@@ -323,5 +321,52 @@ describe('AlertsComponent', () => {
 
     expect(component.getProductoIdPorItem('11111111-1111-1111-1111-111111111111')).toBe('prod-1');
     expect(component.getProductoIdPorItem('id-inexistente')).toBeNull();
+  });
+
+  it('debe normalizar alertaKey y evitar envíos duplicados mientras se descarta', () => {
+    const requestEnVuelo$ = new Subject<void>();
+    mockAlertaCompatibilidadService.descartar.mockReturnValue(requestEnVuelo$.asObservable());
+
+    const alertaConFormato = {
+      id: '  COMPAT-ALERGENO-ITEM-1-GLUTEN  ',
+      itemDespensaId: 'item-1',
+      nombreProducto: 'Pan',
+      tipo: 'alergeno' as const,
+      coincidencia: 'Gluten',
+    };
+
+    component.alertasCompatibilidad = [alertaConFormato];
+
+    component.descartarAlertaCompatibilidad(alertaConFormato);
+    component.descartarAlertaCompatibilidad(alertaConFormato);
+
+    expect(mockAlertaCompatibilidadService.descartar).toHaveBeenCalledTimes(1);
+    expect(mockAlertaCompatibilidadService.descartar).toHaveBeenCalledWith(
+      { alertaKey: 'compat-alergeno-item-1-gluten' },
+      { skipHandleError: true }
+    );
+
+    requestEnVuelo$.next();
+    requestEnVuelo$.complete();
+
+    expect(component.alertasCompatibilidad).toEqual([]);
+  });
+
+  it('debe conservar claves descartadas previas si falla getClavesDescartadas en una recarga', () => {
+    mockAlertaCompatibilidadService.getClavesDescartadas.mockReturnValueOnce(
+      of({
+        items: ['compat-alergeno-11111111-1111-1111-1111-111111111111-arroz'],
+      })
+    );
+
+    component.loadAlertas();
+    expect(component.alertasCompatibilidad).toEqual([]);
+
+    mockAlertaCompatibilidadService.getClavesDescartadas.mockReturnValueOnce(
+      throwError(() => new Error('Error temporal'))
+    );
+
+    component.loadAlertas();
+    expect(component.alertasCompatibilidad).toEqual([]);
   });
 });
