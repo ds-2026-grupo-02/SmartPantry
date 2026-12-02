@@ -255,6 +255,12 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
             stopwatch.Stop();
             if (registrarMetrica)
             {
+                RegistrarLogLlamadaExterna(
+                    tipoOperacion,
+                    stopwatch.ElapsedMilliseconds,
+                    contexto.CodigoHttp,
+                    contexto.Resultado);
+
                 await RegistrarLlamadaAsync(
                     tipoOperacion,
                     fechaInicioUtc,
@@ -395,6 +401,37 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
                 tipoOperacion,
                 resultado,
                 codigoHttp);
+        }
+    }
+
+    private void RegistrarLogLlamadaExterna(
+        TipoOperacionCatalogoExterno tipoOperacion,
+        long duracionMs,
+        int? codigoHttp,
+        ResultadoLlamadaExterna resultado)
+    {
+        var esIncidencia = resultado is ResultadoLlamadaExterna.Error
+            or ResultadoLlamadaExterna.Timeout
+            or ResultadoLlamadaExterna.RateLimited
+            || (codigoHttp.HasValue && codigoHttp.Value >= 400);
+
+        if (esIncidencia)
+        {
+            _logger.LogWarning(
+                "Llamada externa finalizada con incidencia. Operacion: {Operacion}, DuracionMs: {DuracionMs}, CodigoHttp: {CodigoHttp}, Resultado: {Resultado}",
+                tipoOperacion,
+                duracionMs,
+                codigoHttp,
+                resultado);
+        }
+        else
+        {
+            _logger.LogInformation(
+                "Llamada externa finalizada. Operacion: {Operacion}, DuracionMs: {DuracionMs}, CodigoHttp: {CodigoHttp}, Resultado: {Resultado}",
+                tipoOperacion,
+                duracionMs,
+                codigoHttp,
+                resultado);
         }
     }
 
