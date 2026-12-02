@@ -32,6 +32,7 @@ export const APP_ROUTES: Routes = [
     path: 'search',
     loadComponent: () =>
       import('./search/product-search.component').then(c => c.ProductSearchComponent),
+    canActivate: [authGuard],
   },
   {
     path: 'preferences',
