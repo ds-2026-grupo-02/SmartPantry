@@ -9,6 +9,7 @@ using Xunit;
 
 namespace SmartPantry.EntityFrameworkCore.Advertencias;
 
+[Collection(SmartPantryTestConsts.CollectionDefinitionName)]
 public class GestorAdvertenciasVencimiento_Tests : SmartPantryEntityFrameworkCoreTestBase
 {
     private readonly GestorAdvertenciasVencimiento _gestorAdvertencias;
@@ -284,6 +285,140 @@ public class GestorAdvertenciasVencimiento_Tests : SmartPantryEntityFrameworkCor
             advertencias.Count.ShouldBe(1); // Sigue existiendo un único registro (idempotencia)
             advertencias.First().EsActiva.ShouldBeTrue(); // Reactivada
             advertencias.First().FechaVencimiento.ShouldBe(fechaReactivacion); // Con la nueva fecha
+        });
+    }
+
+    [Fact]
+    public async Task Deberia_Mantener_Aislamiento_Entre_Usuarios()
+    {
+        var fechaReferenciaUtc = new DateTime(2026, 10, 10, 0, 0, 0, DateTimeKind.Utc);
+        var usuario1 = Guid.NewGuid();
+        var usuario2 = Guid.NewGuid();
+        var itemUsuario1 = new ItemDespensa(Guid.NewGuid(), usuario1, Guid.NewGuid(), fechaReferenciaUtc.AddDays(1));
+        var itemUsuario2 = new ItemDespensa(Guid.NewGuid(), usuario2, Guid.NewGuid(), fechaReferenciaUtc.AddDays(2));
+
+        await WithUnitOfWorkAsync(async () =>
+        {
+            await _itemDespensaRepository.InsertAsync(itemUsuario1);
+            await _itemDespensaRepository.InsertAsync(itemUsuario2);
+        });
+
+        await WithUnitOfWorkAsync(async () =>
+            await _gestorAdvertencias.ProcessExpirationsAsync(fechaReferenciaUtc, new UmbralVencimiento(3)));
+
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var adv1 = await _advertenciaRepository.FirstOrDefaultAsync(x => x.ItemDespensaId == itemUsuario1.Id);
+            var adv2 = await _advertenciaRepository.FirstOrDefaultAsync(x => x.ItemDespensaId == itemUsuario2.Id);
+
+            adv1.ShouldNotBeNull();
+            adv2.ShouldNotBeNull();
+            adv1.UsuarioId.ShouldBe(usuario1);
+            adv2.UsuarioId.ShouldBe(usuario2);
+
+            adv1.MarcarComoVista();
+            await _advertenciaRepository.UpdateAsync(adv1);
+        });
+
+        await WithUnitOfWorkAsync(async () =>
+            await _gestorAdvertencias.ProcessExpirationsAsync(fechaReferenciaUtc, new UmbralVencimiento(3)));
+
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var adv1 = await _advertenciaRepository.FirstOrDefaultAsync(x => x.ItemDespensaId == itemUsuario1.Id);
+            var adv2 = await _advertenciaRepository.FirstOrDefaultAsync(x => x.ItemDespensaId == itemUsuario2.Id);
+
+            adv1!.EsActiva.ShouldBeFalse();
+            adv2!.EsActiva.ShouldBeTrue();
+        });
+    }
+
+    [Fact]
+    public async Task Deberia_Desactivar_Advertencia_Huerfana_Cuando_El_Item_Fue_Eliminado()
+    {
+        var fechaReferenciaUtc = new DateTime(2026, 10, 10, 0, 0, 0, DateTimeKind.Utc);
+        var itemId = Guid.NewGuid();
+        var item = new ItemDespensa(itemId, Guid.NewGuid(), Guid.NewGuid(), fechaReferenciaUtc.AddDays(1));
+
+        await WithUnitOfWorkAsync(async () => await _itemDespensaRepository.InsertAsync(item));
+
+        await WithUnitOfWorkAsync(async () =>
+            await _gestorAdvertencias.ProcessExpirationsAsync(fechaReferenciaUtc, new UmbralVencimiento(3)));
+
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var adv = await _advertenciaRepository.FirstOrDefaultAsync(x => x.ItemDespensaId == itemId);
+            adv.ShouldNotBeNull();
+            adv.EsActiva.ShouldBeTrue();
+        });
+
+        // Soft-delete del ítem
+        await WithUnitOfWorkAsync(async () => await _itemDespensaRepository.DeleteAsync(itemId));
+
+        await WithUnitOfWorkAsync(async () =>
+            await _gestorAdvertencias.ProcessExpirationsAsync(fechaReferenciaUtc, new UmbralVencimiento(3)));
+
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var adv = await _advertenciaRepository.FirstOrDefaultAsync(x => x.ItemDespensaId == itemId);
+            adv.ShouldNotBeNull();
+            adv.EsActiva.ShouldBeFalse();
+        });
+    }
+
+    [Fact]
+    public async Task No_Deberia_Reactivar_Alerta_Vista_Sin_Cambio_De_Fecha_Y_Si_Al_Cambiar_Fecha()
+    {
+        var fechaReferenciaUtc = new DateTime(2026, 10, 10, 0, 0, 0, DateTimeKind.Utc);
+        var itemId = Guid.NewGuid();
+        var fechaInicial = fechaReferenciaUtc.AddDays(1);
+        var fechaNueva = fechaReferenciaUtc.AddDays(2);
+        var item = new ItemDespensa(itemId, Guid.NewGuid(), Guid.NewGuid(), fechaInicial);
+
+        await WithUnitOfWorkAsync(async () => await _itemDespensaRepository.InsertAsync(item));
+
+        await WithUnitOfWorkAsync(async () =>
+            await _gestorAdvertencias.ProcessExpirationsAsync(fechaReferenciaUtc, new UmbralVencimiento(3)));
+
+        // El usuario marca la alerta como vista
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var adv = await _advertenciaRepository.FirstOrDefaultAsync(x => x.ItemDespensaId == itemId);
+            adv.ShouldNotBeNull();
+            adv.MarcarComoVista();
+            await _advertenciaRepository.UpdateAsync(adv);
+        });
+
+        // Siguiente corrida del worker sin cambio de fecha -> NO debe reactivarse
+        await WithUnitOfWorkAsync(async () =>
+            await _gestorAdvertencias.ProcessExpirationsAsync(fechaReferenciaUtc, new UmbralVencimiento(3)));
+
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var adv = await _advertenciaRepository.FirstOrDefaultAsync(x => x.ItemDespensaId == itemId);
+            adv.ShouldNotBeNull();
+            adv.EsActiva.ShouldBeFalse();
+            adv.DescartadaPorUsuario.ShouldBeTrue();
+        });
+
+        // El usuario cambia la fecha de vencimiento (dentro del umbral) -> SÍ debe reactivarse
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var dbItem = await _itemDespensaRepository.GetAsync(itemId);
+            dbItem.ActualizarFechaVencimiento(fechaNueva);
+            await _itemDespensaRepository.UpdateAsync(dbItem);
+        });
+
+        await WithUnitOfWorkAsync(async () =>
+            await _gestorAdvertencias.ProcessExpirationsAsync(fechaReferenciaUtc, new UmbralVencimiento(3)));
+
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var adv = await _advertenciaRepository.FirstOrDefaultAsync(x => x.ItemDespensaId == itemId);
+            adv.ShouldNotBeNull();
+            adv.EsActiva.ShouldBeTrue();
+            adv.DescartadaPorUsuario.ShouldBeFalse();
+            adv.FechaVencimiento.ShouldBe(fechaNueva);
         });
     }
 }

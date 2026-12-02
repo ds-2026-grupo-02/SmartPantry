@@ -9,6 +9,7 @@ public class AdvertenciaVencimiento : FullAuditedEntity<Guid>
     public Guid ItemDespensaId { get; private set; }
     public string TipoAdvertencia { get; private set; }
     public bool EsActiva { get; private set; }
+    public bool DescartadaPorUsuario { get; private set; }
     public DateTime? FechaVencimiento { get; private set; }
 
     protected AdvertenciaVencimiento() { }
@@ -26,6 +27,7 @@ public class AdvertenciaVencimiento : FullAuditedEntity<Guid>
         TipoAdvertencia = tipoAdvertencia;
         FechaVencimiento = fechaVencimiento;
         EsActiva = true;
+        DescartadaPorUsuario = false;
     }
 
     public void Desactivar()
@@ -33,14 +35,26 @@ public class AdvertenciaVencimiento : FullAuditedEntity<Guid>
         EsActiva = false;
     }
 
+    public void MarcarComoVista()
+    {
+        EsActiva = false;
+        DescartadaPorUsuario = true;
+    }
+
     public void Reactivar(DateTime? nuevaFechaVencimiento)
     {
         EsActiva = true;
         FechaVencimiento = nuevaFechaVencimiento;
+        DescartadaPorUsuario = false;
     }
 
     public void ActualizarFechaVencimiento(DateTime? nuevaFechaVencimiento)
     {
+        if (FechaVencimiento != nuevaFechaVencimiento)
+        {
+            DescartadaPorUsuario = false;
+        }
+
         FechaVencimiento = nuevaFechaVencimiento;
     }
 }

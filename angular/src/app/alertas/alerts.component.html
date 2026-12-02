@@ -41,16 +41,16 @@
               <span *ngSwitchDefault>{{ '::Pantry:Status:NoDate' | abpLocalization }}</span>
             </ng-container>
           </span>
-          <a *ngIf="getProductoIdPorItem(alerta.itemDespensaId) as productoId; else nombreAlertaPlano"
+          <a *ngIf="getProductoIdAlerta(alerta) as productoId; else nombreAlertaPlano"
              [routerLink]="['/products', productoId]"
              class="fw-bold text-decoration-none">
-            {{ getNombreProductoPorId(alerta.itemDespensaId, alerta.tipoAdvertencia) }}
+            {{ getNombreAlerta(alerta) }}
           </a>
           <ng-template #nombreAlertaPlano>
-            <strong>{{ getNombreProductoPorId(alerta.itemDespensaId, alerta.tipoAdvertencia) }}</strong>
+            <strong>{{ getNombreAlerta(alerta) }}</strong>
           </ng-template>
           <span *ngIf="alerta.fechaVencimiento" class="text-muted small ms-2">
-            ({{ alerta.fechaVencimiento | date:'shortDate' }})
+            ({{ alerta.fechaVencimiento | date:'shortDate':'UTC' }})
           </span>
         </div>
         <button type="button"

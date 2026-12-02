@@ -95,7 +95,15 @@ public class Vencimiento_Tests
 
         var lazyProvider = new AbpLazyServiceProvider(serviceProvider);
 
-        var service = new DespensaAppService(itemRepo, productoRepo, notaRepo, evaluadorAdvertencias)
+        var advertenciaRepo = Substitute.For<IRepository<AdvertenciaVencimiento, Guid>>();
+        advertenciaRepo.AsyncExecuter.Returns(asyncExecuter);
+        advertenciaRepo.GetQueryableAsync().Returns(_ => Task.FromResult(new List<AdvertenciaVencimiento>().AsQueryable()));
+        var gestorAdvertencias = new GestorAdvertenciasVencimiento(itemRepo, advertenciaRepo, clock)
+        {
+            LazyServiceProvider = lazyProvider
+        };
+
+        var service = new DespensaAppService(itemRepo, productoRepo, notaRepo, evaluadorAdvertencias, gestorAdvertencias)
         {
             LazyServiceProvider = lazyProvider
         };

@@ -34,7 +34,11 @@ public class NotasPrivadas_Tests
         lazy.LazyGetRequiredService<ICurrentUser>().Returns(_ => _currentUser);
         lazy.LazyGetRequiredService<IGuidGenerator>().Returns(_ => _guidGen);
 
-        return new DespensaAppService(_itemRepo, _productoRepo, _notaRepo, _evaluadorAdvertencias)
+        var advertenciaRepo = Substitute.For<IRepository<AdvertenciaVencimiento, Guid>>();
+        var gestorAdvertencias = Substitute.For<GestorAdvertenciasVencimiento>(
+            _itemRepo, advertenciaRepo, Substitute.For<Volo.Abp.Timing.IClock>());
+
+        return new DespensaAppService(_itemRepo, _productoRepo, _notaRepo, _evaluadorAdvertencias, gestorAdvertencias)
         {
             LazyServiceProvider = lazy
         };
