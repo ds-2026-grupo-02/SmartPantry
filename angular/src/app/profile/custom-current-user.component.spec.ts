@@ -4,7 +4,7 @@ import { AuthService, ConfigStateService } from '@abp/ng.core';
 import { PerfilService } from '../proxy/perfil/perfil.service';
 import { PerfilStateService } from './perfil-state.service';
 import { provideRouter } from '@angular/router';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 describe('CustomCurrentUserComponent', () => {
@@ -91,7 +91,35 @@ describe('CustomCurrentUserComponent', () => {
     expect(compiled.textContent).toContain('TestUser');
   });
 
+  it('debería limpiar la foto de perfil al pasar de autenticado a invitado', async () => {
+    currentUserSubject.next({ isAuthenticated: true, id: 'u1', userName: 'TestUser' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    perfilStateMock.setFotoPerfil.mockClear();
+
+    currentUserSubject.next({ isAuthenticated: false, userName: '' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(perfilStateMock.setFotoPerfil).toHaveBeenCalledWith(null);
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('button')?.textContent).toContain('Login');
+  });
+
+  it('debería dejar fotoPerfil en null si falla perfilService.get()', async () => {
+    perfilServiceMock.get.mockReturnValueOnce(throwError(() => new Error('Error de red')));
+    perfilStateMock.setFotoPerfil.mockClear();
+
+    currentUserSubject.next({ isAuthenticated: true, id: 'u1', userName: 'TestUser' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(perfilStateMock.setFotoPerfil).toHaveBeenCalledWith(null);
+  });
+
   it('debería limpiar la foto de perfil y cerrar sesión en logout', () => {
+    perfilStateMock.setFotoPerfil.mockClear();
     component.logout();
     expect(perfilStateMock.setFotoPerfil).toHaveBeenCalledWith(null);
     expect(authServiceMock.logout).toHaveBeenCalled();

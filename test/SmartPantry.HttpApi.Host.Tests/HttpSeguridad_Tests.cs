@@ -1,11 +1,11 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using SmartPantry.Despensa;
+using SmartPantry.Productos;
 using Volo.Abp.Domain.Repositories;
 using Xunit;
 
@@ -94,7 +94,8 @@ public class HttpSeguridad_Tests : IClassFixture<SmartPantryWebApplicationFactor
     [Fact]
     public async Task SearchByBarcode_Deberia_Retornar_401_Cuando_No_Esta_Autenticado()
     {
-        var request = CrearRequest(HttpMethod.Get, "/api/app/producto/search-by-barcode?codigoBarras=3017620422003");
+        var request = CrearRequest(HttpMethod.Post, "/api/app/producto/search-by-barcode");
+        request.Content = JsonContent.Create(new SearchProductInputDto { CodigoBarras = "3017620422003" });
 
         var response = await _client.SendAsync(request);
 
@@ -104,7 +105,8 @@ public class HttpSeguridad_Tests : IClassFixture<SmartPantryWebApplicationFactor
     [Fact]
     public async Task SearchByText_Deberia_Retornar_401_Cuando_No_Esta_Autenticado()
     {
-        var request = CrearRequest(HttpMethod.Get, "/api/app/producto/search-by-text?texto=nutella");
+        var request = CrearRequest(HttpMethod.Post, "/api/app/producto/search-by-text");
+        request.Content = JsonContent.Create(new BuscarProductoPorTextoInputDto { Texto = "nutella" });
 
         var response = await _client.SendAsync(request);
 

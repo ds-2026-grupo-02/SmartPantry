@@ -1,9 +1,10 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { AuthService, ConfigStateService, CurrentUserDto, LocalizationPipe } from '@abp/ng.core';
 import { NgbDropdownModule } from '@ng-bootstrap/ng-bootstrap';
-import { Observable } from 'rxjs';
+import { Observable, catchError, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { PerfilService } from '../proxy/perfil/perfil.service';
 import { PerfilStateService } from './perfil-state.service';
 
@@ -60,6 +61,7 @@ import { PerfilStateService } from './perfil-state.service';
   `,
 })
 export class CustomCurrentUserComponent implements OnInit {
+  private destroyRef = inject(DestroyRef);
   private configState = inject(ConfigStateService);
   private authService = inject(AuthService);
   private perfilService = inject(PerfilService);
@@ -69,17 +71,23 @@ export class CustomCurrentUserComponent implements OnInit {
   fotoPerfil$ = this.perfilState.fotoPerfil$;
 
   ngOnInit(): void {
-    // Suscripción reactiva a currentUser$ en lugar de getOne estático
-    this.currentUser$.subscribe((user) => {
-      if (user?.isAuthenticated) {
-        this.perfilService.get().subscribe({
-          next: (perfil) => this.perfilState.setFotoPerfil(perfil.fotoPerfil || null),
-          error: () => this.perfilState.setFotoPerfil(null),
-        });
-      } else {
-        this.perfilState.setFotoPerfil(null);
-      }
-    });
+    this.currentUser$
+      .pipe(
+        distinctUntilChanged(
+          (prev, curr) => prev?.isAuthenticated === curr?.isAuthenticated && prev?.id === curr?.id
+        ),
+        switchMap((user) => {
+          if (!user?.isAuthenticated) {
+            return of(null);
+          }
+          return this.perfilService.get().pipe(
+            map((perfil) => perfil.fotoPerfil || null),
+            catchError(() => of(null))
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((foto) => this.perfilState.setFotoPerfil(foto));
   }
 
   login(): void {
