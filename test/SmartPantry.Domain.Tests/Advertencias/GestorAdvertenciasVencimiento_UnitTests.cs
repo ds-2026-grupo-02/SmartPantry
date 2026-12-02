@@ -36,6 +36,16 @@ public class GestorAdvertenciasVencimiento_UnitTests
         _advertenciaRepo.GetQueryableAsync()
             .Returns(Task.FromResult(advertencias.AsQueryable()));
 
+        _advertenciaRepo.GetListAsync(
+                Arg.Any<Expression<Func<AdvertenciaVencimiento, bool>>>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var p = call.Arg<Expression<Func<AdvertenciaVencimiento, bool>>>().Compile();
+                return Task.FromResult(advertencias.Where(p).ToList());
+            });
+
         _asyncExecuter.FirstOrDefaultAsync(Arg.Any<IQueryable<AdvertenciaVencimiento>>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult(call.Arg<IQueryable<AdvertenciaVencimiento>>().FirstOrDefault()));
 
@@ -468,5 +478,63 @@ public class GestorAdvertenciasVencimiento_UnitTests
 
         await _advertenciaRepo.DidNotReceive().GetQueryableAsync();
         await _advertenciaRepo.DidNotReceive().InsertAsync(Arg.Any<AdvertenciaVencimiento>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void AdvertenciaVencimiento_MarcarComoVista_Y_Cambio_De_Fecha_Deberia_Gestionar_DescartadaPorUsuario()
+    {
+        var fecha1 = _now.AddDays(1);
+        var fecha2 = _now.AddDays(2);
+        var adv = new AdvertenciaVencimiento(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "VencimientoProximo", fecha1);
+
+        adv.DescartadaPorUsuario.ShouldBeFalse();
+
+        adv.MarcarComoVista();
+        adv.EsActiva.ShouldBeFalse();
+        adv.DescartadaPorUsuario.ShouldBeTrue();
+
+        // Actualizar con la misma fecha no resetea DescartadaPorUsuario
+        adv.ActualizarFechaVencimiento(fecha1);
+        adv.DescartadaPorUsuario.ShouldBeTrue();
+
+        // Cambiar la fecha sí resetea DescartadaPorUsuario
+        adv.ActualizarFechaVencimiento(fecha2);
+        adv.DescartadaPorUsuario.ShouldBeFalse();
+        adv.FechaVencimiento.ShouldBe(fecha2);
+    }
+
+    [Fact]
+    public async Task ProcessExpirationsAsync_Advertencia_Descartada_Por_Usuario_No_Deberia_Reactivarse_Sin_Cambio_De_Fecha()
+    {
+        var item = ItemQueVenceEn(1);
+        var advertencia = AdvertenciaPara(item, item.FechaVencimiento);
+        advertencia.MarcarComoVista();
+
+        _itemRepo.GetListAsync().Returns(new List<ItemDespensa> { item });
+        var gestor = CrearGestor(new List<AdvertenciaVencimiento> { advertencia });
+
+        await gestor.ProcessExpirationsAsync(_now);
+
+        advertencia.EsActiva.ShouldBeFalse();
+        advertencia.DescartadaPorUsuario.ShouldBeTrue();
+        await _advertenciaRepo.DidNotReceive().UpdateAsync(Arg.Any<AdvertenciaVencimiento>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ProcessExpirationsAsync_Advertencia_Descartada_Por_Usuario_Deberia_Reactivarse_Si_Cambia_Fecha()
+    {
+        var item = ItemQueVenceEn(2);
+        var advertencia = AdvertenciaPara(item, _now.AddDays(1));
+        advertencia.MarcarComoVista();
+
+        _itemRepo.GetListAsync().Returns(new List<ItemDespensa> { item });
+        var gestor = CrearGestor(new List<AdvertenciaVencimiento> { advertencia });
+
+        await gestor.ProcessExpirationsAsync(_now);
+
+        advertencia.EsActiva.ShouldBeTrue();
+        advertencia.DescartadaPorUsuario.ShouldBeFalse();
+        advertencia.FechaVencimiento.ShouldBe(item.FechaVencimiento);
+        await _advertenciaRepo.Received(1).UpdateAsync(advertencia, autoSave: true);
     }
 }
