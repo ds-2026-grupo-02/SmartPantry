@@ -27,3 +27,7 @@ export interface CoincidenciaAlimentariaDto {
   origenProducto?: TipoDatoAlimentario;
   terminoProducto?: string;
 }
+
+export interface DescartarAlertaCompatibilidadInput {
+  alertaKey: string;
+}

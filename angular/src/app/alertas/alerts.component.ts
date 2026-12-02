@@ -14,6 +14,8 @@ import { PreferenciaService } from '../proxy/preferencias/preferencia.service';
 import { PreferenciaDto } from '../proxy/preferencias/models';
 import { ProductoService } from '../proxy/productos/producto.service';
 import { ProductoDto } from '../proxy/productos/models';
+import { AlertaCompatibilidadService } from '../proxy/advertencias/alerta-compatibilidad.service';
+import { DescartarAlertaCompatibilidadInput } from '../proxy/advertencias/models';
 
 export interface AlertaCompatibilidad {
   id: string;
@@ -48,6 +50,7 @@ export class AlertsComponent implements OnInit {
     private preferenciaService: PreferenciaService,
     private toaster: ToasterService,
     private localizationService: LocalizationService,
+    private alertaCompatibilidadService: AlertaCompatibilidadService,
     private cdr: ChangeDetectorRef
   ) { }
 
@@ -131,8 +134,15 @@ export class AlertsComponent implements OnInit {
       activos: this.despensaService
         .getList({ soloConsumidos: false, maxResultCount: 1000 }, { skipHandleError: true })
         .pipe(catchError(() => of({ items: [] as DespensaDto[], totalCount: 0 }))),
+      clavesDescartadas: this.alertaCompatibilidadService
+        .getClavesDescartadas({ skipHandleError: true })
+        .pipe(catchError(() => of({ items: [] as string[] }))),
     }).subscribe({
-      next: ({ vencimientos, preferencias, activos }) => {
+      next: ({ vencimientos, preferencias, activos, clavesDescartadas }) => {
+        this.alertasCompatibilidadDescartadas = new Set<string>(
+          (clavesDescartadas?.items ?? []).filter(Boolean)
+        );
+
         const itemsActivos = activos.items ?? [];
         this.registrarNombresActivos(itemsActivos);
         this.alertasActivas = vencimientos.items ?? [];
@@ -269,9 +279,23 @@ export class AlertsComponent implements OnInit {
   }
 
   descartarAlertaCompatibilidad(alerta: AlertaCompatibilidad) {
-    this.alertasCompatibilidadDescartadas.add(alerta.id);
-    this.alertasCompatibilidad = this.alertasCompatibilidad.filter(x => x.id !== alerta.id);
-    this.cdr.detectChanges();
+    if (!alerta?.id) return;
+
+    const input: DescartarAlertaCompatibilidadInput = {
+      alertaKey: alerta.id,
+    };
+
+    this.alertaCompatibilidadService.descartar(input, { skipHandleError: true }).subscribe({
+      next: () => {
+        this.alertasCompatibilidadDescartadas.add(alerta.id);
+        this.alertasCompatibilidad = this.alertasCompatibilidad.filter(x => x.id !== alerta.id);
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.toaster.error('::Pantry:Error:SaveFailed', '::Pantry:Error:ConnectionTitle');
+        this.cdr.detectChanges();
+      },
+    });
   }
 
   marcarAlertaVista(alerta: AdvertenciaVencimientoDto) {

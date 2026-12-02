@@ -15,6 +15,7 @@ import { AdvertenciaVencimientoDto } from '../proxy/advertencias/models';
 import { PreferenciaService } from '../proxy/preferencias/preferencia.service';
 import { PreferenciaDto } from '../proxy/preferencias/models';
 import { ProductoService } from '../proxy/productos/producto.service';
+import { AlertaCompatibilidadService } from '../proxy/advertencias/alerta-compatibilidad.service';
 
 describe('AlertsComponent', () => {
   let component: AlertsComponent;
@@ -27,6 +28,10 @@ describe('AlertsComponent', () => {
     marcarComoVista: ReturnType<typeof vi.fn>;
   };
   let mockPreferenciaService: { get: ReturnType<typeof vi.fn> };
+  let mockAlertaCompatibilidadService: {
+    getClavesDescartadas: ReturnType<typeof vi.fn>;
+    descartar: ReturnType<typeof vi.fn>;
+  };
   let mockToasterService: { error: ReturnType<typeof vi.fn> };
   let mockLocalizationService: { currentLang: string; instant: ReturnType<typeof vi.fn> };
 
@@ -89,6 +94,11 @@ describe('AlertsComponent', () => {
       get: vi.fn().mockReturnValue(of(samplePreferencias)),
     };
 
+    mockAlertaCompatibilidadService = {
+      getClavesDescartadas: vi.fn().mockReturnValue(of({ items: [] })),
+      descartar: vi.fn().mockReturnValue(of(undefined)),
+    };
+
     mockToasterService = {
       error: vi.fn(),
     };
@@ -106,6 +116,7 @@ describe('AlertsComponent', () => {
         { provide: ProductoService, useValue: mockProductoService },
         { provide: AdvertenciaVencimientoService, useValue: mockAdvertenciaService },
         { provide: PreferenciaService, useValue: mockPreferenciaService },
+        { provide: AlertaCompatibilidadService, useValue: mockAlertaCompatibilidadService },
         { provide: ToasterService, useValue: mockToasterService },
         { provide: LocalizationService, useValue: mockLocalizationService },
       ],
@@ -123,9 +134,24 @@ describe('AlertsComponent', () => {
     component.ngOnInit();
 
     expect(mockAdvertenciaService.getActivas).toHaveBeenCalledWith({ skipHandleError: true });
+    expect(mockAlertaCompatibilidadService.getClavesDescartadas).toHaveBeenCalledWith({
+      skipHandleError: true,
+    });
     expect(component.alertasActivas).toEqual(sampleAlertas);
     expect(component.alertasCompatibilidad.length).toBe(1);
     expect(component.alertasCompatibilidad[0].coincidencia).toBe('Arroz');
+  });
+
+  it('debe omitir alertas de compatibilidad ya descartadas al cargar', () => {
+    mockAlertaCompatibilidadService.getClavesDescartadas.mockReturnValue(
+      of({
+        items: ['compat-alergeno-11111111-1111-1111-1111-111111111111-arroz'],
+      })
+    );
+
+    component.loadAlertas();
+
+    expect(component.alertasCompatibilidad).toEqual([]);
   });
 
   it('no debe generar alertas de compatibilidad cuando mostrarAlertas es false', () => {
@@ -197,7 +223,7 @@ describe('AlertsComponent', () => {
     });
   });
 
-  it('debe descartar una alerta de compatibilidad de la lista', () => {
+  it('debe persistir y descartar una alerta de compatibilidad de la lista', () => {
     const alertaADescartar = {
       id: 'compat-1',
       itemDespensaId: 'item-1',
@@ -219,7 +245,34 @@ describe('AlertsComponent', () => {
 
     component.descartarAlertaCompatibilidad(alertaADescartar);
 
+    expect(mockAlertaCompatibilidadService.descartar).toHaveBeenCalledWith(
+      { alertaKey: 'compat-1' },
+      { skipHandleError: true }
+    );
     expect(component.alertasCompatibilidad.map((a) => a.id)).toEqual(['compat-2']);
+  });
+
+  it('debe mostrar error en toaster si falla descartarAlertaCompatibilidad', () => {
+    mockAlertaCompatibilidadService.descartar.mockReturnValue(
+      throwError(() => new Error('Error'))
+    );
+
+    const alertaADescartar = {
+      id: 'compat-1',
+      itemDespensaId: 'item-1',
+      nombreProducto: 'Arroz',
+      tipo: 'alergeno' as const,
+      coincidencia: 'Arroz',
+    };
+
+    component.alertasCompatibilidad = [alertaADescartar];
+    component.descartarAlertaCompatibilidad(alertaADescartar);
+
+    expect(mockToasterService.error).toHaveBeenCalledWith(
+      '::Pantry:Error:SaveFailed',
+      '::Pantry:Error:ConnectionTitle'
+    );
+    expect(component.alertasCompatibilidad.length).toBe(1);
   });
 
   it('debe activar hasErrorAlertas y mostrar toaster cuando falla loadAlertas', () => {
