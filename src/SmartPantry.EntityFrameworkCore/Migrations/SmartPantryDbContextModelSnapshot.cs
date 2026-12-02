@@ -45,6 +45,9 @@ namespace SmartPantry.Migrations
                         .HasColumnType("datetime2")
                         .HasColumnName("DeletionTime");
 
+                    b.Property<bool>("DescartadaPorUsuario")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("EsActiva")
                         .HasColumnType("bit");
 
