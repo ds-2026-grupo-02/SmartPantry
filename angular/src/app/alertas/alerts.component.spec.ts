@@ -253,22 +253,66 @@ describe('AlertsComponent', () => {
     expect(mockAdvertenciaService.getActivas).not.toHaveBeenCalled();
   });
 
-  it('debe resolver el nombre del ítem en alertas aunque no esté en la página actual', () => {
+  it('debe resolver el nombre del ítem desde el DTO o el mapa sin caer en el tipo de advertencia', () => {
+    expect(
+      component.getNombreAlerta({
+        id: 'a-1',
+        itemDespensaId: 'id-inexistente',
+        productoId: 'prod-1',
+        nombreProductoEs: 'Leche',
+        nombreProductoEn: 'Milk',
+        tipoAdvertencia: 'VencimientoProximo',
+      })
+    ).toBe('Leche');
+
     (component as unknown as { nombresItemsActivos: Map<string, string> }).nombresItemsActivos =
       new Map<string, string>([['11111111-1111-1111-1111-111111111111', 'Arroz']]);
 
     expect(
-      component.getNombreProductoPorId('11111111-1111-1111-1111-111111111111', 'VencimientoProximo')
+      component.getNombreProductoPorId('11111111-1111-1111-1111-111111111111')
     ).toBe('Arroz');
     expect(
-      component.getNombreProductoPorId('id-inexistente', 'VencimientoProximo')
-    ).toBe('::Pantry:Status:ExpiringSoon');
+      component.getNombreProductoPorId('id-inexistente')
+    ).toBe('::Pantry:WithoutName');
   });
 
-  it('debe resolver el productoId para enlazar al detalle de producto desde las alertas activas', () => {
+  it('debe resolver el productoId desde el DTO o el mapa para enlazar al detalle de producto', () => {
     component.ngOnInit();
 
+    expect(
+      component.getProductoIdAlerta({
+        id: 'a-1',
+        itemDespensaId: 'otro-item',
+        productoId: 'prod-dto',
+      })
+    ).toBe('prod-dto');
     expect(component.getProductoIdPorItem('11111111-1111-1111-1111-111111111111')).toBe('prod-1');
     expect(component.getProductoIdPorItem('id-inexistente')).toBeNull();
+  });
+
+  it('debe renderizar la fecha de vencimiento en UTC sin desfase de día', () => {
+    mockAdvertenciaService.getActivas.mockReturnValue(
+      of({
+        items: [
+          {
+            id: 'alert-utc',
+            itemDespensaId: '11111111-1111-1111-1111-111111111111',
+            productoId: 'prod-1',
+            nombreProductoEs: 'Arroz',
+            nombreProductoEn: 'Rice',
+            tipoAdvertencia: 'VencimientoProximo',
+            estadoVencimiento: EstadoVencimiento.ProximoAVencer,
+            fechaVencimiento: '2026-12-02T00:00:00Z',
+          },
+        ],
+      })
+    );
+
+    component.ngOnInit();
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Arroz');
+    expect(text).toContain('12/2/26');
   });
 });
