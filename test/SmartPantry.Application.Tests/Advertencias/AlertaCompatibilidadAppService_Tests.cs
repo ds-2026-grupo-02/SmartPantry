@@ -20,7 +20,10 @@ public class AlertaCompatibilidadAppService_Tests
     private readonly Guid _usuarioActualId = Guid.NewGuid();
     private readonly Guid _otroUsuarioId = Guid.NewGuid();
 
-    private (AlertaCompatibilidadAppService Service, List<AlertaCompatibilidadDescartada> Store) CrearServicio(
+    private (
+        AlertaCompatibilidadAppService Service,
+        List<AlertaCompatibilidadDescartada> Store,
+        IRepository<AlertaCompatibilidadDescartada, Guid> Repo) CrearServicio(
         List<AlertaCompatibilidadDescartada>? iniciales = null,
         bool autenticado = true,
         Guid? usuarioId = null,
@@ -51,6 +54,16 @@ public class AlertaCompatibilidadAppService_Tests
             .Returns(call => Task.FromResult(call.Arg<IQueryable<AlertaCompatibilidadDescartada>>().FirstOrDefault()));
         asyncExecuter.FirstOrDefaultAsync(Arg.Any<IQueryable<AlertaCompatibilidadDescartada>>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult(call.Arg<IQueryable<AlertaCompatibilidadDescartada>>().FirstOrDefault()));
+        asyncExecuter.FirstOrDefaultAsync(
+                Arg.Any<IQueryable<AlertaCompatibilidadDescartada>>(),
+                Arg.Any<Expression<Func<AlertaCompatibilidadDescartada, bool>>>(),
+                Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var query = call.Arg<IQueryable<AlertaCompatibilidadDescartada>>();
+                var predicate = call.Arg<Expression<Func<AlertaCompatibilidadDescartada, bool>>>();
+                return Task.FromResult(query.FirstOrDefault(predicate));
+            });
 
         asyncExecuter.AnyAsync(Arg.Any<IQueryable<AlertaCompatibilidadDescartada>>(), Arg.Any<CancellationToken>())
             .Returns(call =>
@@ -70,6 +83,20 @@ public class AlertaCompatibilidadAppService_Tests
                 var query = call.Arg<IQueryable<AlertaCompatibilidadDescartada>>();
                 var predicate = call.Arg<Expression<Func<AlertaCompatibilidadDescartada, bool>>>();
                 return Task.FromResult(query.Any(predicate));
+            });
+
+        repo.FirstOrDefaultAsync(Arg.Any<Expression<Func<AlertaCompatibilidadDescartada, bool>>>())
+            .Returns(call =>
+            {
+                var predicate = call.Arg<Expression<Func<AlertaCompatibilidadDescartada, bool>>>().Compile();
+                return Task.FromResult(store.AsQueryable().FirstOrDefault(predicate));
+            });
+
+        repo.AnyAsync(Arg.Any<Expression<Func<AlertaCompatibilidadDescartada, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var predicate = call.Arg<Expression<Func<AlertaCompatibilidadDescartada, bool>>>().Compile();
+                return Task.FromResult(store.AsQueryable().Any(predicate));
             });
 
         repo.AsyncExecuter.Returns(asyncExecuter);
@@ -111,7 +138,7 @@ public class AlertaCompatibilidadAppService_Tests
             LazyServiceProvider = new AbpLazyServiceProvider(serviceProvider)
         };
 
-        return (service, store);
+        return (service, store, repo);
     }
 
     [Fact]
@@ -121,7 +148,7 @@ public class AlertaCompatibilidadAppService_Tests
         var propia2 = new AlertaCompatibilidadDescartada(Guid.NewGuid(), _usuarioActualId, "incompatibilidad:lactosa");
         var ajena = new AlertaCompatibilidadDescartada(Guid.NewGuid(), _otroUsuarioId, "alergeno:gluten");
 
-        var (service, _) = CrearServicio(new List<AlertaCompatibilidadDescartada> { propia1, propia2, ajena });
+        var (service, _, _) = CrearServicio(new List<AlertaCompatibilidadDescartada> { propia1, propia2, ajena });
 
         var claves = await service.GetClavesDescartadasAsync();
 
@@ -134,7 +161,7 @@ public class AlertaCompatibilidadAppService_Tests
     [Fact]
     public async Task Deberia_Descartar_Alerta_Y_Normalizar_Clave()
     {
-        var (service, store) = CrearServicio();
+        var (service, store, _) = CrearServicio();
 
         await service.DescartarAsync(new DescartarAlertaCompatibilidadInput
         {
@@ -150,12 +177,17 @@ public class AlertaCompatibilidadAppService_Tests
     public async Task Deberia_Ser_Idempotente_Si_Ya_Esta_Descartada()
     {
         var existente = new AlertaCompatibilidadDescartada(Guid.NewGuid(), _usuarioActualId, "alergeno:huevo");
-        var (service, store) = CrearServicio(new List<AlertaCompatibilidadDescartada> { existente });
+        var (service, store, repo) = CrearServicio(new List<AlertaCompatibilidadDescartada> { existente });
 
         await service.DescartarAsync(new DescartarAlertaCompatibilidadInput
         {
             AlertaKey = "  ALERGENO:HUEVO "
         });
+
+        await repo.DidNotReceive().InsertAsync(
+            Arg.Any<AlertaCompatibilidadDescartada>(),
+            Arg.Any<bool>(),
+            Arg.Any<CancellationToken>());
 
         store.Count.ShouldBe(1);
     }
@@ -163,7 +195,7 @@ public class AlertaCompatibilidadAppService_Tests
     [Fact]
     public async Task Deberia_Manejar_Concurrencia_Sin_Duplicar()
     {
-        var (service, store) = CrearServicio(simularConcurrenciaEnInsert: true);
+        var (service, store, _) = CrearServicio(simularConcurrenciaEnInsert: true);
 
         await Should.NotThrowAsync(() =>
             service.DescartarAsync(new DescartarAlertaCompatibilidadInput
@@ -178,7 +210,7 @@ public class AlertaCompatibilidadAppService_Tests
     public async Task Deberia_Permitir_Misma_Clave_A_Usuarios_Distintos()
     {
         var delOtro = new AlertaCompatibilidadDescartada(Guid.NewGuid(), _otroUsuarioId, "alergeno:pescado");
-        var (service, store) = CrearServicio(new List<AlertaCompatibilidadDescartada> { delOtro });
+        var (service, store, _) = CrearServicio(new List<AlertaCompatibilidadDescartada> { delOtro });
 
         await service.DescartarAsync(new DescartarAlertaCompatibilidadInput
         {
@@ -192,7 +224,7 @@ public class AlertaCompatibilidadAppService_Tests
     [Fact]
     public async Task Deberia_Rechazar_Usuario_No_Autenticado()
     {
-        var (service, _) = CrearServicio(autenticado: false);
+        var (service, _, _) = CrearServicio(autenticado: false);
 
         await Should.ThrowAsync<InvalidOperationException>(() =>
             service.DescartarAsync(new DescartarAlertaCompatibilidadInput { AlertaKey = "alergeno:gluten" }));
