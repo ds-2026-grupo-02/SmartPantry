@@ -15,6 +15,9 @@ export interface AdvertenciaAlimentariaDto {
 export interface AdvertenciaVencimientoDto extends EntityDto<string> {
   usuarioId?: string;
   itemDespensaId?: string;
+  productoId?: string;
+  nombreProductoEs?: string | null;
+  nombreProductoEn?: string | null;
   tipoAdvertencia?: string;
   esActiva?: boolean;
   fechaVencimiento?: string | null;

@@ -63,27 +63,26 @@ export class AlertsComponent implements OnInit {
     return item.nombreProductoEs || item.nombreProductoEn || null;
   }
 
-  getNombreProductoPorId(itemDespensaId?: string, fallbackTipo?: string): string {
+  getNombreProductoPorId(itemDespensaId?: string): string {
     if (itemDespensaId) {
       const desdeActivos = this.nombresItemsActivos.get(itemDespensaId);
       if (desdeActivos) return desdeActivos;
     }
 
-    if (fallbackTipo) {
-      const keyMap: Record<string, string> = {
-        VencimientoProximo: '::Pantry:Status:ExpiringSoon',
-        ProximoAVencer: '::Pantry:Status:ExpiringSoon',
-        Vencido: '::Pantry:Status:Expired',
-        Vigente: '::Pantry:Status:Valid',
-        SinFecha: '::Pantry:Status:NoDate',
-      };
-      const locKey = keyMap[fallbackTipo];
-      if (locKey) {
-        return this.localizationService.instant(locKey);
-      }
+    return this.localizationService.instant('::Pantry:WithoutName');
+  }
+
+  getNombreAlerta(alerta: AdvertenciaVencimientoDto): string {
+    const desdeDto = this.getNombreProducto(alerta);
+    if (desdeDto) {
+      return desdeDto;
     }
 
-    return this.localizationService.instant('::Pantry:WithoutName');
+    return this.getNombreProductoPorId(alerta.itemDespensaId);
+  }
+
+  getProductoIdAlerta(alerta: AdvertenciaVencimientoDto): string | null {
+    return alerta.productoId || this.getProductoIdPorItem(alerta.itemDespensaId);
   }
 
   registrarNombreItem(id: string, nombre: string, productoId?: string) {

@@ -19,16 +19,19 @@ public class DespensaAppService : ApplicationService, IDespensaAppService
     private readonly IRepository<Producto, Guid> _productoRepository;
     private readonly IRepository<NotaPrivadaDespensa, Guid> _notaPrivadaRepository;
     private readonly IEvaluadorAdvertenciasAlimentarias _evaluadorAdvertencias;
+    private readonly GestorAdvertenciasVencimiento _gestorAdvertencias;
     public DespensaAppService(
         IRepository<ItemDespensa, Guid> pantryItemRepository,
         IRepository<Producto, Guid> productoRepository,
         IRepository<NotaPrivadaDespensa, Guid> notaPrivadaRepository,
-        IEvaluadorAdvertenciasAlimentarias evaluadorAdvertencias)
+        IEvaluadorAdvertenciasAlimentarias evaluadorAdvertencias,
+        GestorAdvertenciasVencimiento gestorAdvertencias)
     {
         _itemDespensaRepository = pantryItemRepository;
         _productoRepository = productoRepository;
         _notaPrivadaRepository = notaPrivadaRepository;
         _evaluadorAdvertencias = evaluadorAdvertencias;
+        _gestorAdvertencias = gestorAdvertencias;
     }
 
     public async Task<PagedResultDto<DespensaDto>> GetListAsync(GetDespensaListInput input)
@@ -87,6 +90,7 @@ public class DespensaAppService : ApplicationService, IDespensaAppService
         );
 
         await _itemDespensaRepository.InsertAsync(item);
+        await _gestorAdvertencias.SincronizarItemAsync(item);
 
         var dto = ObjectMapper.Map<ItemDespensa, DespensaDto>(item);
         dto.NombreProductoEs = producto.NombreEs;
@@ -109,6 +113,7 @@ public class DespensaAppService : ApplicationService, IDespensaAppService
         item.ActualizarFechaVencimiento(input.FechaVencimiento);
 
         await _itemDespensaRepository.UpdateAsync(item);
+        await _gestorAdvertencias.SincronizarItemAsync(item);
 
         var dto = ObjectMapper.Map<ItemDespensa, DespensaDto>(item);
         var producto = await _productoRepository.FindAsync(dto.ProductoId);
@@ -127,12 +132,14 @@ public class DespensaAppService : ApplicationService, IDespensaAppService
         var item = await GetItemDelUsuarioOThrowAsync(id);
         item.MarcarComoConsumido();
         await _itemDespensaRepository.UpdateAsync(item);
+        await _gestorAdvertencias.DesactivarPorItemAsync(item.Id);
     }
 
     public async Task DeleteAsync(Guid id)
     {
         var item = await GetItemDelUsuarioOThrowAsync(id);
         await _itemDespensaRepository.DeleteAsync(item);
+        await _gestorAdvertencias.DesactivarPorItemAsync(item.Id);
     }
     public async Task<NotaPrivadaDto?> GetNotaPrivadaAsync(Guid itemId)
     {
