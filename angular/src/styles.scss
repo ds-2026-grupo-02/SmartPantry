@@ -118,3 +118,7 @@
     }
 }
 
+/* Ocultar el componente nativo de LeptonX que muestra el botón duplicado de iniciar sesión */
+abp-navigate-to-login {
+  display: none !important;
+}
