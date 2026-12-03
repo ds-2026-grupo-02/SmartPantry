@@ -43,13 +43,13 @@ public class PerfilAppService : SmartPantryAppService, IPerfilAppService
 
         user.Name = input.Name;
         user.Surname = input.Surname;
-        
+
         if (user.Email != input.Email)
         {
             var setEmailResult = await _userManager.SetEmailAsync(user, input.Email);
             if (!setEmailResult.Succeeded)
             {
-                throw new UserFriendlyException("No se pudo actualizar el correo electrónico.");
+                throw new BusinessException(SmartPantryDomainErrorCodes.PerfilActualizarEmailError);
             }
         }
 
@@ -58,14 +58,14 @@ public class PerfilAppService : SmartPantryAppService, IPerfilAppService
             var setPhoneResult = await _userManager.SetPhoneNumberAsync(user, input.PhoneNumber);
             if (!setPhoneResult.Succeeded)
             {
-                throw new UserFriendlyException("No se pudo actualizar el número de teléfono.");
+                throw new BusinessException(SmartPantryDomainErrorCodes.PerfilActualizarTelefonoError);
             }
         }
 
         var updateResult = await _userManager.UpdateAsync(user);
         if (!updateResult.Succeeded)
         {
-            throw new UserFriendlyException("No se pudieron guardar los cambios del perfil.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilActualizarError);
         }
 
         return new PerfilDto
@@ -84,7 +84,7 @@ public class PerfilAppService : SmartPantryAppService, IPerfilAppService
     {
         if (string.IsNullOrWhiteSpace(input.FotoBase64))
         {
-            throw new UserFriendlyException("La foto enviada no es válida.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
         }
 
         var userId = CurrentUser.GetId();
@@ -94,7 +94,7 @@ public class PerfilAppService : SmartPantryAppService, IPerfilAppService
         var result = await _userManager.UpdateAsync(user);
         if (!result.Succeeded)
         {
-            throw new UserFriendlyException("No se pudo actualizar la foto de perfil.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilActualizarFotoError);
         }
 
         return input.FotoBase64;

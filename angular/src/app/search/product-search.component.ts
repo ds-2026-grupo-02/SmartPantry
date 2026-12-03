@@ -154,6 +154,10 @@ export class ProductSearchComponent implements OnDestroy {
     this.executeTextSearch(this.lastSearchedText, page);
   }
 
+  hasBarcode(product: ExternalProductDto): boolean {
+    return Boolean(product.codigoBarras?.trim());
+  }
+
   viewProductDetail(product: ExternalProductDto): void {
     const barcode = (product.codigoBarras || '').trim();
     if (!barcode) {
@@ -232,7 +236,7 @@ export class ProductSearchComponent implements OnDestroy {
           this.viewProductDetail(product);
         },
         error: (err) => {
-          this.handleSearchError(err, true);
+          this.handleSearchError(err);
         },
       });
   }
@@ -273,35 +277,54 @@ export class ProductSearchComponent implements OnDestroy {
           this.cdr.detectChanges();
         },
         error: (err) => {
-          this.handleSearchError(err, false);
+          this.handleSearchError(err);
         },
       });
   }
 
-  private handleSearchError(err: any, isBarcode: boolean): void {
+  private handleSearchError(err: any): void {
     const backendError = err?.error?.error;
     const code: string | undefined = backendError?.code;
     const message: string | undefined = backendError?.message;
 
-    if (isBarcode && !code && message && message.toLowerCase().includes('no se encontró')) {
+    if (code === 'SmartPantry:ProductoNoEncontradoCatalogoExterno') {
       this.results = [];
       this.state = 'empty';
       this.cdr.detectChanges();
       return;
     }
 
+    let resolvedMessage: string | undefined;
     if (code) {
       const localizedByCode = this.localizationService.instant(`::${code}`);
-      this.errorMessage =
-        localizedByCode && localizedByCode !== `::${code}`
-          ? localizedByCode
-          : message || this.localizationService.instant('::ProductSearch:ErrorGeneric');
-    } else {
-      this.errorMessage =
-        message || this.localizationService.instant('::ProductSearch:ErrorGeneric');
+      const isResolved =
+        localizedByCode &&
+        localizedByCode !== `::${code}` &&
+        localizedByCode !== code;
+
+      if (isResolved) {
+        const interpolated = this.interpolarParametros(localizedByCode, backendError?.data);
+        if (!/\{[^}]+\}/.test(interpolated)) {
+          resolvedMessage = interpolated;
+        }
+      }
     }
+
+    this.errorMessage =
+      resolvedMessage ||
+      message ||
+      this.localizationService.instant('::ProductSearch:ErrorGeneric');
 
     this.state = 'error';
     this.cdr.detectChanges();
+  }
+
+  private interpolarParametros(texto: string, data?: Record<string, unknown>): string {
+    if (!data) {
+      return texto;
+    }
+    return texto.replace(/\{([^}]+)\}/g, (match, key: string) =>
+      data[key] !== undefined && data[key] !== null ? String(data[key]) : match
+    );
   }
 }

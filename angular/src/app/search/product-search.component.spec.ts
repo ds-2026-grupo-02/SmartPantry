@@ -304,4 +304,79 @@ describe('ProductSearchComponent', () => {
     localizationServiceMock.currentLang = 'es';
     expect(component.getProductName(prod)).toBe('Nutella ES');
   });
+
+  it('debería pasar a estado empty cuando el backend devuelve código SmartPantry:ProductoNoEncontradoCatalogoExterno', () => {
+    productoServiceMock.searchByBarcode.mockReturnValue(
+      throwError(() => ({
+        error: {
+          error: {
+            code: 'SmartPantry:ProductoNoEncontradoCatalogoExterno',
+            message: 'Not found',
+          },
+        },
+      }))
+    );
+
+    component.setMode('barcode');
+    component.form.patchValue({ barcode: '0000000000000' });
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(component.state).toBe('empty');
+    expect(component.results).toEqual([]);
+  });
+
+  it('debería deshabilitar visualmente la tarjeta y no navegar si el producto no tiene código de barras', () => {
+    productoServiceMock.searchByText.mockReturnValue(
+      of({
+        items: [{ nombreEs: 'Producto sin código', codigoBarras: undefined }],
+        totalResultados: 1,
+        pagina: 1,
+        totalPaginas: 1,
+      })
+    );
+
+    component.form.patchValue({ text: 'producto' });
+    component.onSubmit();
+    fixture.detectChanges();
+
+    const card: HTMLElement | null = fixture.nativeElement.querySelector('[data-testid="result-card"]');
+    const btnDetail: HTMLElement | null = fixture.nativeElement.querySelector('[data-testid="btn-view-detail"]');
+
+    expect(card).not.toBeNull();
+    expect(card?.classList.contains('opacity-50')).toBe(true);
+    expect(card?.getAttribute('role')).toBeNull();
+    expect(btnDetail?.textContent).toContain('::ProductSearch:NoBarcodeAvailable');
+
+    card?.click();
+    expect(routerMock.navigate).not.toHaveBeenCalled();
+  });
+
+  it('debería hacer fallback a error.message cuando LocalizationService devuelve el código sin prefijo ::', () => {
+    localizationServiceMock.instant.mockImplementation((key: string) =>
+      key.startsWith('::') ? key.slice(2) : key
+    );
+    productoServiceMock.searchByText.mockReturnValue(
+      throwError(() => ({
+        error: {
+          error: {
+            code: 'Volo.Authorization:010001',
+            message: 'Acceso denegado por el servidor.',
+          },
+        },
+      }))
+    );
+
+    component.form.patchValue({ text: 'cafe' });
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(component.state).toBe('error');
+    expect(component.errorMessage).toBe('Acceso denegado por el servidor.');
+  });
+
+  it('debería tratar códigos de barras con solo espacios como ausentes', () => {
+    expect(component.hasBarcode({ nombreEs: 'Sin código', codigoBarras: '   ' })).toBe(false);
+    expect(component.hasBarcode({ nombreEs: 'Con código', codigoBarras: ' 779123 ' })).toBe(true);
+  });
 });

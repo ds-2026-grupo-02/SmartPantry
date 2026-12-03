@@ -2,7 +2,7 @@ import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { finalize } from 'rxjs/operators';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { LocalizationPipe } from '@abp/ng.core';
+import { LocalizationPipe, LocalizationService } from '@abp/ng.core';
 import { ToasterService } from '@abp/ng.theme.shared';
 import { PerfilService } from '../proxy/perfil/perfil.service';
 import { PerfilStateService } from './perfil-state.service';
@@ -29,7 +29,7 @@ import { PerfilStateService } from './perfil-state.service';
             <img
               *ngIf="fotoPerfil; else defaultAvatar"
               [src]="fotoPerfil"
-              alt="Foto de perfil"
+              [alt]="'::Profile:PhotoAlt' | abpLocalization"
               class="rounded-circle object-fit-cover shadow-sm border"
               width="100"
               height="100"
@@ -116,6 +116,7 @@ export class CustomPersonalSettingsComponent implements OnInit {
   private perfilService = inject(PerfilService);
   private perfilState = inject(PerfilStateService);
   private toaster = inject(ToasterService);
+  private localizationService = inject(LocalizationService);
   private cdr = inject(ChangeDetectorRef);
 
   fotoPerfil: string | null = null;
@@ -147,7 +148,7 @@ export class CustomPersonalSettingsComponent implements OnInit {
         this.cdr.detectChanges();
       },
       error: () => {
-        this.toaster.error('No se pudo cargar la información del perfil.');
+        this.toaster.error(this.localizationService.instant('::Profile:Error:Load'));
       },
     });
   }
@@ -157,11 +158,11 @@ export class CustomPersonalSettingsComponent implements OnInit {
     if (input.files && input.files[0]) {
       const file = input.files[0];
       if (!file.type.startsWith('image/')) {
-        this.toaster.error('El archivo seleccionado debe ser una imagen (PNG, JPG o WEBP).');
+        this.toaster.error(this.localizationService.instant('::Profile:Photo:InvalidType'));
         return;
       }
       if (file.size > 2 * 1024 * 1024) {
-        this.toaster.error('La imagen no puede superar los 2MB de tamaño.');
+        this.toaster.error(this.localizationService.instant('::Profile:Photo:MaxSize'));
         return;
       }
 
@@ -181,10 +182,10 @@ export class CustomPersonalSettingsComponent implements OnInit {
             next: () => {
               this.fotoPerfil = base64;
               this.perfilState.setFotoPerfil(base64);
-              this.toaster.success('Foto de perfil actualizada correctamente.');
+              this.toaster.success(this.localizationService.instant('::Profile:Success:PhotoUpdated'));
             },
             error: () => {
-              this.toaster.error('Error al guardar la foto de perfil.');
+              this.toaster.error(this.localizationService.instant('::Profile:Error:PhotoUpdate'));
             },
           });
       };
@@ -206,10 +207,10 @@ export class CustomPersonalSettingsComponent implements OnInit {
         next: () => {
           this.fotoPerfil = null;
           this.perfilState.setFotoPerfil(null);
-          this.toaster.success('Foto de perfil eliminada.');
+          this.toaster.success(this.localizationService.instant('::Profile:Success:PhotoDeleted'));
         },
         error: () => {
-          this.toaster.error('Error al eliminar la foto.');
+          this.toaster.error(this.localizationService.instant('::Profile:Error:PhotoDelete'));
         },
       });
   }
@@ -234,10 +235,10 @@ export class CustomPersonalSettingsComponent implements OnInit {
             email: perfil.email,
             phoneNumber: perfil.phoneNumber,
           });
-          this.toaster.success('Perfil actualizado correctamente.');
+          this.toaster.success(this.localizationService.instant('::Profile:Success:ProfileUpdated'));
         },
         error: (err) => {
-          const msg = err.error?.error?.message || 'Error al actualizar el perfil.';
+          const msg = err.error?.error?.message || this.localizationService.instant('::Profile:Error:ProfileUpdate');
           this.toaster.error(msg);
         },
       });

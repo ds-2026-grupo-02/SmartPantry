@@ -344,8 +344,9 @@ public class ProductoAppServiceTests : SmartPantryEntityFrameworkCoreTestBase
         const string barcode = "3017620422098";
         _externalProductCatalogClient.GetByBarcodeAsync(barcode).Returns(Task.FromResult<ExternalProductDto?>(null));
 
-        await Should.ThrowAsync<UserFriendlyException>(() =>
+        var ex = await Should.ThrowAsync<BusinessException>(() =>
             _productoAppService.SaveFromExternalAsync(new SearchProductInputDto { CodigoBarras = barcode }));
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.ProductoNoEncontradoCatalogoExterno);
 
         var exists = await WithUnitOfWorkAsync(() =>
             _productoRepository.AnyAsync(p => p.CodigoBarras == barcode));

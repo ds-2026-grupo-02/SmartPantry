@@ -279,7 +279,7 @@ public class MetricasCatalogoExternoAppServiceTests : SmartPantryEntityFramework
     }
 
     [Fact]
-    public async Task GetResumenAsync_Deberia_Lanzar_UserFriendlyException_Si_Rango_De_Fechas_Es_Invalido()
+    public async Task GetResumenAsync_Deberia_Lanzar_BusinessException_Si_Rango_De_Fechas_Es_Invalido()
     {
         var inputInvalido = new GetMetricasCatalogoExternoInput
         {
@@ -287,9 +287,10 @@ public class MetricasCatalogoExternoAppServiceTests : SmartPantryEntityFramework
             FechaHastaUtc = new DateTime(2026, 11, 20, 0, 0, 0, DateTimeKind.Utc)
         };
 
-        await Should.ThrowAsync<UserFriendlyException>(async () =>
+        var ex = await Should.ThrowAsync<BusinessException>(async () =>
         {
             await _metricasAppService.GetResumenAsync(inputInvalido);
         });
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.RangoFechasInvalido);
     }
 }
