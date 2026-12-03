@@ -95,7 +95,7 @@ public class SmartPantryHttpApiHostModule : AbpModule
         var configuration = context.Services.GetConfiguration();
         var hostingEnvironment = context.Services.GetHostingEnvironment();
 
-        if (hostingEnvironment.IsDevelopment() && !configuration.GetValue<bool>("App:DisablePII"))
+        if (hostingEnvironment.IsDevelopment() && !configuration.GetValue("App:DisablePII", defaultValue: true))
         {
             Microsoft.IdentityModel.Logging.IdentityModelEventSource.ShowPII = true;
         }
@@ -172,12 +172,10 @@ public class SmartPantryHttpApiHostModule : AbpModule
             options.Applications["MVC"].RootUrl = configuration["App:SelfUrl"];
             options.Applications["Angular"].RootUrl = configuration["App:AngularUrl"];
             options.Applications["Angular"].Urls[AccountUrlNames.PasswordReset] = "account/reset-password";
-            
+
             var redirectUrls = configuration["App:RedirectAllowedUrls"]?
-            .Split(',', StringSplitOptions.RemoveEmptyEntries)
-            .Select(u => u.Trim())
-            .Where(u => !string.IsNullOrWhiteSpace(u))
-            .ToArray() ?? Array.Empty<string>();
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                ?? Array.Empty<string>();
 
             options.RedirectAllowedUrls.AddRange(redirectUrls);
         });

@@ -397,7 +397,7 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
         {
             _logger.LogWarning(
                 ex,
-                "No se pudo registrar la métrica de llamada externa (Operación: {TipoOperacion}, Resultado: {Resultado}, CodigoHttp: {CodigoHttp}).",
+                "No se pudo registrar la métrica de llamada externa (Operacion: {Operacion}, Resultado: {Resultado}, CodigoHttp: {CodigoHttp}).",
                 tipoOperacion,
                 resultado,
                 codigoHttp);
@@ -412,8 +412,7 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
     {
         var esIncidencia = resultado is ResultadoLlamadaExterna.Error
             or ResultadoLlamadaExterna.Timeout
-            or ResultadoLlamadaExterna.RateLimited
-            || (codigoHttp.HasValue && codigoHttp.Value >= 400);
+            or ResultadoLlamadaExterna.RateLimited;
 
         if (esIncidencia)
         {
