@@ -292,56 +292,68 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
 
     private static ExternalProductDto MapearProductoBarcode(OpenFoodFactsProductData product, string barcodeFallback)
     {
-        var nombreEn = TrimOrNull(product.ProductNameEn) ?? TrimOrNull(product.ProductName);
-        var ingredientesEs = TrimOrNull(product.IngredientsTextEs)
-            ?? TrimOrNull(product.IngredientsTextEn)
-            ?? TrimOrNull(product.IngredientsText);
-        var ingredientesEn = TrimOrNull(product.IngredientsTextEn)
-            ?? TrimOrNull(product.IngredientsText);
+        var nombreEn = TruncarOrNull(product.ProductNameEn, ProductoConsts.MaxNombreLength)
+            ?? TruncarOrNull(product.ProductName, ProductoConsts.MaxNombreLength);
+
+        var ingredientesEs = TruncarOrNull(product.IngredientsTextEs, ProductoConsts.MaxIngredientesLength)
+            ?? TruncarOrNull(product.IngredientsTextEn, ProductoConsts.MaxIngredientesLength)
+            ?? TruncarOrNull(product.IngredientsText, ProductoConsts.MaxIngredientesLength);
+
+        var ingredientesEn = TruncarOrNull(product.IngredientsTextEn, ProductoConsts.MaxIngredientesLength)
+            ?? TruncarOrNull(product.IngredientsText, ProductoConsts.MaxIngredientesLength);
+
+        var categorias = NormalizarLista(product.Categories) ?? NormalizarTags(product.CategoriesTags);
+        var alergenos = NormalizarTags(product.AllergensTags) ?? NormalizarLista(product.Allergens);
 
         return new ExternalProductDto
         {
-            CodigoBarras = TrimOrNull(product.Code) ?? barcodeFallback,
+            CodigoBarras = TruncarOrNull(product.Code, ProductoConsts.MaxCodigoBarrasLength)
+                ?? TruncarOrNull(barcodeFallback, ProductoConsts.MaxCodigoBarrasLength),
             Nombre = nombreEn,
-            NombreEs = TrimOrNull(product.ProductNameEs),
-            Cantidad = TrimOrNull(product.Quantity),
-            Marca = TrimOrNull(product.Brands),
-            ImagenUrl = TrimOrNull(product.ImageFrontUrl),
-            Categorias = NormalizarLista(product.Categories) ?? NormalizarTags(product.CategoriesTags),
+            NombreEs = TruncarOrNull(product.ProductNameEs, ProductoConsts.MaxNombreLength),
+            Cantidad = TruncarOrNull(product.Quantity, ProductoConsts.MaxCantidadLength),
+            Marca = TruncarOrNull(product.Brands, ProductoConsts.MaxMarcaLength),
+            ImagenUrl = TruncarOrNull(product.ImageFrontUrl, ProductoConsts.MaxImagenUrlLength),
+            Categorias = TruncarOrNull(categorias, ProductoConsts.MaxCategoriasLength),
             Ingredientes = ingredientesEs,
             IngredientesEn = ingredientesEn,
-            Alergenos = NormalizarTags(product.AllergensTags) ?? NormalizarLista(product.Allergens),
+            Alergenos = TruncarOrNull(alergenos, ProductoConsts.MaxAlergenosLength),
             NutriScore = NormalizarNutriScore(product.NutriScoreGrade),
             Nova = NormalizarNova(product.NovaGroup)
         };
     }
-
     private static ExternalProductDto MapearHitBusqueda(SearchALiciousHit hit)
     {
-        var nombreEn = TrimOrNull(hit.ProductNameEn) ?? TrimOrNull(hit.ProductName);
-        var ingredientesEs = TrimOrNull(hit.IngredientsTextEs)
-            ?? TrimOrNull(hit.IngredientsTextEn)
-            ?? TrimOrNull(hit.IngredientsText);
-        var ingredientesEn = TrimOrNull(hit.IngredientsTextEn)
-            ?? TrimOrNull(hit.IngredientsText);
+        var nombreEn = TruncarOrNull(hit.ProductNameEn, ProductoConsts.MaxNombreLength)
+            ?? TruncarOrNull(hit.ProductName, ProductoConsts.MaxNombreLength);
+
+        var ingredientesEs = TruncarOrNull(hit.IngredientsTextEs, ProductoConsts.MaxIngredientesLength)
+            ?? TruncarOrNull(hit.IngredientsTextEn, ProductoConsts.MaxIngredientesLength)
+            ?? TruncarOrNull(hit.IngredientsText, ProductoConsts.MaxIngredientesLength);
+
+        var ingredientesEn = TruncarOrNull(hit.IngredientsTextEn, ProductoConsts.MaxIngredientesLength)
+            ?? TruncarOrNull(hit.IngredientsText, ProductoConsts.MaxIngredientesLength);
+
+        var categorias = NormalizarTagsDesdeStringOArray(hit.Categories) ?? NormalizarTags(hit.CategoriesTags);
+        var alergenos = NormalizarTags(hit.AllergensTags) ?? NormalizarTagsDesdeStringOArray(hit.Allergens);
 
         return new ExternalProductDto
         {
-            CodigoBarras = TrimOrNull(hit.Code),
+            CodigoBarras = TruncarOrNull(hit.Code, ProductoConsts.MaxCodigoBarrasLength),
             Nombre = nombreEn,
-            NombreEs = TrimOrNull(hit.ProductNameEs),
-            Cantidad = TrimOrNull(hit.Quantity),
-            Marca = NormalizarTagsDesdeStringOArray(hit.Brands),
-            ImagenUrl = TrimOrNull(hit.ImageFrontUrl) ?? TrimOrNull(hit.ImageUrl),
-            Categorias = NormalizarTagsDesdeStringOArray(hit.Categories) ?? NormalizarTags(hit.CategoriesTags),
+            NombreEs = TruncarOrNull(hit.ProductNameEs, ProductoConsts.MaxNombreLength),
+            Cantidad = TruncarOrNull(hit.Quantity, ProductoConsts.MaxCantidadLength),
+            Marca = TruncarOrNull(NormalizarTagsDesdeStringOArray(hit.Brands), ProductoConsts.MaxMarcaLength),
+            ImagenUrl = TruncarOrNull(hit.ImageFrontUrl, ProductoConsts.MaxImagenUrlLength)
+                ?? TruncarOrNull(hit.ImageUrl, ProductoConsts.MaxImagenUrlLength),
+            Categorias = TruncarOrNull(categorias, ProductoConsts.MaxCategoriasLength),
             Ingredientes = ingredientesEs,
             IngredientesEn = ingredientesEn,
-            Alergenos = NormalizarTags(hit.AllergensTags) ?? NormalizarTagsDesdeStringOArray(hit.Allergens),
+            Alergenos = TruncarOrNull(alergenos, ProductoConsts.MaxAlergenosLength),
             NutriScore = NormalizarNutriScore(hit.NutriScoreGrade),
             Nova = NormalizarNova(hit.NovaGroup)
         };
     }
-
     private static ResultadoBusquedaCatalogoExternoDto CrearResultadoVacio(int pagina, int tamanioPagina)
     {
         return new ResultadoBusquedaCatalogoExternoDto
@@ -566,6 +578,17 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
         }
 
         return limpio.Replace('-', ' ').Trim();
+    }
+
+    private static string? TruncarOrNull(string? valor, int maxLength)
+    {
+        var limpio = TrimOrNull(valor);
+        if (limpio == null || maxLength <= 0)
+        {
+            return null;
+        }
+
+        return limpio.Length <= maxLength ? limpio : limpio[..maxLength];
     }
 
     private sealed class ContextoLlamadaExterna
