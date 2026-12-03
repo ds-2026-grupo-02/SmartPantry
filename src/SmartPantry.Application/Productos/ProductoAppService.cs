@@ -10,6 +10,7 @@ using SmartPantry.Permissions;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
+using Volo.Abp.Data;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Threading;
 
@@ -30,13 +31,15 @@ public class ProductoAppService :
     private readonly IExternalProductCatalogClient _externalProductCatalogClient;
     private readonly IEvaluadorAdvertenciasAlimentarias _evaluadorAdvertencias;
     private readonly ICancellationTokenProvider _cancellationTokenProvider;
+    private readonly IDataFilter _dataFilter;
 
     public ProductoAppService(
         IRepository<Producto, Guid> repository,
         IRepository<ItemDespensa, Guid> itemDespensaRepository,
         IExternalProductCatalogClient externalProductCatalogClient,
         IEvaluadorAdvertenciasAlimentarias evaluadorAdvertencias,
-        ICancellationTokenProvider cancellationTokenProvider)
+        ICancellationTokenProvider cancellationTokenProvider,
+        IDataFilter dataFilter)
         : base(repository)
     {
         _productoRepository = repository;
@@ -44,15 +47,21 @@ public class ProductoAppService :
         _externalProductCatalogClient = externalProductCatalogClient;
         _evaluadorAdvertencias = evaluadorAdvertencias;
         _cancellationTokenProvider = cancellationTokenProvider;
+        _dataFilter = dataFilter;
     }
 
     [Authorize(SmartPantryPermissions.Productos.Admin)]
     public override async Task DeleteAsync(Guid id)
     {
-        var estaEnUso = await _itemDespensaRepository.AnyAsync(x => x.ProductoId == id);
+        bool estaEnUso;
+        using (_dataFilter.Disable<ISoftDelete>())
+        {
+            estaEnUso = await _itemDespensaRepository.AnyAsync(x => x.ProductoId == id);
+        }
+
         if (estaEnUso)
         {
-            throw new BusinessException("SmartPantry:ProductoEnUsoEnDespensa")
+            throw new BusinessException(SmartPantryDomainErrorCodes.ProductoEnUsoEnDespensa)
                 .WithData("ProductoId", id);
         }
 
