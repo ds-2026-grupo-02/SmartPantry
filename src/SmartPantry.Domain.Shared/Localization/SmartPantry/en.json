@@ -354,6 +354,7 @@
     "Profile:Error:PhotoDelete": "Error deleting picture.",
     "Profile:Success:ProfileUpdated": "Profile updated successfully.",
     "Profile:Error:ProfileUpdate": "Error updating profile.",
+    "Profile:Error:PhotoRead": "Could not read the selected image file.",
     "ProductSearch:WithoutBarcode": "Without barcode",
     "ProductSearch:NoBarcodeAvailable": "No barcode available",
     "Loading": "Loading",

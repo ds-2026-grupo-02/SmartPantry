@@ -357,6 +357,7 @@
     "Profile:Error:PhotoDelete": "Error al eliminar la foto.",
     "Profile:Success:ProfileUpdated": "Perfil actualizado correctamente.",
     "Profile:Error:ProfileUpdate": "Error al actualizar el perfil.",
+    "Profile:Error:PhotoRead": "No se pudo leer el archivo de imagen seleccionado.",
     "ProductSearch:WithoutBarcode": "Sin código de barras",
     "ProductSearch:NoBarcodeAvailable": "Sin código de barras disponible",
     "Loading": "Cargando",
