@@ -20,6 +20,13 @@ namespace SmartPantry.Migrations
                 table: "AppItemsDespensa",
                 column: "UsuarioId");
 
+            migrationBuilder.Sql(@"
+                DELETE i
+                FROM [AppItemsDespensa] i
+                LEFT JOIN [AppProductos] p ON i.[ProductoId] = p.[Id]
+                WHERE p.[Id] IS NULL;
+            ");
+
             migrationBuilder.AddForeignKey(
                 name: "FK_AppItemsDespensa_AppProductos_ProductoId",
                 table: "AppItemsDespensa",
