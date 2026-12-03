@@ -9,7 +9,7 @@ using Volo.Abp.Users;
 namespace SmartPantry.Preferencias;
 
 [Authorize]
-public class PreferenciaAppService : ApplicationService, IPreferenciaAppService
+public class PreferenciaAppService : SmartPantryAppService, IPreferenciaAppService
 {
     private readonly IRepository<PreferenciaUsuario, Guid> _preferenciaRepository;
 
