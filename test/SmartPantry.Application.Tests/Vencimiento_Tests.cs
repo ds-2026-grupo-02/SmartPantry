@@ -68,6 +68,15 @@ public class Vencimiento_Tests
         var producto = new Producto(_productoId, "Leche", "Milk", "1L");
         productoRepo.GetAsync(_productoId).Returns(Task.FromResult(producto));
         productoRepo.FindAsync(_productoId).Returns(Task.FromResult<Producto?>(producto));
+        productoRepo.GetListAsync(
+                Arg.Any<System.Linq.Expressions.Expression<Func<Producto, bool>>>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var predicate = call.Arg<System.Linq.Expressions.Expression<Func<Producto, bool>>>().Compile();
+                return Task.FromResult(new[] { producto }.Where(predicate).ToList());
+            });
 
         itemRepo.GetQueryableAsync().Returns(call => Task.FromResult(items.AsQueryable()));
         itemRepo.InsertAsync(Arg.Any<ItemDespensa>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
