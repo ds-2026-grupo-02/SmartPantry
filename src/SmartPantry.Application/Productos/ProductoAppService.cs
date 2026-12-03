@@ -67,7 +67,15 @@ public class ProductoAppService :
                 .WithData("ProductoId", id);
         }
 
-        await base.DeleteAsync(id);
+        try
+        {
+            await base.DeleteAsync(id);
+        }
+        catch (AbpDbConcurrencyException)
+        {
+            throw new BusinessException(SmartPantryDomainErrorCodes.ProductoEnUsoEnDespensa)
+                .WithData("ProductoId", id);
+        }
     }
 
     public override async Task<ProductoDto> CreateAsync(CreateUpdateProductoDto input)
