@@ -2,6 +2,7 @@ using NSubstitute;
 using Shouldly;
 using SmartPantry.Advertencias;
 using SmartPantry.CatalogoExterno;
+using SmartPantry.Despensa;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -29,10 +30,12 @@ public class ProductoAppService_ExternalSearch_Tests
     {
         _externalClientMock = Substitute.For<IExternalProductCatalogClient>();
         _productoRepositoryMock = Substitute.For<IRepository<Producto, Guid>>();
+        var itemDespensaRepositoryMock = Substitute.For<IRepository<ItemDespensa, Guid>>();
         _evaluadorMock = Substitute.For<IEvaluadorAdvertenciasAlimentarias>();
         _cancellationTokenProvider = Substitute.For<ICancellationTokenProvider>();
         _productoAppService = new ProductoAppService(
             _productoRepositoryMock,
+            itemDespensaRepositoryMock,
             _externalClientMock,
             _evaluadorMock,
             _cancellationTokenProvider);

@@ -2,13 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
+using SmartPantry.Advertencias;
+using SmartPantry.CatalogoExterno;
+using SmartPantry.Despensa;
+using SmartPantry.Permissions;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
 using Volo.Abp.Domain.Repositories;
-using Microsoft.AspNetCore.Authorization;
-using SmartPantry.Advertencias;
-using SmartPantry.CatalogoExterno;
 using Volo.Abp.Threading;
 
 namespace SmartPantry.Productos;
@@ -24,21 +26,37 @@ public class ProductoAppService :
     IProductoAppService
 {
     private readonly IRepository<Producto, Guid> _productoRepository;
+    private readonly IRepository<ItemDespensa, Guid> _itemDespensaRepository;
     private readonly IExternalProductCatalogClient _externalProductCatalogClient;
     private readonly IEvaluadorAdvertenciasAlimentarias _evaluadorAdvertencias;
     private readonly ICancellationTokenProvider _cancellationTokenProvider;
 
     public ProductoAppService(
         IRepository<Producto, Guid> repository,
+        IRepository<ItemDespensa, Guid> itemDespensaRepository,
         IExternalProductCatalogClient externalProductCatalogClient,
         IEvaluadorAdvertenciasAlimentarias evaluadorAdvertencias,
         ICancellationTokenProvider cancellationTokenProvider)
         : base(repository)
     {
         _productoRepository = repository;
+        _itemDespensaRepository = itemDespensaRepository;
         _externalProductCatalogClient = externalProductCatalogClient;
         _evaluadorAdvertencias = evaluadorAdvertencias;
         _cancellationTokenProvider = cancellationTokenProvider;
+    }
+
+    [Authorize(SmartPantryPermissions.Productos.Admin)]
+    public override async Task DeleteAsync(Guid id)
+    {
+        var estaEnUso = await _itemDespensaRepository.AnyAsync(x => x.ProductoId == id);
+        if (estaEnUso)
+        {
+            throw new BusinessException("SmartPantry:ProductoEnUsoEnDespensa")
+                .WithData("ProductoId", id);
+        }
+
+        await base.DeleteAsync(id);
     }
 
     public override async Task<ProductoDto> CreateAsync(CreateUpdateProductoDto input)

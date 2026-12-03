@@ -19,6 +19,17 @@ public class SmartPantryPermissionDefinitionProvider : PermissionDefinitionProvi
             SmartPantryPermissions.Metricas.VerCatalogoExterno,
             L("Permission:Metricas.CatalogoExterno")
         );
+
+        var productosPermission = smartPantryGroup.AddPermission(
+            SmartPantryPermissions.Productos.Default,
+            L("Permission:Productos")
+        );
+
+        productosPermission.AddChild(
+            SmartPantryPermissions.Productos.Admin,
+            L("Permission:Productos.Admin")
+        );
+
     }
 
     private static LocalizableString L(string name)

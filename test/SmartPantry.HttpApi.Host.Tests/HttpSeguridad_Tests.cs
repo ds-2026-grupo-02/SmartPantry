@@ -60,11 +60,30 @@ public class HttpSeguridad_Tests : IClassFixture<SmartPantryWebApplicationFactor
     private async Task<Guid> SembrarItemDespensaAsync(Guid usuarioId, DateTime? fechaVencimiento = null)
     {
         using var scope = _factory.Services.CreateScope();
-        var repo = scope.ServiceProvider.GetRequiredService<IRepository<ItemDespensa, Guid>>();
+        var productoRepo = scope.ServiceProvider.GetRequiredService<IRepository<Producto, Guid>>();
+        var itemRepo = scope.ServiceProvider.GetRequiredService<IRepository<ItemDespensa, Guid>>();
+
         var itemId = Guid.NewGuid();
         var productoId = Guid.NewGuid();
+        var codigoBarras = $"789{Guid.NewGuid().ToString("N")[..10]}";
 
-        await repo.InsertAsync(
+        await productoRepo.InsertAsync(
+            new Producto(
+                productoId,
+                "Producto Prueba",
+                "Test Product",
+                codigoBarras,
+                cantidad: null,
+                marca: null,
+                imagenUrl: null,
+                categorias: null,
+                ingredientes: null,
+                alergenos: null,
+                nutriScore: null,
+                nova: null),
+            autoSave: true);
+
+        await itemRepo.InsertAsync(
             new ItemDespensa(itemId, usuarioId, productoId, fechaVencimiento ?? DateTime.Today.AddDays(10)),
             autoSave: true);
 
