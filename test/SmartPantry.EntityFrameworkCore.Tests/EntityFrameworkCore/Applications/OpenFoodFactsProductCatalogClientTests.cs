@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -6,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -37,7 +39,8 @@ public class OpenFoodFactsProductCatalogClientTests : SmartPantryEntityFramework
 
     private OpenFoodFactsProductCatalogClient CrearClienteConHandler(
         HttpMessageHandler handler,
-        IRepository<RegistroLlamadaExterna, Guid>? customRepo = null)
+        IRepository<RegistroLlamadaExterna, Guid>? customRepo = null,
+        ILogger<OpenFoodFactsProductCatalogClient>? logger = null)
     {
         var httpClient = new HttpClient(handler)
         {
@@ -50,7 +53,7 @@ public class OpenFoodFactsProductCatalogClientTests : SmartPantryEntityFramework
             _unitOfWorkManager,
             _guidGenerator,
             _clock,
-            NullLogger<OpenFoodFactsProductCatalogClient>.Instance
+            logger ?? NullLogger<OpenFoodFactsProductCatalogClient>.Instance
         );
     }
 
@@ -90,6 +93,182 @@ public class OpenFoodFactsProductCatalogClientTests : SmartPantryEntityFramework
             registros[0].CodigoHttp.ShouldBe(200);
             registros[0].DuracionMs.ShouldBeGreaterThanOrEqualTo(0);
         });
+    }
+
+    [Fact]
+    public async Task GetByBarcodeAsync_Deberia_Loguear_Information_Con_Propiedades_Sin_Cuerpo_Json_Cuando_Responde_200()
+    {
+        var cuerpoJsonSensible = """
+        {
+          "status": "success",
+          "product": {
+            "code": "3017620422003",
+            "product_name": "Nutella",
+            "ingredients_text": "TOKEN_SECRETO_NO_LOGUEAR"
+          }
+        }
+        """;
+
+        var handler = new FakeHttpMessageHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(cuerpoJsonSensible, Encoding.UTF8, "application/json")
+            });
+
+        var logger = new FakeLogger();
+        var client = CrearClienteConHandler(handler, logger: logger);
+
+        var producto = await client.GetByBarcodeAsync("3017620422003");
+
+        producto.ShouldNotBeNull();
+        logger.Entries.Count.ShouldBe(1);
+
+        var entry = logger.Entries[0];
+        entry.LogLevel.ShouldBe(LogLevel.Information);
+        entry.Message.ShouldContain("Operacion");
+        entry.Message.ShouldContain("DuracionMs");
+        entry.Message.ShouldContain("CodigoHttp");
+        entry.Message.ShouldContain("Resultado");
+        entry.Message.ShouldNotContain("TOKEN_SECRETO_NO_LOGUEAR");
+        entry.Message.ShouldNotContain("Nutella");
+
+        entry.StateProperties["Operacion"].ShouldBe(TipoOperacionCatalogoExterno.BusquedaPorCodigo);
+        entry.StateProperties["CodigoHttp"].ShouldBe(200);
+        entry.StateProperties["Resultado"].ShouldBe(ResultadoLlamadaExterna.Success);
+        ((long)entry.StateProperties["DuracionMs"]!).ShouldBeGreaterThanOrEqualTo(0);
+    }
+
+    [Fact]
+    public async Task GetByBarcodeAsync_Deberia_Loguear_Information_Cuando_Responde_404_NotFound()
+    {
+        var handler = new FakeHttpMessageHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.NotFound));
+
+        var logger = new FakeLogger();
+        var client = CrearClienteConHandler(handler, logger: logger);
+
+        var producto = await client.GetByBarcodeAsync("0000000000000");
+
+        producto.ShouldBeNull();
+        logger.Entries.Count.ShouldBe(1);
+
+        var entry = logger.Entries[0];
+        entry.LogLevel.ShouldBe(LogLevel.Information);
+        entry.Message.ShouldNotContain("incidencia");
+        entry.StateProperties["Operacion"].ShouldBe(TipoOperacionCatalogoExterno.BusquedaPorCodigo);
+        entry.StateProperties["CodigoHttp"].ShouldBe(404);
+        entry.StateProperties["Resultado"].ShouldBe(ResultadoLlamadaExterna.NotFound);
+    }
+
+    [Fact]
+    public async Task GetByBarcodeAsync_Deberia_Loguear_Warning_Cuando_Responde_429_RateLimited()
+    {
+        var handler = new FakeHttpMessageHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+
+        var logger = new FakeLogger();
+        var client = CrearClienteConHandler(handler, logger: logger);
+
+        await Should.ThrowAsync<CatalogoExternoException>(async () =>
+        {
+            await client.GetByBarcodeAsync("3017620422003");
+        });
+
+        logger.Entries.Count.ShouldBe(1);
+        var entry = logger.Entries[0];
+        entry.LogLevel.ShouldBe(LogLevel.Warning);
+        entry.StateProperties["Operacion"].ShouldBe(TipoOperacionCatalogoExterno.BusquedaPorCodigo);
+        entry.StateProperties["CodigoHttp"].ShouldBe(429);
+        entry.StateProperties["Resultado"].ShouldBe(ResultadoLlamadaExterna.RateLimited);
+    }
+
+    [Fact]
+    public async Task GetByBarcodeAsync_Deberia_Loguear_Warning_Cuando_Responde_500_Error()
+    {
+        var handler = new FakeHttpMessageHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.InternalServerError));
+
+        var logger = new FakeLogger();
+        var client = CrearClienteConHandler(handler, logger: logger);
+
+        await Should.ThrowAsync<CatalogoExternoException>(async () =>
+        {
+            await client.GetByBarcodeAsync("3017620422003");
+        });
+
+        logger.Entries.Count.ShouldBe(1);
+        var entry = logger.Entries[0];
+        entry.LogLevel.ShouldBe(LogLevel.Warning);
+        entry.StateProperties["Operacion"].ShouldBe(TipoOperacionCatalogoExterno.BusquedaPorCodigo);
+        entry.StateProperties["CodigoHttp"].ShouldBe(500);
+        entry.StateProperties["Resultado"].ShouldBe(ResultadoLlamadaExterna.Error);
+    }
+
+    [Fact]
+    public async Task SearchByTextAsync_Deberia_Loguear_Warning_Cuando_Json_Es_Invalido()
+    {
+        var handler = new FakeHttpMessageHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{ json invalido", Encoding.UTF8, "application/json")
+            });
+
+        var logger = new FakeLogger();
+        var client = CrearClienteConHandler(handler, logger: logger);
+
+        await Should.ThrowAsync<CatalogoExternoException>(async () =>
+        {
+            await client.SearchByTextAsync("cafe");
+        });
+
+        logger.Entries.Count.ShouldBe(1);
+        var entry = logger.Entries[0];
+        entry.LogLevel.ShouldBe(LogLevel.Warning);
+        entry.StateProperties["Operacion"].ShouldBe(TipoOperacionCatalogoExterno.BusquedaPorTexto);
+        entry.StateProperties["CodigoHttp"].ShouldBe(200);
+        entry.StateProperties["Resultado"].ShouldBe(ResultadoLlamadaExterna.Error);
+    }
+
+    [Fact]
+    public async Task GetByBarcodeAsync_Deberia_Loguear_Warning_Cuando_Ocurre_Timeout()
+    {
+        var handler = new FakeHttpMessageHandler(_ =>
+            throw new TaskCanceledException("Timeout simulado"));
+
+        var logger = new FakeLogger();
+        var client = CrearClienteConHandler(handler, logger: logger);
+
+        await Should.ThrowAsync<CatalogoExternoException>(async () =>
+        {
+            await client.GetByBarcodeAsync("3017620422003");
+        });
+
+        logger.Entries.Count.ShouldBe(1);
+        var entry = logger.Entries[0];
+        entry.LogLevel.ShouldBe(LogLevel.Warning);
+        entry.StateProperties["Operacion"].ShouldBe(TipoOperacionCatalogoExterno.BusquedaPorCodigo);
+        entry.StateProperties["CodigoHttp"].ShouldBeNull();
+        entry.StateProperties["Resultado"].ShouldBe(ResultadoLlamadaExterna.Timeout);
+    }
+
+    [Fact]
+    public async Task GetByBarcodeAsync_No_Deberia_Loguear_Finalizacion_Cuando_Caller_Cancela()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var handler = new FakeHttpMessageHandler(_ =>
+            throw new TaskCanceledException("Cancelado por el llamador", null, cts.Token));
+
+        var logger = new FakeLogger();
+        var client = CrearClienteConHandler(handler, logger: logger);
+
+        await Should.ThrowAsync<OperationCanceledException>(async () =>
+        {
+            await client.GetByBarcodeAsync("3017620422003", cancellationToken: cts.Token);
+        });
+
+        logger.Entries.ShouldBeEmpty();
     }
 
     [Fact]
@@ -560,4 +739,43 @@ public class OpenFoodFactsProductCatalogClientTests : SmartPantryEntityFramework
             return Task.FromResult(_responder(request));
         }
     }
+
+    private sealed class FakeLogger : ILogger<OpenFoodFactsProductCatalogClient>
+    {
+        public List<CapturedLogEntry> Entries { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            var props = new Dictionary<string, object?>(StringComparer.Ordinal);
+            if (state is IEnumerable<KeyValuePair<string, object?>> pairs)
+            {
+                foreach (var kvp in pairs)
+                {
+                    if (kvp.Key != "{OriginalFormat}")
+                    {
+                        props[kvp.Key] = kvp.Value;
+                    }
+                }
+            }
+
+            Entries.Add(new CapturedLogEntry(
+                logLevel,
+                formatter(state, exception),
+                props));
+        }
+    }
+
+    private sealed record CapturedLogEntry(
+        LogLevel LogLevel,
+        string Message,
+        IReadOnlyDictionary<string, object?> StateProperties);
 }

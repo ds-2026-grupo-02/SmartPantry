@@ -255,6 +255,12 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
             stopwatch.Stop();
             if (registrarMetrica)
             {
+                RegistrarLogLlamadaExterna(
+                    tipoOperacion,
+                    stopwatch.ElapsedMilliseconds,
+                    contexto.CodigoHttp,
+                    contexto.Resultado);
+
                 await RegistrarLlamadaAsync(
                     tipoOperacion,
                     fechaInicioUtc,
@@ -391,10 +397,40 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
         {
             _logger.LogWarning(
                 ex,
-                "No se pudo registrar la métrica de llamada externa (Operación: {TipoOperacion}, Resultado: {Resultado}, CodigoHttp: {CodigoHttp}).",
+                "No se pudo registrar la métrica de llamada externa (Operacion: {Operacion}, Resultado: {Resultado}, CodigoHttp: {CodigoHttp}).",
                 tipoOperacion,
                 resultado,
                 codigoHttp);
+        }
+    }
+
+    private void RegistrarLogLlamadaExterna(
+        TipoOperacionCatalogoExterno tipoOperacion,
+        long duracionMs,
+        int? codigoHttp,
+        ResultadoLlamadaExterna resultado)
+    {
+        var esIncidencia = resultado is ResultadoLlamadaExterna.Error
+            or ResultadoLlamadaExterna.Timeout
+            or ResultadoLlamadaExterna.RateLimited;
+
+        if (esIncidencia)
+        {
+            _logger.LogWarning(
+                "Llamada externa finalizada con incidencia. Operacion: {Operacion}, DuracionMs: {DuracionMs}, CodigoHttp: {CodigoHttp}, Resultado: {Resultado}",
+                tipoOperacion,
+                duracionMs,
+                codigoHttp,
+                resultado);
+        }
+        else
+        {
+            _logger.LogInformation(
+                "Llamada externa finalizada. Operacion: {Operacion}, DuracionMs: {DuracionMs}, CodigoHttp: {CodigoHttp}, Resultado: {Resultado}",
+                tipoOperacion,
+                duracionMs,
+                codigoHttp,
+                resultado);
         }
     }
 
