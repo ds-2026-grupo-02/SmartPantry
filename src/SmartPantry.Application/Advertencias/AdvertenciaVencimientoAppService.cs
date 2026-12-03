@@ -12,7 +12,7 @@ using Volo.Abp.Users;
 namespace SmartPantry.Advertencias;
 
 [Authorize]
-public class AdvertenciaVencimientoAppService : ApplicationService, IAdvertenciaVencimientoAppService
+public class AdvertenciaVencimientoAppService : SmartPantryAppService, IAdvertenciaVencimientoAppService
 {
     private readonly IRepository<AdvertenciaVencimiento, Guid> _advertenciaRepository;
 
