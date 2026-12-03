@@ -9,6 +9,7 @@ using Volo.Abp.Domain.Repositories;
 using Microsoft.AspNetCore.Authorization;
 using SmartPantry.Advertencias;
 using SmartPantry.CatalogoExterno;
+using SmartPantry.Localization;
 using Volo.Abp.Threading;
 
 namespace SmartPantry.Productos;
