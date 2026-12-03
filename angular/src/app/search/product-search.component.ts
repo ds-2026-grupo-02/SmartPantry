@@ -232,7 +232,7 @@ export class ProductSearchComponent implements OnDestroy {
           this.viewProductDetail(product);
         },
         error: (err) => {
-          this.handleSearchError(err, true);
+          this.handleSearchError(err);
         },
       });
   }
@@ -273,12 +273,12 @@ export class ProductSearchComponent implements OnDestroy {
           this.cdr.detectChanges();
         },
         error: (err) => {
-          this.handleSearchError(err, false);
+          this.handleSearchError(err);
         },
       });
   }
 
-  private handleSearchError(err: any, isBarcode: boolean): void {
+  private handleSearchError(err: any): void {
     const backendError = err?.error?.error;
     const code: string | undefined = backendError?.code;
     const message: string | undefined = backendError?.message;
