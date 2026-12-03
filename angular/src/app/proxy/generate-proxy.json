@@ -1383,6 +1383,150 @@
             }
           }
         },
+        "SmartPantry.Advertencias.AlertaCompatibilidadAppService": {
+          "controllerName": "AlertaCompatibilidad",
+          "controllerGroupName": "AlertaCompatibilidad",
+          "isRemoteService": true,
+          "isIntegrationService": false,
+          "apiVersion": null,
+          "type": "SmartPantry.Advertencias.AlertaCompatibilidadAppService",
+          "summary": null,
+          "remarks": null,
+          "description": null,
+          "displayName": null,
+          "interfaces": [
+            {
+              "type": "SmartPantry.Advertencias.IAlertaCompatibilidadAppService",
+              "name": "IAlertaCompatibilidadAppService",
+              "methods": [
+                {
+                  "name": "GetClavesDescartadasAsync",
+                  "parametersOnMethod": [],
+                  "returnValue": {
+                    "type": "Volo.Abp.Application.Dtos.ListResultDto<System.String>",
+                    "typeSimple": "Volo.Abp.Application.Dtos.ListResultDto<string>",
+                    "summary": null,
+                    "contentTypes": null,
+                    "isRemoteStream": false
+                  }
+                },
+                {
+                  "name": "DescartarAsync",
+                  "parametersOnMethod": [
+                    {
+                      "name": "input",
+                      "typeAsString": "SmartPantry.Advertencias.DescartarAlertaCompatibilidadInput, SmartPantry.Application.Contracts",
+                      "type": "SmartPantry.Advertencias.DescartarAlertaCompatibilidadInput",
+                      "typeSimple": "SmartPantry.Advertencias.DescartarAlertaCompatibilidadInput",
+                      "isOptional": false,
+                      "defaultValue": null,
+                      "summary": null,
+                      "description": null,
+                      "displayName": null
+                    }
+                  ],
+                  "returnValue": {
+                    "type": "System.Void",
+                    "typeSimple": "System.Void",
+                    "summary": null,
+                    "contentTypes": null,
+                    "isRemoteStream": false
+                  }
+                }
+              ]
+            }
+          ],
+          "actions": {
+            "GetClavesDescartadasAsync": {
+              "uniqueName": "GetClavesDescartadasAsync",
+              "name": "GetClavesDescartadasAsync",
+              "httpMethod": "GET",
+              "url": "api/app/alerta-compatibilidad/claves-descartadas",
+              "supportedVersions": [],
+              "parametersOnMethod": [],
+              "parameters": [],
+              "returnValue": {
+                "type": "Volo.Abp.Application.Dtos.ListResultDto<System.String>",
+                "typeSimple": "Volo.Abp.Application.Dtos.ListResultDto<string>",
+                "summary": null,
+                "contentTypes": [
+                  "text/plain",
+                  "application/json",
+                  "text/json"
+                ],
+                "isRemoteStream": false
+              },
+              "allowAnonymous": false,
+              "authorizeDatas": [
+                {
+                  "policy": null,
+                  "roles": null
+                }
+              ],
+              "implementFrom": "SmartPantry.Advertencias.IAlertaCompatibilidadAppService",
+              "summary": null,
+              "remarks": null,
+              "description": null,
+              "displayName": null
+            },
+            "DescartarAsyncByInput": {
+              "uniqueName": "DescartarAsyncByInput",
+              "name": "DescartarAsync",
+              "httpMethod": "POST",
+              "url": "api/app/alerta-compatibilidad/descartar",
+              "supportedVersions": [],
+              "parametersOnMethod": [
+                {
+                  "name": "input",
+                  "typeAsString": "SmartPantry.Advertencias.DescartarAlertaCompatibilidadInput, SmartPantry.Application.Contracts",
+                  "type": "SmartPantry.Advertencias.DescartarAlertaCompatibilidadInput",
+                  "typeSimple": "SmartPantry.Advertencias.DescartarAlertaCompatibilidadInput",
+                  "isOptional": false,
+                  "defaultValue": null,
+                  "summary": null,
+                  "description": null,
+                  "displayName": null
+                }
+              ],
+              "parameters": [
+                {
+                  "nameOnMethod": "input",
+                  "name": "input",
+                  "jsonName": null,
+                  "type": "SmartPantry.Advertencias.DescartarAlertaCompatibilidadInput",
+                  "typeSimple": "SmartPantry.Advertencias.DescartarAlertaCompatibilidadInput",
+                  "isOptional": false,
+                  "defaultValue": null,
+                  "constraintTypes": null,
+                  "bindingSourceId": "Body",
+                  "descriptorName": "",
+                  "summary": null,
+                  "description": null,
+                  "displayName": null
+                }
+              ],
+              "returnValue": {
+                "type": "System.Void",
+                "typeSimple": "System.Void",
+                "summary": null,
+                "contentTypes": null,
+                "isRemoteStream": false
+              },
+              "allowAnonymous": false,
+              "authorizeDatas": [
+                {
+                  "policy": null,
+                  "roles": null
+                }
+              ],
+              "implementFrom": "SmartPantry.Advertencias.IAlertaCompatibilidadAppService",
+              "summary": null,
+              "remarks": null,
+              "description": null,
+              "displayName": null
+            }
+          }
+        },
         "SmartPantry.Despensa.DespensaAppService": {
           "controllerName": "Despensa",
           "controllerGroupName": "Despensa",
@@ -2746,6 +2890,29 @@
               "name": "IProductoAppService",
               "methods": [
                 {
+                  "name": "FindByBarcodeAsync",
+                  "parametersOnMethod": [
+                    {
+                      "name": "codigoBarras",
+                      "typeAsString": "System.String, System.Private.CoreLib",
+                      "type": "System.String",
+                      "typeSimple": "string",
+                      "isOptional": false,
+                      "defaultValue": null,
+                      "summary": null,
+                      "description": null,
+                      "displayName": null
+                    }
+                  ],
+                  "returnValue": {
+                    "type": "SmartPantry.Productos.ProductoDto",
+                    "typeSimple": "SmartPantry.Productos.ProductoDto",
+                    "summary": null,
+                    "contentTypes": null,
+                    "isRemoteStream": false
+                  }
+                },
+                {
                   "name": "SearchByBarcodeAsync",
                   "parametersOnMethod": [
                     {
@@ -3145,6 +3312,66 @@
                 }
               ],
               "implementFrom": "Volo.Abp.Application.Services.IReadOnlyAppService<SmartPantry.Productos.ProductoDto,SmartPantry.Productos.ProductoDto,System.Guid,Volo.Abp.Application.Dtos.PagedAndSortedResultRequestDto>",
+              "summary": null,
+              "remarks": null,
+              "description": null,
+              "displayName": null
+            },
+            "FindByBarcodeAsyncByCodigoBarras": {
+              "uniqueName": "FindByBarcodeAsyncByCodigoBarras",
+              "name": "FindByBarcodeAsync",
+              "httpMethod": "POST",
+              "url": "api/app/producto/find-by-barcode",
+              "supportedVersions": [],
+              "parametersOnMethod": [
+                {
+                  "name": "codigoBarras",
+                  "typeAsString": "System.String, System.Private.CoreLib",
+                  "type": "System.String",
+                  "typeSimple": "string",
+                  "isOptional": false,
+                  "defaultValue": null,
+                  "summary": null,
+                  "description": null,
+                  "displayName": null
+                }
+              ],
+              "parameters": [
+                {
+                  "nameOnMethod": "codigoBarras",
+                  "name": "codigoBarras",
+                  "jsonName": null,
+                  "type": "System.String",
+                  "typeSimple": "string",
+                  "isOptional": false,
+                  "defaultValue": null,
+                  "constraintTypes": null,
+                  "bindingSourceId": "ModelBinding",
+                  "descriptorName": "",
+                  "summary": null,
+                  "description": null,
+                  "displayName": null
+                }
+              ],
+              "returnValue": {
+                "type": "SmartPantry.Productos.ProductoDto",
+                "typeSimple": "SmartPantry.Productos.ProductoDto",
+                "summary": null,
+                "contentTypes": [
+                  "text/plain",
+                  "application/json",
+                  "text/json"
+                ],
+                "isRemoteStream": false
+              },
+              "allowAnonymous": false,
+              "authorizeDatas": [
+                {
+                  "policy": null,
+                  "roles": null
+                }
+              ],
+              "implementFrom": "SmartPantry.Productos.IProductoAppService",
               "summary": null,
               "remarks": null,
               "description": null,
@@ -8634,6 +8861,35 @@
           "isRequired": false,
           "minLength": null,
           "maxLength": null,
+          "minimum": null,
+          "maximum": null,
+          "regex": null,
+          "isNullable": false,
+          "summary": null,
+          "description": null,
+          "displayName": null
+        }
+      ],
+      "summary": null,
+      "remarks": null,
+      "description": null,
+      "displayName": null
+    },
+    "SmartPantry.Advertencias.DescartarAlertaCompatibilidadInput": {
+      "baseType": null,
+      "isEnum": false,
+      "enumNames": null,
+      "enumValues": null,
+      "genericArguments": null,
+      "properties": [
+        {
+          "name": "AlertaKey",
+          "jsonName": null,
+          "type": "System.String",
+          "typeSimple": "string",
+          "isRequired": true,
+          "minLength": 0,
+          "maxLength": 256,
           "minimum": null,
           "maximum": null,
           "regex": null,

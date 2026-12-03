@@ -87,6 +87,35 @@ namespace SmartPantry.Migrations
                     b.ToTable("AppAdvertenciasVencimiento", (string)null);
                 });
 
+            modelBuilder.Entity("SmartPantry.Advertencias.AlertaCompatibilidadDescartada", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AlertaKey")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreationTime");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatorId");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId", "AlertaKey")
+                        .IsUnique();
+
+                    b.ToTable("AppAlertasCompatibilidadDescartadas", (string)null);
+                });
+
             modelBuilder.Entity("SmartPantry.CatalogoExterno.RegistroLlamadaExterna", b =>
                 {
                     b.Property<Guid>("Id")

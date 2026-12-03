@@ -45,6 +45,8 @@ public class SmartPantryDbContext :
     public DbSet<TenantConnectionString> TenantConnectionStrings { get; set; }
 
     /* Entidades Propias del Dominio */
+    public DbSet<AlertaCompatibilidadDescartada> AlertasCompatibilidadDescartadas { get; set; }
+
     public DbSet<NotaPrivadaDespensa> NotasPrivadasDespensa { get; set; }
     public DbSet<Producto> Productos { get; set; }
     public DbSet<ItemDespensa> ItemsDespensa { get; set; }
@@ -74,6 +76,21 @@ public class SmartPantryDbContext :
         builder.ConfigureBlobStoring();
 
         /* Mapeo de Entidades */
+        builder.Entity<AlertaCompatibilidadDescartada>(b =>
+        {
+            b.ToTable(SmartPantryConsts.DbTablePrefix + "AlertasCompatibilidadDescartadas", SmartPantryConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.UsuarioId)
+             .IsRequired();
+
+            b.Property(x => x.AlertaKey)
+             .IsRequired()
+             .HasMaxLength(AlertaCompatibilidadDescartadaConsts.MaxAlertaKeyLength);
+
+            b.HasIndex(x => new { x.UsuarioId, x.AlertaKey })
+             .IsUnique();
+        });
 
         builder.Entity<NotaPrivadaDespensa>(b =>
         {

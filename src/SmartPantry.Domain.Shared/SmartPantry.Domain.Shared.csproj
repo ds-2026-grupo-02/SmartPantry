@@ -33,5 +33,4 @@
     <EmbeddedResource Include="Localization\SmartPantry\*.json" />
     <Content Remove="Localization\SmartPantry\*.json" />
   </ItemGroup>
-
 </Project>
