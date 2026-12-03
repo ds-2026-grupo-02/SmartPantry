@@ -58,6 +58,12 @@ class MockDatatableColumnComponent {
 describe('PantryComponent', () => {
   let component: PantryComponent;
   let fixture: ComponentFixture<PantryComponent>;
+  let alertsSpyObj: {
+    loadAlertas: ReturnType<typeof vi.fn>;
+    registrarNombreItem: ReturnType<typeof vi.fn>;
+    eliminarNombreItem: ReturnType<typeof vi.fn>;
+    nombresItemsActivos: Map<string, string>;
+  };
 
   let mockDespensaService: {
     getList: ReturnType<typeof vi.fn>;
@@ -107,13 +113,24 @@ describe('PantryComponent', () => {
     },
   ];
 
+  function bindAlerts() {
+    component.alertsComponent = alertsSpyObj as unknown as AlertsComponent;
+  }
+
   beforeEach(async () => {
+    alertsSpyObj = {
+      loadAlertas: vi.fn(),
+      registrarNombreItem: vi.fn(),
+      eliminarNombreItem: vi.fn(),
+      nombresItemsActivos: new Map<string, string>(),
+    };
+
     mockDespensaService = {
       getList: vi.fn().mockReturnValue(
         of({
           items: sampleItems,
           totalCount: sampleItems.length,
-        } as PagedResultDto<DespensaDto>)
+        } as PagedResultDto<DespensaDto>),
       ),
       update: vi.fn().mockReturnValue(of({})),
       delete: vi.fn().mockReturnValue(of({})),
@@ -137,12 +154,7 @@ describe('PantryComponent', () => {
     };
 
     await TestBed.configureTestingModule({
-      imports: [
-        CommonModule,
-        ReactiveFormsModule,
-        NgxDatatableModule,
-        PantryComponent,
-      ],
+      imports: [CommonModule, ReactiveFormsModule, NgxDatatableModule, PantryComponent],
       providers: [
         provideRouter([]),
         { provide: DespensaService, useValue: mockDespensaService },
@@ -155,23 +167,18 @@ describe('PantryComponent', () => {
       .overrideComponent(PantryComponent, {
         remove: { imports: [AlertsComponent, ThemeSharedModule, NgxDatatableModule] },
         add: {
-          imports: [
-            MockAlertsComponent,
-            MockDatatableComponent,
-            MockDatatableColumnComponent,
-          ],
+          imports: [MockAlertsComponent, MockDatatableComponent, MockDatatableColumnComponent],
         },
       })
       .compileComponents();
 
     fixture = TestBed.createComponent(PantryComponent);
     component = fixture.componentInstance;
-    component.alertsComponent = {
-      loadAlertas: vi.fn(),
-      registrarNombreItem: vi.fn(),
-      eliminarNombreItem: vi.fn(),
-      nombresItemsActivos: new Map<string, string>(),
-    } as unknown as AlertsComponent;
+    bindAlerts();
+    fixture.detectChanges();
+    bindAlerts();
+    component.ngOnInit();
+    bindAlerts();
   });
 
   it('debe crearse correctamente el componente', () => {
@@ -179,14 +186,21 @@ describe('PantryComponent', () => {
   });
 
   it('debe registrar productoId y reutilizar items activos en alertsComponent al cargar la despensa', () => {
-    component.ngOnInit();
+    alertsSpyObj.registrarNombreItem.mockClear();
+    alertsSpyObj.loadAlertas.mockClear();
+    mockDespensaService.getList.mockClear();
+    bindAlerts();
 
-    expect(component.alertsComponent?.registrarNombreItem).toHaveBeenCalledWith(
+    component.list.get();
+    bindAlerts();
+
+    expect(mockDespensaService.getList).toHaveBeenCalled();
+    expect(alertsSpyObj.registrarNombreItem).toHaveBeenCalledWith(
       '11111111-1111-1111-1111-111111111111',
       'Arroz',
-      'prod-1'
+      'prod-1',
     );
-    expect(component.alertsComponent?.loadAlertas).toHaveBeenCalledWith(sampleItems);
+    expect(alertsSpyObj.loadAlertas).toHaveBeenCalledWith(sampleItems);
   });
 
   // =========================================================================
@@ -225,13 +239,18 @@ describe('PantryComponent', () => {
     });
 
     it('al hacer clic en el botón de reintentar debe invocar a loadItems, list.get() y alertsComponent.loadAlertas()', () => {
+      alertsSpyObj.loadAlertas.mockClear();
+      mockDespensaService.getList.mockClear();
+      bindAlerts();
       const listSpy = vi.spyOn(component.list, 'get');
 
       component.loadItems();
+      bindAlerts();
 
       expect(component.hasError).toBe(false);
       expect(listSpy).toHaveBeenCalled();
-      expect(component.alertsComponent?.loadAlertas).toHaveBeenCalled();
+      expect(mockDespensaService.getList).toHaveBeenCalled();
+      expect(alertsSpyObj.loadAlertas).toHaveBeenCalled();
     });
   });
 
@@ -266,7 +285,6 @@ describe('PantryComponent', () => {
       expect(component.list.page).toBe(0);
       expect(listSpy).toHaveBeenCalled();
 
-      // Si se pasa el mismo valor no debe volver a pedir
       listSpy.mockClear();
       component.setSoloConsumidos(true);
       expect(listSpy).not.toHaveBeenCalled();
@@ -310,7 +328,6 @@ describe('PantryComponent', () => {
       mockLocalizationService.currentLang = 'en';
       expect(component.getNombreProducto({ nombreProductoEs: 'SoloEspanol' })).toBe('SoloEspanol');
     });
-
   });
 
   // =========================================================================
@@ -348,19 +365,25 @@ describe('PantryComponent', () => {
     });
 
     it('debe llamar a despensaService.update, cerrar modal y refrescar lista y alertas cuando es válido', () => {
+      alertsSpyObj.loadAlertas.mockClear();
+      mockDespensaService.getList.mockClear();
+      bindAlerts();
+
       component.form.get('fechaVencimiento')?.setValue('2028-05-15');
       const listSpy = vi.spyOn(component.list, 'get');
 
       component.save();
+      bindAlerts();
 
       expect(mockDespensaService.update).toHaveBeenCalledWith(
         sampleItems[0].id,
         { fechaVencimiento: '2028-05-15' },
-        { skipHandleError: true }
+        { skipHandleError: true },
       );
       expect(component.isModalOpen).toBe(false);
       expect(listSpy).toHaveBeenCalled();
-      expect(component.alertsComponent?.loadAlertas).toHaveBeenCalled();
+      expect(mockDespensaService.getList).toHaveBeenCalled();
+      expect(alertsSpyObj.loadAlertas).toHaveBeenCalled();
     });
 
     it('debe manejar error del servidor al guardar sin cerrar el modal y mostrando toaster', () => {
@@ -396,7 +419,7 @@ describe('PantryComponent', () => {
       expect(mockDespensaService.guardarNotaPrivada).toHaveBeenCalledWith(
         sampleItems[0].id,
         { contenido: 'Nota actualizada' },
-        { skipHandleError: true }
+        { skipHandleError: true },
       );
       expect(component.isNotaModalOpen).toBe(false);
     });
@@ -442,16 +465,23 @@ describe('PantryComponent', () => {
     const itemId = '11111111-1111-1111-1111-111111111111';
 
     it('debe invocar a delete, recargar la lista y alertas si el usuario CONFIRMA', () => {
+      alertsSpyObj.loadAlertas.mockClear();
+      alertsSpyObj.eliminarNombreItem.mockClear();
+      mockDespensaService.getList.mockClear();
+      bindAlerts();
+
       mockConfirmationService.warn.mockReturnValue(of(Confirmation.Status.confirm));
       const listSpy = vi.spyOn(component.list, 'get');
 
       component.deleteItem(itemId);
+      bindAlerts();
 
       expect(mockConfirmationService.warn).toHaveBeenCalledWith('', '::Pantry:DeleteConfirmation');
       expect(mockDespensaService.delete).toHaveBeenCalledWith(itemId, { skipHandleError: true });
-      expect(component.alertsComponent?.eliminarNombreItem).toHaveBeenCalledWith(itemId);
+      expect(alertsSpyObj.eliminarNombreItem).toHaveBeenCalledWith(itemId);
       expect(listSpy).toHaveBeenCalled();
-      expect(component.alertsComponent?.loadAlertas).toHaveBeenCalled();
+      expect(mockDespensaService.getList).toHaveBeenCalled();
+      expect(alertsSpyObj.loadAlertas).toHaveBeenCalled();
     });
 
     it('NO debe invocar a delete si el usuario CANCELA', () => {
@@ -471,18 +501,25 @@ describe('PantryComponent', () => {
     const itemId = '11111111-1111-1111-1111-111111111111';
 
     it('debe invocar a marcarConsumido, refrescar lista y alertas si el usuario CONFIRMA', () => {
+      alertsSpyObj.loadAlertas.mockClear();
+      alertsSpyObj.eliminarNombreItem.mockClear();
+      mockDespensaService.getList.mockClear();
+      bindAlerts();
+
       mockConfirmationService.warn.mockReturnValue(of(Confirmation.Status.confirm));
       const listSpy = vi.spyOn(component.list, 'get');
 
       component.marcarConsumido(itemId);
+      bindAlerts();
 
       expect(mockConfirmationService.warn).toHaveBeenCalledWith('', '::Pantry:ConsumeConfirmation');
       expect(mockDespensaService.marcarConsumido).toHaveBeenCalledWith(itemId, {
         skipHandleError: true,
       });
-      expect(component.alertsComponent?.eliminarNombreItem).toHaveBeenCalledWith(itemId);
+      expect(alertsSpyObj.eliminarNombreItem).toHaveBeenCalledWith(itemId);
       expect(listSpy).toHaveBeenCalled();
-      expect(component.alertsComponent?.loadAlertas).toHaveBeenCalled();
+      expect(mockDespensaService.getList).toHaveBeenCalled();
+      expect(alertsSpyObj.loadAlertas).toHaveBeenCalled();
     });
 
     it('NO debe invocar a marcarConsumido si el usuario CANCELA', () => {

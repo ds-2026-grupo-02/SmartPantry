@@ -11,15 +11,9 @@ import { DespensaDto } from '../proxy/despensa/models';
 import { EstadoVencimiento } from '../proxy/despensa/estado-vencimiento.enum';
 import { AdvertenciaVencimientoService } from '../proxy/advertencias/advertencia-vencimiento.service';
 import { AdvertenciaVencimientoDto } from '../proxy/advertencias/models';
-<<<<<<< HEAD
-import { PreferenciaService } from '../proxy/preferencias/preferencia.service';
-import { PreferenciaDto } from '../proxy/preferencias/models';
-import { ProductoService } from '../proxy/productos/producto.service';
 import { AlertaCompatibilidadService } from '../proxy/advertencias/alerta-compatibilidad.service';
-=======
 import { EstadoAdvertenciaAlimentaria } from '../proxy/advertencias/estado-advertencia-alimentaria.enum';
 import { TipoDatoAlimentario } from '../proxy/advertencias/tipo-dato-alimentario.enum';
->>>>>>> a42a346 (refactor(alertas): consumir advertencia RF-12 desde backend y eliminar N+1 de productos (#74))
 
 describe('AlertsComponent', () => {
   let component: AlertsComponent;
@@ -30,14 +24,10 @@ describe('AlertsComponent', () => {
     getActivas: ReturnType<typeof vi.fn>;
     marcarComoVista: ReturnType<typeof vi.fn>;
   };
-<<<<<<< HEAD
-  let mockPreferenciaService: { get: ReturnType<typeof vi.fn> };
   let mockAlertaCompatibilidadService: {
     getClavesDescartadas: ReturnType<typeof vi.fn>;
     descartar: ReturnType<typeof vi.fn>;
   };
-=======
->>>>>>> a42a346 (refactor(alertas): consumir advertencia RF-12 desde backend y eliminar N+1 de productos (#74))
   let mockToasterService: { error: ReturnType<typeof vi.fn> };
   let mockLocalizationService: { currentLang: string; instant: ReturnType<typeof vi.fn> };
 
@@ -86,7 +76,7 @@ describe('AlertsComponent', () => {
         of({
           items: sampleItems,
           totalCount: sampleItems.length,
-        } as PagedResultDto<DespensaDto>)
+        } as PagedResultDto<DespensaDto>),
       ),
     };
 
@@ -95,18 +85,11 @@ describe('AlertsComponent', () => {
       marcarComoVista: vi.fn().mockReturnValue(of({})),
     };
 
-<<<<<<< HEAD
-    mockPreferenciaService = {
-      get: vi.fn().mockReturnValue(of(samplePreferencias)),
-    };
-
     mockAlertaCompatibilidadService = {
       getClavesDescartadas: vi.fn().mockReturnValue(of({ items: [] })),
       descartar: vi.fn().mockReturnValue(of(undefined)),
     };
 
-=======
->>>>>>> a42a346 (refactor(alertas): consumir advertencia RF-12 desde backend y eliminar N+1 de productos (#74))
     mockToasterService = {
       error: vi.fn(),
     };
@@ -122,11 +105,7 @@ describe('AlertsComponent', () => {
         provideRouter([]),
         { provide: DespensaService, useValue: mockDespensaService },
         { provide: AdvertenciaVencimientoService, useValue: mockAdvertenciaService },
-<<<<<<< HEAD
-        { provide: PreferenciaService, useValue: mockPreferenciaService },
         { provide: AlertaCompatibilidadService, useValue: mockAlertaCompatibilidadService },
-=======
->>>>>>> a42a346 (refactor(alertas): consumir advertencia RF-12 desde backend y eliminar N+1 de productos (#74))
         { provide: ToasterService, useValue: mockToasterService },
         { provide: LocalizationService, useValue: mockLocalizationService },
       ],
@@ -152,12 +131,11 @@ describe('AlertsComponent', () => {
     expect(component.alertasCompatibilidad[0].coincidencia).toBe('Arroz');
   });
 
-<<<<<<< HEAD
   it('debe omitir alertas de compatibilidad ya descartadas al cargar', () => {
     mockAlertaCompatibilidadService.getClavesDescartadas.mockReturnValue(
       of({
         items: ['compat-alergeno-11111111-1111-1111-1111-111111111111-arroz'],
-      })
+      }),
     );
 
     component.loadAlertas();
@@ -165,12 +143,8 @@ describe('AlertsComponent', () => {
     expect(component.alertasCompatibilidad).toEqual([]);
   });
 
-  it('no debe generar alertas de compatibilidad cuando mostrarAlertas es false', () => {
-    mockPreferenciaService.get.mockReturnValue(
-=======
   it('no debe generar alertas de compatibilidad cuando debeMostrarAlerta es false', () => {
     mockDespensaService.getList.mockReturnValue(
->>>>>>> a42a346 (refactor(alertas): consumir advertencia RF-12 desde backend y eliminar N+1 de productos (#74))
       of({
         items: [
           {
@@ -184,7 +158,7 @@ describe('AlertsComponent', () => {
           },
         ],
         totalCount: 1,
-      } as PagedResultDto<DespensaDto>)
+      } as PagedResultDto<DespensaDto>),
     );
 
     component.loadAlertas();
@@ -234,7 +208,7 @@ describe('AlertsComponent', () => {
           },
         ],
         totalCount: 1,
-      } as PagedResultDto<DespensaDto>)
+      } as PagedResultDto<DespensaDto>),
     );
 
     component.loadAlertas();
@@ -291,15 +265,13 @@ describe('AlertsComponent', () => {
 
     expect(mockAlertaCompatibilidadService.descartar).toHaveBeenCalledWith(
       { alertaKey: 'compat-1' },
-      { skipHandleError: true }
+      { skipHandleError: true },
     );
-    expect(component.alertasCompatibilidad.map((a) => a.id)).toEqual(['compat-2']);
+    expect(component.alertasCompatibilidad.map(a => a.id)).toEqual(['compat-2']);
   });
 
   it('debe mostrar error en toaster si falla descartarAlertaCompatibilidad', () => {
-    mockAlertaCompatibilidadService.descartar.mockReturnValue(
-      throwError(() => new Error('Error'))
-    );
+    mockAlertaCompatibilidadService.descartar.mockReturnValue(throwError(() => new Error('Error')));
 
     const alertaADescartar = {
       id: 'compat-1',
@@ -314,7 +286,7 @@ describe('AlertsComponent', () => {
 
     expect(mockToasterService.error).toHaveBeenCalledWith(
       '::Pantry:Error:SaveFailed',
-      '::Pantry:Error:ConnectionTitle'
+      '::Pantry:Error:ConnectionTitle',
     );
     expect(component.alertasCompatibilidad.length).toBe(1);
   });
@@ -326,7 +298,7 @@ describe('AlertsComponent', () => {
     expect(component.hasErrorAlertas).toBe(true);
     expect(mockToasterService.error).toHaveBeenCalledWith(
       '::Pantry:Error:LoadFailed',
-      '::Pantry:Error:ConnectionTitle'
+      '::Pantry:Error:ConnectionTitle',
     );
   });
 
@@ -359,18 +331,14 @@ describe('AlertsComponent', () => {
         nombreProductoEs: 'Leche',
         nombreProductoEn: 'Milk',
         tipoAdvertencia: 'VencimientoProximo',
-      })
+      }),
     ).toBe('Leche');
 
     (component as unknown as { nombresItemsActivos: Map<string, string> }).nombresItemsActivos =
       new Map<string, string>([['11111111-1111-1111-1111-111111111111', 'Arroz']]);
 
-    expect(
-      component.getNombreProductoPorId('11111111-1111-1111-1111-111111111111')
-    ).toBe('Arroz');
-    expect(
-      component.getNombreProductoPorId('id-inexistente')
-    ).toBe('::Pantry:WithoutName');
+    expect(component.getNombreProductoPorId('11111111-1111-1111-1111-111111111111')).toBe('Arroz');
+    expect(component.getNombreProductoPorId('id-inexistente')).toBe('::Pantry:WithoutName');
   });
 
   it('debe resolver el productoId desde el DTO o el mapa para enlazar al detalle de producto', () => {
@@ -381,7 +349,7 @@ describe('AlertsComponent', () => {
         id: 'a-1',
         itemDespensaId: 'otro-item',
         productoId: 'prod-dto',
-      })
+      }),
     ).toBe('prod-dto');
     expect(component.getProductoIdPorItem('11111111-1111-1111-1111-111111111111')).toBe('prod-1');
     expect(component.getProductoIdPorItem('id-inexistente')).toBeNull();
@@ -407,7 +375,7 @@ describe('AlertsComponent', () => {
     expect(mockAlertaCompatibilidadService.descartar).toHaveBeenCalledTimes(1);
     expect(mockAlertaCompatibilidadService.descartar).toHaveBeenCalledWith(
       { alertaKey: 'compat-alergeno-item-1-gluten' },
-      { skipHandleError: true }
+      { skipHandleError: true },
     );
 
     requestEnVuelo$.next();
@@ -420,14 +388,14 @@ describe('AlertsComponent', () => {
     mockAlertaCompatibilidadService.getClavesDescartadas.mockReturnValueOnce(
       of({
         items: ['compat-alergeno-11111111-1111-1111-1111-111111111111-arroz'],
-      })
+      }),
     );
 
     component.loadAlertas();
     expect(component.alertasCompatibilidad).toEqual([]);
 
     mockAlertaCompatibilidadService.getClavesDescartadas.mockReturnValueOnce(
-      throwError(() => new Error('Error temporal'))
+      throwError(() => new Error('Error temporal')),
     );
 
     component.loadAlertas();
@@ -449,7 +417,7 @@ describe('AlertsComponent', () => {
             fechaVencimiento: '2026-12-02T00:00:00Z',
           },
         ],
-      })
+      }),
     );
 
     component.ngOnInit();

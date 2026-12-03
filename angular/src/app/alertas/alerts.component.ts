@@ -10,16 +10,9 @@ import { DespensaDto } from '../proxy/despensa/models';
 import { EstadoVencimiento } from '../proxy/despensa/estado-vencimiento.enum';
 import { AdvertenciaVencimientoService } from '../proxy/advertencias/advertencia-vencimiento.service';
 import { AdvertenciaVencimientoDto } from '../proxy/advertencias/models';
-<<<<<<< HEAD
-import { PreferenciaService } from '../proxy/preferencias/preferencia.service';
-import { PreferenciaDto } from '../proxy/preferencias/models';
-import { ProductoService } from '../proxy/productos/producto.service';
-import { ProductoDto } from '../proxy/productos/models';
 import { AlertaCompatibilidadService } from '../proxy/advertencias/alerta-compatibilidad.service';
 import { DescartarAlertaCompatibilidadInput } from '../proxy/advertencias/models';
-=======
 import { TipoDatoAlimentario } from '../proxy/advertencias/tipo-dato-alimentario.enum';
->>>>>>> a42a346 (refactor(alertas): consumir advertencia RF-12 desde backend y eliminar N+1 de productos (#74))
 
 export interface AlertaCompatibilidad {
   id: string;
@@ -56,8 +49,8 @@ export class AlertsComponent implements OnInit {
     private toaster: ToasterService,
     private localizationService: LocalizationService,
     private alertaCompatibilidadService: AlertaCompatibilidadService,
-    private cdr: ChangeDetectorRef
-  ) { }
+    private cdr: ChangeDetectorRef,
+  ) {}
 
   ngOnInit(): void {
     if (this.autoLoad) {
@@ -74,7 +67,10 @@ export class AlertsComponent implements OnInit {
     return Boolean(clave) && this.descartandoClaves.has(clave);
   }
 
-  getNombreProducto(item: { nombreProductoEs?: string | null; nombreProductoEn?: string | null }): string | null {
+  getNombreProducto(item: {
+    nombreProductoEs?: string | null;
+    nombreProductoEn?: string | null;
+  }): string | null {
     const lang = (this.localizationService.currentLang || '').toLowerCase();
     if (lang.startsWith('en')) {
       return item.nombreProductoEn || item.nombreProductoEs || null;
@@ -149,31 +145,18 @@ export class AlertsComponent implements OnInit {
 
     forkJoin({
       vencimientos: this.advertenciaService.getActivas({ skipHandleError: true }),
-<<<<<<< HEAD
-      preferencias: this.preferenciaService.get({ skipHandleError: true }).pipe(
-        catchError(() => of(null as PreferenciaDto | null))
-      ),
-      activos: this.despensaService
-        .getList({ soloConsumidos: false, maxResultCount: 1000 }, { skipHandleError: true })
-        .pipe(catchError(() => of({ items: [] as DespensaDto[], totalCount: 0 }))),
+      activos: activos$,
       clavesDescartadas: this.alertaCompatibilidadService
         .getClavesDescartadas({ skipHandleError: true })
         .pipe(catchError(() => of(null as { items?: string[] } | null))),
     }).subscribe({
-      next: ({ vencimientos, preferencias, activos, clavesDescartadas }) => {
+      next: ({ vencimientos, activos, clavesDescartadas }) => {
         if (clavesDescartadas?.items) {
           this.alertasCompatibilidadDescartadas = new Set<string>(
-            clavesDescartadas.items
-              .map(c => this.normalizarClave(c))
-              .filter(Boolean)
+            clavesDescartadas.items.map(c => this.normalizarClave(c)).filter(Boolean),
           );
         }
 
-=======
-      activos: activos$,
-    }).subscribe({
-      next: ({ vencimientos, activos }) => {
->>>>>>> a42a346 (refactor(alertas): consumir advertencia RF-12 desde backend y eliminar N+1 de productos (#74))
         const itemsActivos = activos.items ?? [];
         this.registrarNombresActivos(itemsActivos);
         this.alertasActivas = vencimientos.items ?? [];
@@ -191,7 +174,7 @@ export class AlertsComponent implements OnInit {
   }
 
   private normalizarTipoDatoAlimentario(
-    tipo?: TipoDatoAlimentario | string | number | null
+    tipo?: TipoDatoAlimentario | string | number | null,
   ): 'alergeno' | 'ingrediente' {
     if (tipo === TipoDatoAlimentario.Alergeno) {
       return 'alergeno';
@@ -207,65 +190,21 @@ export class AlertsComponent implements OnInit {
     const vistos = new Set<string>();
 
     for (const item of itemsActivos) {
-<<<<<<< HEAD
-      if (!item.id) continue;
-      const nombre = this.getNombreProducto(item) || this.localizationService.instant('::Pantry:WithoutName');
-      const producto = item.productoId ? productosMap.get(item.productoId) : undefined;
-
-      const alergenosProducto = this.textoDesdeCampo(producto?.alergenos);
-      const ingredientesProducto = this.textoDesdeCampo(producto?.ingredientes);
-      const nombresProducto = [item.nombreProductoEs ?? '', item.nombreProductoEn ?? '']
-        .join(' ')
-        .toLowerCase();
-
-      const textoAlergenos = `${alergenosProducto} ${ingredientesProducto} ${nombresProducto}`;
-      const textoIngredientes = `${ingredientesProducto} ${nombresProducto}`;
-
-      for (const alergeno of alergenos) {
-        const alergenoNorm = this.normalizarClave(alergeno);
-        const idAlerta = this.normalizarClave(`compat-alergeno-${item.id}-${alergenoNorm}`);
-        if (this.alertasCompatibilidadDescartadas.has(idAlerta)) continue;
-
-        if (textoAlergenos.includes(alergenoNorm)) {
-          resultado.push({
-            id: idAlerta,
-            itemDespensaId: item.id,
-            nombreProducto: nombre,
-            tipo: 'alergeno',
-            coincidencia: alergeno,
-          });
-        }
-      }
-
-      for (const ingrediente of ingredientes) {
-        const ingredienteNorm = this.normalizarClave(ingrediente);
-        const idAlerta = this.normalizarClave(`compat-ingrediente-${item.id}-${ingredienteNorm}`);
-        if (this.alertasCompatibilidadDescartadas.has(idAlerta)) continue;
-
-        if (textoIngredientes.includes(ingredienteNorm)) {
-          resultado.push({
-            id: idAlerta,
-            itemDespensaId: item.id,
-            nombreProducto: nombre,
-            tipo: 'ingrediente',
-            coincidencia: ingrediente,
-          });
-=======
       if (!item.id || !item.advertencia?.debeMostrarAlerta) {
         continue;
       }
 
-      const nombre = this.getNombreProducto(item) || this.localizationService.instant('::Pantry:WithoutName');
+      const nombre =
+        this.getNombreProducto(item) || this.localizationService.instant('::Pantry:WithoutName');
 
       for (const coincidencia of item.advertencia.coincidencias ?? []) {
         const tipo = this.normalizarTipoDatoAlimentario(coincidencia.tipoVigilado);
         const termino = (coincidencia.terminoVigilado || coincidencia.terminoProducto || '').trim();
         if (!termino) {
           continue;
->>>>>>> a42a346 (refactor(alertas): consumir advertencia RF-12 desde backend y eliminar N+1 de productos (#74))
         }
 
-        const idAlerta = `compat-${tipo}-${item.id}-${termino.toLowerCase()}`;
+        const idAlerta = this.normalizarClave(`compat-${tipo}-${item.id}-${termino}`);
         if (vistos.has(idAlerta) || this.alertasCompatibilidadDescartadas.has(idAlerta)) {
           continue;
         }
@@ -299,7 +238,7 @@ export class AlertsComponent implements OnInit {
         this.descartandoClaves.delete(claveNormalizada);
         this.alertasCompatibilidadDescartadas.add(claveNormalizada);
         this.alertasCompatibilidad = this.alertasCompatibilidad.filter(
-          x => this.normalizarClave(x.id) !== claveNormalizada
+          x => this.normalizarClave(x.id) !== claveNormalizada,
         );
         this.cdr.detectChanges();
       },
