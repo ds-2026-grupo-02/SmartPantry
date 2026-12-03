@@ -304,4 +304,51 @@ describe('ProductSearchComponent', () => {
     localizationServiceMock.currentLang = 'es';
     expect(component.getProductName(prod)).toBe('Nutella ES');
   });
+
+  it('debería pasar a estado empty cuando el backend devuelve código SmartPantry:ProductoNoEncontradoCatalogoExterno', () => {
+    productoServiceMock.searchByBarcode.mockReturnValue(
+      throwError(() => ({
+        error: {
+          error: {
+            code: 'SmartPantry:ProductoNoEncontradoCatalogoExterno',
+            message: 'Not found',
+          },
+        },
+      }))
+    );
+
+    component.setMode('barcode');
+    component.form.patchValue({ barcode: '0000000000000' });
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(component.state).toBe('empty');
+    expect(component.results).toEqual([]);
+  });
+
+  it('debería deshabilitar visualmente la tarjeta y no navegar si el producto no tiene código de barras', () => {
+    productoServiceMock.searchByText.mockReturnValue(
+      of({
+        items: [{ nombreEs: 'Producto sin código', codigoBarras: undefined }],
+        totalResultados: 1,
+        pagina: 1,
+        totalPaginas: 1,
+      })
+    );
+
+    component.form.patchValue({ text: 'producto' });
+    component.onSubmit();
+    fixture.detectChanges();
+
+    const card: HTMLElement | null = fixture.nativeElement.querySelector('[data-testid="result-card"]');
+    const btnDetail: HTMLElement | null = fixture.nativeElement.querySelector('[data-testid="btn-view-detail"]');
+
+    expect(card).not.toBeNull();
+    expect(card?.classList.contains('opacity-50')).toBe(true);
+    expect(card?.getAttribute('role')).toBeNull();
+    expect(btnDetail?.textContent).toContain('::ProductSearch:NoBarcodeAvailable');
+
+    card?.click();
+    expect(routerMock.navigate).not.toHaveBeenCalled();
+  });
 });
