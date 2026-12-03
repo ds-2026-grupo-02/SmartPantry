@@ -30,7 +30,7 @@
     "Home:AlertsDescription": "Check products close to expiring and automatic consumption notices.",
     "Home:AlertsButton": "View alerts",
     "Home:GuestProtectedTitle": "Protected Private Modules",
-    "Home:GuestProtectedDescription": "The My Pantry, Preferences, and Alerts modules require authentication to protect your personal data.",
+    "Home:GuestProtectedDescription": "The Search, My Pantry, Preferences, and Alerts modules require authentication to protect your personal data.",
     "Home:GuestProtectedButton": "Sign in now",
     "Profile:Title": "Personal Information & Profile",
     "Profile:Subtitle": "Update your display name, email, and optional profile picture.",

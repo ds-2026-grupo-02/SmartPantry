@@ -133,7 +133,6 @@ public class ProductoAppService :
         return await MapearConAdvertenciaAsync(producto);
     }
 
-    [AllowAnonymous]
     public async Task<ExternalProductDto?> SearchByBarcodeAsync(SearchProductInputDto input)
     {
         if (input == null || string.IsNullOrWhiteSpace(input.CodigoBarras))
@@ -157,7 +156,6 @@ public class ProductoAppService :
         return externalProduct;
     }
 
-    [AllowAnonymous]
     public async Task<ResultadoBusquedaCatalogoExternoDto> SearchByTextAsync(BuscarProductoPorTextoInputDto input)
     {
         if (input == null || string.IsNullOrWhiteSpace(input.Texto))

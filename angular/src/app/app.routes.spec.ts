@@ -22,8 +22,15 @@ describe('APP_ROUTES', () => {
     });
   });
 
-  describe('rutas privadas del resto de la aplicación', () => {
-    it.each(['pantry', 'preferences', 'alerts'])('la ruta %s debería mantener authGuard', path => {
+  describe('rutas privadas y de búsqueda protegidas', () => {
+    it.each([
+      'search',
+      'pantry',
+      'preferences',
+      'alerts',
+      'products/:id',
+      'products/external/:codigoBarras',
+    ])('la ruta %s debería mantener authGuard', path => {
       expect(buscarRuta(path)?.canActivate).toContain(authGuard);
     });
   });
