@@ -717,8 +717,18 @@ export class DetalleProductoComponent implements OnInit {
   }
 
   private extraerMensajeError(err: unknown): string | null {
-    const e = err as { error?: { error?: { message?: string }; message?: string } } | null;
-    const mensaje = e?.error?.error?.message || e?.error?.message;
+    const e = err as { error?: { error?: { code?: string; message?: string }; message?: string } } | null;
+    const backendError = e?.error?.error;
+    const code = backendError?.code;
+
+    if (code) {
+      const localizedByCode = this.localizationService.instant(`::${code}`);
+      if (localizedByCode && localizedByCode !== `::${code}`) {
+        return localizedByCode;
+      }
+    }
+
+    const mensaje = backendError?.message || e?.error?.message;
     return typeof mensaje === 'string' && mensaje.trim().length > 0 ? mensaje.trim() : null;
   }
 }

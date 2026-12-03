@@ -283,7 +283,7 @@ export class ProductSearchComponent implements OnDestroy {
     const code: string | undefined = backendError?.code;
     const message: string | undefined = backendError?.message;
 
-    if (isBarcode && !code && message && message.toLowerCase().includes('no se encontró')) {
+    if (code === 'SmartPantry:ProductoNoEncontradoCatalogoExterno') {
       this.results = [];
       this.state = 'empty';
       this.cdr.detectChanges();

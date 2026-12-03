@@ -341,6 +341,17 @@
     "ProductDetail:Field:Ingredientes": "Ingredients",
     "ProductDetail:Field:Alergenos": "Allergens",
     "ProductDetail:Field:NutriScore": "Nutri-Score",
-    "ProductDetail:Field:Nova": "NOVA group"
+    "ProductDetail:Field:Nova": "NOVA group",
+    "Profile:Error:Load": "Could not load profile information.",
+    "Profile:Photo:InvalidType": "The selected file must be an image (PNG, JPG, or WEBP).",
+    "Profile:Photo:MaxSize": "The image cannot exceed 2MB in size.",
+    "Profile:Success:PhotoUpdated": "Profile picture updated successfully.",
+    "Profile:Error:PhotoUpdate": "Error saving profile picture.",
+    "Profile:Success:PhotoDeleted": "Profile picture deleted.",
+    "Profile:Error:PhotoDelete": "Error deleting picture.",
+    "Profile:Success:ProfileUpdated": "Profile updated successfully.",
+    "Profile:Error:ProfileUpdate": "Error updating profile.",
+    "ProductSearch:WithoutBarcode": "Without barcode",
+    "ProductSearch:NoBarcodeAvailable": "No barcode available"
   }
 }

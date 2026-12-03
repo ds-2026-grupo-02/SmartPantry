@@ -163,12 +163,15 @@
     <div class="row g-3">
       @for (product of results; track product.codigoBarras || $index) {
       <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
-        <!-- Tarjeta de resultado sin botón anidado (clic sobre la tarjeta navega al detalle) -->
+        <!-- Tarjeta de resultado deshabilitada visualmente si no posee código de barras -->
         <div class="card h-100 shadow-sm product-result-card"
-             role="button"
-             tabindex="0"
-             (click)="viewProductDetail(product)"
-             (keydown.enter)="viewProductDetail(product)"
+             [class.opacity-50]="!product.codigoBarras"
+             [class.pointer-events-none]="!product.codigoBarras"
+             [style.cursor]="product.codigoBarras ? 'pointer' : 'not-allowed'"
+             [attr.role]="product.codigoBarras ? 'button' : null"
+             [attr.tabindex]="product.codigoBarras ? 0 : null"
+             (click)="product.codigoBarras ? viewProductDetail(product) : null"
+             (keydown.enter)="product.codigoBarras ? viewProductDetail(product) : null"
              data-testid="result-card">
           <div class="bg-white border-bottom d-flex align-items-center justify-content-center p-2" style="height: 150px; overflow: hidden;">
             @if (product.imagenUrl) {
@@ -196,31 +199,35 @@
             <div class="d-flex flex-wrap gap-1 mb-3">
               @if (product.codigoBarras) {
               <span class="badge bg-light text-dark border">{{ product.codigoBarras }}</span>
+              } @else {
+              <span class="badge bg-warning-subtle text-warning border border-warning-subtle">{{ '::ProductSearch:WithoutBarcode' | abpLocalization }}</span>
               }
               @if (product.nutriScore) {
-              <span
-                class="badge indicador-chip text-white"
-                [ngClass]="getNutriScoreClase(product.nutriScore)"
-                data-testid="chip-nutriscore"
-              >
+              <span class="badge indicador-chip text-white"
+                    [ngClass]="getNutriScoreClase(product.nutriScore)"
+                    data-testid="chip-nutriscore">
                 Nutri-Score {{ product.nutriScore }}
               </span>
               }
               @if (product.nova) {
-              <span
-                class="badge indicador-chip text-white"
-                [ngClass]="getNovaClase(product.nova)"
-                data-testid="chip-nova"
-              >
+              <span class="badge indicador-chip text-white"
+                    [ngClass]="getNovaClase(product.nova)"
+                    data-testid="chip-nova">
                 NOVA {{ product.nova }}
               </span>
               }
             </div>
 
-            <!-- Botón indicador visual que invoca la misma acción sin anidamiento interactivo conflictivo -->
-            <div class="mt-auto w-100 text-center text-primary small fw-semibold py-1 border-top"
+            <!-- Botón indicador visual condicionado -->
+            <div class="mt-auto w-100 text-center small fw-semibold py-1 border-top"
+                 [class.text-primary]="product.codigoBarras"
+                 [class.text-muted]="!product.codigoBarras"
                  data-testid="btn-view-detail">
+              @if (product.codigoBarras) {
               {{ '::ProductSearch:ViewDetail' | abpLocalization }} <i class="fas fa-chevron-right ms-1 small"></i>
+              } @else {
+              {{ '::ProductSearch:NoBarcodeAvailable' | abpLocalization }}
+              }
             </div>
           </div>
         </div>
