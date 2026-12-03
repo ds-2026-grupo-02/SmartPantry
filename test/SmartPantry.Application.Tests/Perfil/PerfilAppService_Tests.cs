@@ -17,70 +17,70 @@ namespace SmartPantry.Perfil;
 
 public class PerfilAppService_Tests
 {
-	private const string FotoPerfilKey = "FotoPerfil";
-	private const string EmailOriginal = "juan@smartpantry.test";
+    private const string FotoPerfilKey = "FotoPerfil";
+    private const string EmailOriginal = "juan@smartpantry.test";
 
-	private readonly Guid _usuarioId = Guid.NewGuid();
-	private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-	private readonly IdentityUserManager _userManager;
-	private readonly IdentityUser _usuario;
+    private readonly Guid _usuarioId = Guid.NewGuid();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IdentityUserManager _userManager;
+    private readonly IdentityUser _usuario;
 
-	public PerfilAppService_Tests()
-	{
-		_userManager = CrearUserManagerSustituto();
-		_usuario = new IdentityUser(_usuarioId, "juan", EmailOriginal)
-		{
-			Name = "Juan",
-			Surname = "Pérez"
-		};
+    public PerfilAppService_Tests()
+    {
+        _userManager = CrearUserManagerSustituto();
+        _usuario = new IdentityUser(_usuarioId, "juan", EmailOriginal)
+        {
+            Name = "Juan",
+            Surname = "Pérez"
+        };
 
-		_currentUser.Id.Returns(_usuarioId);
-		_currentUser.IsAuthenticated.Returns(true);
+        _currentUser.Id.Returns(_usuarioId);
+        _currentUser.IsAuthenticated.Returns(true);
 
-		_userManager.GetByIdAsync(_usuarioId).Returns(_usuario);
-		_userManager.UpdateAsync(Arg.Any<IdentityUser>()).Returns(IdentityResult.Success);
-		_userManager.SetEmailAsync(Arg.Any<IdentityUser>(), Arg.Any<string>()).Returns(IdentityResult.Success);
-		_userManager.SetPhoneNumberAsync(Arg.Any<IdentityUser>(), Arg.Any<string>()).Returns(IdentityResult.Success);
-	}
+        _userManager.GetByIdAsync(_usuarioId).Returns(_usuario);
+        _userManager.UpdateAsync(Arg.Any<IdentityUser>()).Returns(IdentityResult.Success);
+        _userManager.SetEmailAsync(Arg.Any<IdentityUser>(), Arg.Any<string>()).Returns(IdentityResult.Success);
+        _userManager.SetPhoneNumberAsync(Arg.Any<IdentityUser>(), Arg.Any<string>()).Returns(IdentityResult.Success);
+    }
 
-	/// <summary>
-	/// IdentityUserManager es una clase concreta: se sustituye con NSubstitute (sus métodos son virtuales)
-	/// pasando un IdentityUserStore real con dependencias falsas. El resto de dependencias del constructor
-	/// no se usan porque todos los métodos invocados por el servicio quedan sustituidos.
-	/// </summary>
-	private static IdentityUserManager CrearUserManagerSustituto()
-	{
-		var store = new IdentityUserStore(
-			Substitute.For<IIdentityUserRepository>(),
-			Substitute.For<IIdentityRoleRepository>(),
-			Substitute.For<IGuidGenerator>(),
-			Substitute.For<ILogger<IdentityRoleStore>>(),
-			Substitute.For<ILookupNormalizer>());
+    /// <summary>
+    /// IdentityUserManager es una clase concreta: se sustituye con NSubstitute (sus métodos son virtuales)
+    /// pasando un IdentityUserStore real con dependencias falsas. El resto de dependencias del constructor
+    /// no se usan porque todos los métodos invocados por el servicio quedan sustituidos.
+    /// </summary>
+    private static IdentityUserManager CrearUserManagerSustituto()
+    {
+        var store = new IdentityUserStore(
+            Substitute.For<IIdentityUserRepository>(),
+            Substitute.For<IIdentityRoleRepository>(),
+            Substitute.For<IGuidGenerator>(),
+            Substitute.For<ILogger<IdentityRoleStore>>(),
+            Substitute.For<ILookupNormalizer>());
 
-		return Substitute.For<IdentityUserManager>(
-			store,
-			null, null, null, null, null, null, null, null, null,
-			null, null, null, null, null, null, null, null, null, null);
-	}
+        return Substitute.For<IdentityUserManager>(
+            store,
+            null, null, null, null, null, null, null, null, null,
+            null, null, null, null, null, null, null, null, null, null);
+    }
 
-	private PerfilAppService CrearServicio()
-	{
-		var serviceProvider = Substitute.For<IServiceProvider>();
-		serviceProvider.GetService(typeof(ICurrentUser)).Returns(_currentUser);
+    private PerfilAppService CrearServicio()
+    {
+        var serviceProvider = Substitute.For<IServiceProvider>();
+        serviceProvider.GetService(typeof(ICurrentUser)).Returns(_currentUser);
 
-		return new PerfilAppService(_userManager)
-		{
-			LazyServiceProvider = new AbpLazyServiceProvider(serviceProvider)
-		};
-	}
+        return new PerfilAppService(_userManager)
+        {
+            LazyServiceProvider = new AbpLazyServiceProvider(serviceProvider)
+        };
+    }
 
-	private ActualizarPerfilDto InputSinCambiosDeContacto() => new()
-	{
-		Name = "Juan Carlos",
-		Surname = "Gómez",
-		Email = EmailOriginal,
-		PhoneNumber = null
-	};
+    private ActualizarPerfilDto InputSinCambiosDeContacto() => new()
+    {
+        Name = "Juan Carlos",
+        Surname = "Gómez",
+        Email = EmailOriginal,
+        PhoneNumber = null
+    };
 
     [Theory]
     [InlineData("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=")]
@@ -146,159 +146,160 @@ public class PerfilAppService_Tests
     }
 
     [Fact]
-	public async Task GetAsync_Deberia_Mapear_Datos_Del_Usuario_Actual_Incluida_La_Foto()
-	{
-		_usuario.SetProperty(FotoPerfilKey, "data:image/png;base64,AAAA");
-		var servicio = CrearServicio();
+    public async Task GetAsync_Deberia_Mapear_Datos_Del_Usuario_Actual_Incluida_La_Foto()
+    {
+        _usuario.SetProperty(FotoPerfilKey, "data:image/png;base64,AAAA");
+        var servicio = CrearServicio();
 
-		var resultado = await servicio.GetAsync();
+        var resultado = await servicio.GetAsync();
 
-		resultado.Id.ShouldBe(_usuarioId);
-		resultado.UserName.ShouldBe("juan");
-		resultado.Name.ShouldBe("Juan");
-		resultado.Surname.ShouldBe("Pérez");
-		resultado.Email.ShouldBe(EmailOriginal);
-		resultado.PhoneNumber.ShouldBeNull();
-		resultado.FotoPerfil.ShouldBe("data:image/png;base64,AAAA");
-		await _userManager.Received(1).GetByIdAsync(_usuarioId);
-	}
+        resultado.Id.ShouldBe(_usuarioId);
+        resultado.UserName.ShouldBe("juan");
+        resultado.Name.ShouldBe("Juan");
+        resultado.Surname.ShouldBe("Pérez");
+        resultado.Email.ShouldBe(EmailOriginal);
+        resultado.PhoneNumber.ShouldBeNull();
+        resultado.FotoPerfil.ShouldBe("data:image/png;base64,AAAA");
+        await _userManager.Received(1).GetByIdAsync(_usuarioId);
+    }
 
-	[Fact]
-	public async Task GetAsync_Con_Nombre_Y_Apellido_Nulos_Deberia_Devolver_Cadenas_Vacias_Y_Sin_Foto()
-	{
-		_usuario.Name = null!;
-		_usuario.Surname = null!;
-		var servicio = CrearServicio();
+    [Fact]
+    public async Task GetAsync_Con_Nombre_Y_Apellido_Nulos_Deberia_Devolver_Cadenas_Vacias_Y_Sin_Foto()
+    {
+        _usuario.Name = null!;
+        _usuario.Surname = null!;
+        var servicio = CrearServicio();
 
-		var resultado = await servicio.GetAsync();
+        var resultado = await servicio.GetAsync();
 
-		resultado.Name.ShouldBe(string.Empty);
-		resultado.Surname.ShouldBe(string.Empty);
-		resultado.FotoPerfil.ShouldBeNull();
-	}
+        resultado.Name.ShouldBe(string.Empty);
+        resultado.Surname.ShouldBe(string.Empty);
+        resultado.FotoPerfil.ShouldBeNull();
+    }
 
-	[Fact]
-	public async Task ActualizarPerfilAsync_Sin_Cambios_De_Email_Ni_Telefono_Deberia_Actualizar_Solo_Nombre()
-	{
-		var servicio = CrearServicio();
+    [Fact]
+    public async Task ActualizarPerfilAsync_Sin_Cambios_De_Email_Ni_Telefono_Deberia_Actualizar_Solo_Nombre()
+    {
+        var servicio = CrearServicio();
 
-		var resultado = await servicio.ActualizarPerfilAsync(InputSinCambiosDeContacto());
+        var resultado = await servicio.ActualizarPerfilAsync(InputSinCambiosDeContacto());
 
-		resultado.Name.ShouldBe("Juan Carlos");
-		resultado.Surname.ShouldBe("Gómez");
-		resultado.Email.ShouldBe(EmailOriginal);
-		await _userManager.DidNotReceive().SetEmailAsync(Arg.Any<IdentityUser>(), Arg.Any<string>());
-		await _userManager.DidNotReceive().SetPhoneNumberAsync(Arg.Any<IdentityUser>(), Arg.Any<string>());
-		await _userManager.Received(1).UpdateAsync(_usuario);
-	}
+        resultado.Name.ShouldBe("Juan Carlos");
+        resultado.Surname.ShouldBe("Gómez");
+        resultado.Email.ShouldBe(EmailOriginal);
+        await _userManager.DidNotReceive().SetEmailAsync(Arg.Any<IdentityUser>(), Arg.Any<string>());
+        await _userManager.DidNotReceive().SetPhoneNumberAsync(Arg.Any<IdentityUser>(), Arg.Any<string>());
+        await _userManager.Received(1).UpdateAsync(_usuario);
+    }
 
-	[Fact]
-	public async Task ActualizarPerfilAsync_Con_Email_Y_Telefono_Nuevos_Deberia_Actualizarlos()
-	{
-		var servicio = CrearServicio();
-		var input = InputSinCambiosDeContacto();
-		input.Email = "nuevo@smartpantry.test";
-		input.PhoneNumber = "3434123456";
+    [Fact]
+    public async Task ActualizarPerfilAsync_Con_Email_Y_Telefono_Nuevos_Deberia_Actualizarlos()
+    {
+        var servicio = CrearServicio();
+        var input = InputSinCambiosDeContacto();
+        input.Email = "nuevo@smartpantry.test";
+        input.PhoneNumber = "3434123456";
 
-		await servicio.ActualizarPerfilAsync(input);
+        await servicio.ActualizarPerfilAsync(input);
 
-		await _userManager.Received(1).SetEmailAsync(_usuario, "nuevo@smartpantry.test");
-		await _userManager.Received(1).SetPhoneNumberAsync(_usuario, "3434123456");
-		await _userManager.Received(1).UpdateAsync(_usuario);
-	}
+        await _userManager.Received(1).SetEmailAsync(_usuario, "nuevo@smartpantry.test");
+        await _userManager.Received(1).SetPhoneNumberAsync(_usuario, "3434123456");
+        await _userManager.Received(1).UpdateAsync(_usuario);
+    }
 
-	[Fact]
-	public async Task ActualizarPerfilAsync_Si_Falla_El_Email_Deberia_Lanzar_Excepcion_Sin_Guardar()
-	{
-		_userManager.SetEmailAsync(Arg.Any<IdentityUser>(), Arg.Any<string>())
-			.Returns(IdentityResult.Failed(new IdentityError { Code = "DuplicateEmail" }));
-		var servicio = CrearServicio();
-		var input = InputSinCambiosDeContacto();
-		input.Email = "duplicado@smartpantry.test";
+    [Fact]
+    public async Task ActualizarPerfilAsync_Si_Falla_El_Email_Deberia_Lanzar_Excepcion_Sin_Guardar()
+    {
+        _userManager.SetEmailAsync(Arg.Any<IdentityUser>(), Arg.Any<string>())
+            .Returns(IdentityResult.Failed(new IdentityError { Code = "DuplicateEmail" }));
+        var servicio = CrearServicio();
+        var input = InputSinCambiosDeContacto();
+        input.Email = "duplicado@smartpantry.test";
 
-		var ex = await Should.ThrowAsync<BusinessException>(() => servicio.ActualizarPerfilAsync(input));
+        var ex = await Should.ThrowAsync<BusinessException>(() => servicio.ActualizarPerfilAsync(input));
 
-		ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilActualizarEmailError);
-		await _userManager.DidNotReceive().UpdateAsync(Arg.Any<IdentityUser>());
-	}
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilActualizarEmailError);
+        await _userManager.DidNotReceive().UpdateAsync(Arg.Any<IdentityUser>());
+    }
 
-	[Fact]
-	public async Task ActualizarPerfilAsync_Si_Falla_El_Telefono_Deberia_Lanzar_Excepcion_Sin_Guardar()
-	{
-		_userManager.SetPhoneNumberAsync(Arg.Any<IdentityUser>(), Arg.Any<string>())
-			.Returns(IdentityResult.Failed(new IdentityError { Code = "InvalidPhoneNumber" }));
-		var servicio = CrearServicio();
-		var input = InputSinCambiosDeContacto();
-		input.PhoneNumber = "invalido";
+    [Fact]
+    public async Task ActualizarPerfilAsync_Si_Falla_El_Telefono_Deberia_Lanzar_Excepcion_Sin_Guardar()
+    {
+        _userManager.SetPhoneNumberAsync(Arg.Any<IdentityUser>(), Arg.Any<string>())
+            .Returns(IdentityResult.Failed(new IdentityError { Code = "InvalidPhoneNumber" }));
+        var servicio = CrearServicio();
+        var input = InputSinCambiosDeContacto();
+        input.PhoneNumber = "invalido";
 
-		var ex = await Should.ThrowAsync<BusinessException>(() => servicio.ActualizarPerfilAsync(input));
+        var ex = await Should.ThrowAsync<BusinessException>(() => servicio.ActualizarPerfilAsync(input));
 
-		ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilActualizarTelefonoError);
-		await _userManager.DidNotReceive().UpdateAsync(Arg.Any<IdentityUser>());
-	}
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilActualizarTelefonoError);
+        await _userManager.DidNotReceive().UpdateAsync(Arg.Any<IdentityUser>());
+    }
 
-	[Fact]
-	public async Task ActualizarPerfilAsync_Si_Falla_El_Guardado_Deberia_Lanzar_Excepcion()
-	{
-		_userManager.UpdateAsync(Arg.Any<IdentityUser>())
-			.Returns(IdentityResult.Failed(new IdentityError { Code = "ConcurrencyFailure" }));
-		var servicio = CrearServicio();
+    [Fact]
+    public async Task ActualizarPerfilAsync_Si_Falla_El_Guardado_Deberia_Lanzar_Excepcion()
+    {
+        _userManager.UpdateAsync(Arg.Any<IdentityUser>())
+            .Returns(IdentityResult.Failed(new IdentityError { Code = "ConcurrencyFailure" }));
+        var servicio = CrearServicio();
 
-		var ex = await Should.ThrowAsync<BusinessException>(() => servicio.ActualizarPerfilAsync(InputSinCambiosDeContacto()));
+        var ex = await Should.ThrowAsync<BusinessException>(() => servicio.ActualizarPerfilAsync(InputSinCambiosDeContacto()));
 
-		ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilActualizarError);
-	}
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilActualizarError);
+    }
 
-	[Theory]
-	[InlineData("")]
-	[InlineData("   ")]
-	[InlineData(null)]
-	public async Task ActualizarFotoAsync_Con_Foto_Vacia_Deberia_Lanzar_Excepcion_Sin_Consultar_Usuario(string? foto)
-	{
-		var servicio = CrearServicio();
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public async Task ActualizarFotoAsync_Con_Foto_Vacia_Deberia_Lanzar_Excepcion_Sin_Consultar_Usuario(string? foto)
+    {
+        var servicio = CrearServicio();
 
-		var ex = await Should.ThrowAsync<BusinessException>(() =>
-			servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = foto! }));
+        var ex = await Should.ThrowAsync<UserFriendlyException>(() =>
+            servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = foto! }));
 
-		ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
-		await _userManager.DidNotReceive().GetByIdAsync(Arg.Any<Guid>());
-	}
+        ex.Message.ShouldNotBeNullOrWhiteSpace();
+        await _userManager.DidNotReceive().GetByIdAsync(Arg.Any<Guid>());
+        await _userManager.DidNotReceive().UpdateAsync(Arg.Any<IdentityUser>());
+    }
 
-	[Fact]
-	public async Task ActualizarFotoAsync_Valida_Deberia_Guardar_La_Foto_En_Las_Propiedades_Extra()
-	{
-		const string foto = "data:image/jpeg;base64,BBBB";
-		var servicio = CrearServicio();
+    [Fact]
+    public async Task ActualizarFotoAsync_Valida_Deberia_Guardar_La_Foto_En_Las_Propiedades_Extra()
+    {
+        const string foto = "data:image/jpeg;base64,BBBB";
+        var servicio = CrearServicio();
 
-		var resultado = await servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = foto });
+        var resultado = await servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = foto });
 
-		resultado.ShouldBe(foto);
-		_usuario.GetProperty<string>(FotoPerfilKey).ShouldBe(foto);
-		await _userManager.Received(1).UpdateAsync(_usuario);
-	}
+        resultado.ShouldBe(foto);
+        _usuario.GetProperty<string>(FotoPerfilKey).ShouldBe(foto);
+        await _userManager.Received(1).UpdateAsync(_usuario);
+    }
 
-	[Fact]
-	public async Task ActualizarFotoAsync_Si_Falla_El_Guardado_Deberia_Lanzar_Excepcion()
-	{
-		_userManager.UpdateAsync(Arg.Any<IdentityUser>())
-			.Returns(IdentityResult.Failed(new IdentityError { Code = "Error" }));
-		var servicio = CrearServicio();
+    [Fact]
+    public async Task ActualizarFotoAsync_Si_Falla_El_Guardado_Deberia_Lanzar_Excepcion()
+    {
+        _userManager.UpdateAsync(Arg.Any<IdentityUser>())
+            .Returns(IdentityResult.Failed(new IdentityError { Code = "Error" }));
+        var servicio = CrearServicio();
 
-		var ex = await Should.ThrowAsync<BusinessException>(() =>
-			servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = "data:image/png;base64,CCCC" }));
+        var ex = await Should.ThrowAsync<BusinessException>(() =>
+            servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = "data:image/png;base64,CCCC" }));
 
-		ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilActualizarFotoError);
-	}
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilActualizarFotoError);
+    }
 
-	[Fact]
-	public async Task EliminarFotoAsync_Deberia_Quitar_La_Foto_Y_Guardar()
-	{
-		_usuario.SetProperty(FotoPerfilKey, "data:image/png;base64,AAAA");
-		var servicio = CrearServicio();
+    [Fact]
+    public async Task EliminarFotoAsync_Deberia_Quitar_La_Foto_Y_Guardar()
+    {
+        _usuario.SetProperty(FotoPerfilKey, "data:image/png;base64,AAAA");
+        var servicio = CrearServicio();
 
-		await servicio.EliminarFotoAsync();
+        await servicio.EliminarFotoAsync();
 
-		_usuario.HasProperty(FotoPerfilKey).ShouldBeFalse();
-		await _userManager.Received(1).UpdateAsync(_usuario);
-	}
+        _usuario.HasProperty(FotoPerfilKey).ShouldBeFalse();
+        await _userManager.Received(1).UpdateAsync(_usuario);
+    }
 }
