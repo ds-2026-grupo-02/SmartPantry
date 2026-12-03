@@ -128,6 +128,57 @@ public class PerfilAppService_Tests
         return bytes;
     }
 
+    [Fact]
+    public async Task ActualizarFotoAsync_Con_MagicBytes_Distintos_Al_Prefijo_Mime_Deberia_Lanzar_Excepcion()
+    {
+        var bytesJpeg = CrearBytesJpeg();
+        var fotoDisfrazadaComoPng = $"data:image/png;base64,{Convert.ToBase64String(bytesJpeg)}";
+        var servicio = CrearServicio();
+
+        var ex = await Should.ThrowAsync<BusinessException>(() =>
+            servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = fotoDisfrazadaComoPng }));
+
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
+        await _userManager.DidNotReceive().GetByIdAsync(Arg.Any<Guid>());
+        await _userManager.DidNotReceive().UpdateAsync(Arg.Any<IdentityUser>());
+    }
+
+    [Fact]
+    public async Task ActualizarFotoAsync_Con_Svg_Disfrazado_De_Png_Deberia_Lanzar_Excepcion()
+    {
+        var svgBytes = Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"10\" height=\"10\"/></svg>");
+        var svgDisfrazadoComoPng = $"data:image/png;base64,{Convert.ToBase64String(svgBytes)}";
+        var servicio = CrearServicio();
+
+        var ex = await Should.ThrowAsync<BusinessException>(() =>
+            servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = svgDisfrazadoComoPng }));
+
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
+        await _userManager.DidNotReceive().GetByIdAsync(Arg.Any<Guid>());
+        await _userManager.DidNotReceive().UpdateAsync(Arg.Any<IdentityUser>());
+    }
+
+    [Theory]
+    [InlineData(" ")]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    [InlineData("\t")]
+    public async Task ActualizarFotoAsync_Con_Whitespace_Interno_En_Base64_Deberia_Lanzar_Excepcion(string separador)
+    {
+        var base64Png = Convert.ToBase64String(CrearBytesPng());
+        var puntoMedio = base64Png.Length / 2;
+        var base64ConEspacioInterno = $"{base64Png[..puntoMedio]}{separador}{base64Png[puntoMedio..]}";
+        var fotoConWhitespace = $"data:image/png;base64,{base64ConEspacioInterno}";
+        var servicio = CrearServicio();
+
+        var ex = await Should.ThrowAsync<BusinessException>(() =>
+            servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = fotoConWhitespace }));
+
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
+        await _userManager.DidNotReceive().GetByIdAsync(Arg.Any<Guid>());
+        await _userManager.DidNotReceive().UpdateAsync(Arg.Any<IdentityUser>());
+    }
+
     [Theory]
     [InlineData("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=")]
     [InlineData("data:image/gif;base64,R0lGODlhAQAB")]
