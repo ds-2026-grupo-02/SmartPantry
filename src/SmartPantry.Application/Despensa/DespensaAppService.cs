@@ -13,7 +13,7 @@ using Volo.Abp.Users;
 namespace SmartPantry.Despensa;
 
 [Authorize]
-public class DespensaAppService : ApplicationService, IDespensaAppService
+public class DespensaAppService : SmartPantryAppService, IDespensaAppService
 {
     private readonly IRepository<ItemDespensa, Guid> _itemDespensaRepository;
     private readonly IRepository<Producto, Guid> _productoRepository;
