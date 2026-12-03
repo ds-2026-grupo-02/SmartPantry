@@ -165,12 +165,12 @@
       <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
         <!-- Tarjeta de resultado deshabilitada visualmente si no posee código de barras -->
         <div class="card h-100 shadow-sm product-result-card"
-             [class.opacity-50]="!product.codigoBarras"
-             [style.cursor]="product.codigoBarras ? 'pointer' : 'not-allowed'"
-             [attr.role]="product.codigoBarras ? 'button' : null"
-             [attr.tabindex]="product.codigoBarras ? 0 : null"
-             (click)="product.codigoBarras ? viewProductDetail(product) : null"
-             (keydown.enter)="product.codigoBarras ? viewProductDetail(product) : null"
+             [class.opacity-50]="!hasBarcode(product)"
+             [style.cursor]="hasBarcode(product) ? 'pointer' : 'not-allowed'"
+             [attr.role]="hasBarcode(product) ? 'button' : null"
+             [attr.tabindex]="hasBarcode(product) ? 0 : null"
+             (click)="hasBarcode(product) ? viewProductDetail(product) : null"
+             (keydown.enter)="hasBarcode(product) ? viewProductDetail(product) : null"
              data-testid="result-card">
           <div class="bg-white border-bottom d-flex align-items-center justify-content-center p-2" style="height: 150px; overflow: hidden;">
             @if (product.imagenUrl) {
@@ -196,7 +196,7 @@
             </p>
 
             <div class="d-flex flex-wrap gap-1 mb-3">
-              @if (product.codigoBarras) {
+              @if (hasBarcode(product)) {
               <span class="badge bg-light text-dark border">{{ product.codigoBarras }}</span>
               } @else {
               <span class="badge bg-warning-subtle text-warning border border-warning-subtle">{{ '::ProductSearch:WithoutBarcode' | abpLocalization }}</span>
@@ -219,10 +219,10 @@
 
             <!-- Botón indicador visual condicionado -->
             <div class="mt-auto w-100 text-center small fw-semibold py-1 border-top"
-                 [class.text-primary]="product.codigoBarras"
-                 [class.text-muted]="!product.codigoBarras"
+                 [class.text-primary]="hasBarcode(product)"
+                 [class.text-muted]="!hasBarcode(product)"
                  data-testid="btn-view-detail">
-              @if (product.codigoBarras) {
+              @if (hasBarcode(product)) {
               {{ '::ProductSearch:ViewDetail' | abpLocalization }} <i class="fas fa-chevron-right ms-1 small"></i>
               } @else {
               {{ '::ProductSearch:NoBarcodeAvailable' | abpLocalization }}
