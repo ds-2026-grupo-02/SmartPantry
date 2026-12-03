@@ -1137,4 +1137,98 @@ describe('DetalleProductoComponent', () => {
       );
     });
   });
+
+  describe('extracción y localización de mensajes de error', () => {
+    it('debe traducir por error.code cuando LocalizationService resuelve la clave', () => {
+      mockLocalizationService.instant.mockImplementation((key: string) => {
+        if (key === '::SmartPantry:CatalogoExternoTimeout') {
+          return 'La consulta al catálogo externo excedió el tiempo de espera.';
+        }
+        return key;
+      });
+      mockProductoService.searchByBarcode.mockReturnValue(
+        throwError(() => ({
+          error: {
+            error: {
+              code: 'SmartPantry:CatalogoExternoTimeout',
+              message: 'Mensaje crudo del backend',
+            },
+          },
+        }))
+      );
+
+      fixture.detectChanges();
+
+      expect(component.errorMensaje).toBe('La consulta al catálogo externo excedió el tiempo de espera.');
+    });
+
+    it('debe interpolar parámetros de data como {CodigoBarras} en la traducción por código', () => {
+      mockLocalizationService.instant.mockImplementation((key: string) => {
+        if (key === '::SmartPantry:ProductoNoEncontradoCatalogoExterno') {
+          return "No se encontró ningún producto con el código de barras '{CodigoBarras}'.";
+        }
+        return key;
+      });
+      mockProductoService.searchByBarcode.mockReturnValue(
+        throwError(() => ({
+          error: {
+            error: {
+              code: 'SmartPantry:ProductoNoEncontradoCatalogoExterno',
+              message: 'Fallback message',
+              data: { CodigoBarras: '7790895000997' },
+            },
+          },
+        }))
+      );
+
+      fixture.detectChanges();
+
+      expect(component.errorMensaje).toBe(
+        "No se encontró ningún producto con el código de barras '7790895000997'."
+      );
+    });
+
+    it('debe hacer fallback a error.message cuando LocalizationService devuelve el código sin prefijo ::', () => {
+      mockLocalizationService.instant.mockImplementation((key: string) =>
+        key.startsWith('::') ? key.slice(2) : key
+      );
+      mockProductoService.searchByBarcode.mockReturnValue(
+        throwError(() => ({
+          error: {
+            error: {
+              code: 'Volo.Authorization:010001',
+              message: 'No tiene permisos para realizar esta acción.',
+            },
+          },
+        }))
+      );
+
+      fixture.detectChanges();
+
+      expect(component.errorMensaje).toBe('No tiene permisos para realizar esta acción.');
+    });
+
+    it('debe hacer fallback a error.message si queda algún placeholder sin resolver tras interpolar', () => {
+      mockLocalizationService.instant.mockImplementation((key: string) => {
+        if (key === '::SmartPantry:ProductoNoEncontradoCatalogoExterno') {
+          return "No se encontró ningún producto con el código de barras '{CodigoBarras}'.";
+        }
+        return key;
+      });
+      mockProductoService.searchByBarcode.mockReturnValue(
+        throwError(() => ({
+          error: {
+            error: {
+              code: 'SmartPantry:ProductoNoEncontradoCatalogoExterno',
+              message: 'Mensaje ya interpolado por el backend.',
+            },
+          },
+        }))
+      );
+
+      fixture.detectChanges();
+
+      expect(component.errorMensaje).toBe('Mensaje ya interpolado por el backend.');
+    });
+  });
 });

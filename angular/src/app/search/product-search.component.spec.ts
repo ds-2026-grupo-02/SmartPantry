@@ -351,4 +351,32 @@ describe('ProductSearchComponent', () => {
     card?.click();
     expect(routerMock.navigate).not.toHaveBeenCalled();
   });
+
+  it('debería hacer fallback a error.message cuando LocalizationService devuelve el código sin prefijo ::', () => {
+    localizationServiceMock.instant.mockImplementation((key: string) =>
+      key.startsWith('::') ? key.slice(2) : key
+    );
+    productoServiceMock.searchByText.mockReturnValue(
+      throwError(() => ({
+        error: {
+          error: {
+            code: 'Volo.Authorization:010001',
+            message: 'Acceso denegado por el servidor.',
+          },
+        },
+      }))
+    );
+
+    component.form.patchValue({ text: 'cafe' });
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(component.state).toBe('error');
+    expect(component.errorMessage).toBe('Acceso denegado por el servidor.');
+  });
+
+  it('debería tratar códigos de barras con solo espacios como ausentes', () => {
+    expect(component.hasBarcode({ nombreEs: 'Sin código', codigoBarras: '   ' })).toBe(false);
+    expect(component.hasBarcode({ nombreEs: 'Con código', codigoBarras: ' 779123 ' })).toBe(true);
+  });
 });
