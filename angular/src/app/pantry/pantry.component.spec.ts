@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 import { Component, Input, NO_ERRORS_SCHEMA } from '@angular/core';
-import { LocalizationService, PagedResultDto } from '@abp/ng.core';
+import { ListService, LocalizationService, PagedResultDto } from '@abp/ng.core';
 import { NgxDatatableModule } from '@swimlane/ngx-datatable';
 import {
   ConfirmationService,
@@ -10,15 +10,42 @@ import {
   ToasterService,
   ThemeSharedModule,
 } from '@abp/ng.theme.shared';
-import { of, throwError } from 'rxjs';
+import { Observable, Subject, of, startWith, switchMap, throwError } from 'rxjs';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
 import { PantryComponent } from './pantry.component';
 import { DespensaService } from '../proxy/despensa/despensa.service';
-import { DespensaDto } from '../proxy/despensa/models';
+import { DespensaDto, GetDespensaListInput } from '../proxy/despensa/models';
 import { EstadoVencimiento } from '../proxy/despensa/estado-vencimiento.enum';
 import { AlertsComponent } from '../alertas/alerts.component';
 import { provideRouter } from '@angular/router';
+
+class FakeListService {
+  page = 0;
+  maxResultCount = 10;
+  sortKey = '';
+  isLoading$ = of(false);
+  requestStatus$ = of('success');
+
+  private trigger$ = new Subject<void>();
+
+  hookToQuery<T>(streamCreator: (query: GetDespensaListInput) => Observable<T>): Observable<T> {
+    return this.trigger$.pipe(
+      startWith(undefined),
+      switchMap(() =>
+        streamCreator({
+          maxResultCount: this.maxResultCount,
+          skipCount: this.page * this.maxResultCount,
+          sorting: this.sortKey,
+        }),
+      ),
+    );
+  }
+
+  get(): void {
+    this.trigger$.next();
+  }
+}
 
 @Component({
   selector: 'app-alerts',
@@ -157,6 +184,7 @@ describe('PantryComponent', () => {
       imports: [CommonModule, ReactiveFormsModule, NgxDatatableModule, PantryComponent],
       providers: [
         provideRouter([]),
+        { provide: ListService, useClass: FakeListService },
         { provide: DespensaService, useValue: mockDespensaService },
         { provide: ConfirmationService, useValue: mockConfirmationService },
         { provide: ToasterService, useValue: mockToasterService },
@@ -170,14 +198,17 @@ describe('PantryComponent', () => {
           imports: [MockAlertsComponent, MockDatatableComponent, MockDatatableColumnComponent],
         },
       })
+      .overrideComponent(PantryComponent, {
+        set: {
+          providers: [{ provide: ListService, useClass: FakeListService }],
+        },
+      })
       .compileComponents();
 
     fixture = TestBed.createComponent(PantryComponent);
     component = fixture.componentInstance;
     bindAlerts();
     fixture.detectChanges();
-    bindAlerts();
-    component.ngOnInit();
     bindAlerts();
   });
 
