@@ -13,7 +13,7 @@ using Volo.Abp.EntityFrameworkCore;
 namespace SmartPantry.Migrations
 {
     [DbContext(typeof(SmartPantryDbContext))]
-    [Migration("20261202170639_AddAlertaCompatibilidadDescartada")]
+    [Migration("20261203024258_AddAlertaCompatibilidadDescartada")]
     partial class AddAlertaCompatibilidadDescartada
     {
         /// <inheritdoc />
@@ -47,6 +47,9 @@ namespace SmartPantry.Migrations
                     b.Property<DateTime?>("DeletionTime")
                         .HasColumnType("datetime2")
                         .HasColumnName("DeletionTime");
+
+                    b.Property<bool>("DescartadaPorUsuario")
+                        .HasColumnType("bit");
 
                     b.Property<bool>("EsActiva")
                         .HasColumnType("bit");
