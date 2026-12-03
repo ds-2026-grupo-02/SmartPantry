@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { LocalizationModule, LocalizationService } from '@abp/ng.core';
@@ -10,12 +10,16 @@ import { DespensaDto } from '../proxy/despensa/models';
 import { EstadoVencimiento } from '../proxy/despensa/estado-vencimiento.enum';
 import { AdvertenciaVencimientoService } from '../proxy/advertencias/advertencia-vencimiento.service';
 import { AdvertenciaVencimientoDto } from '../proxy/advertencias/models';
+<<<<<<< HEAD
 import { PreferenciaService } from '../proxy/preferencias/preferencia.service';
 import { PreferenciaDto } from '../proxy/preferencias/models';
 import { ProductoService } from '../proxy/productos/producto.service';
 import { ProductoDto } from '../proxy/productos/models';
 import { AlertaCompatibilidadService } from '../proxy/advertencias/alerta-compatibilidad.service';
 import { DescartarAlertaCompatibilidadInput } from '../proxy/advertencias/models';
+=======
+import { TipoDatoAlimentario } from '../proxy/advertencias/tipo-dato-alimentario.enum';
+>>>>>>> a42a346 (refactor(alertas): consumir advertencia RF-12 desde backend y eliminar N+1 de productos (#74))
 
 export interface AlertaCompatibilidad {
   id: string;
@@ -34,6 +38,8 @@ export interface AlertaCompatibilidad {
 export class AlertsComponent implements OnInit {
   readonly EstadoVencimiento = EstadoVencimiento;
 
+  @Input() autoLoad = true;
+
   alertasActivas: AdvertenciaVencimientoDto[] = [];
   alertasCompatibilidad: AlertaCompatibilidad[] = [];
   isLoadingAlertas = false;
@@ -46,9 +52,7 @@ export class AlertsComponent implements OnInit {
 
   constructor(
     private despensaService: DespensaService,
-    private productoService: ProductoService,
     private advertenciaService: AdvertenciaVencimientoService,
-    private preferenciaService: PreferenciaService,
     private toaster: ToasterService,
     private localizationService: LocalizationService,
     private alertaCompatibilidadService: AlertaCompatibilidadService,
@@ -56,7 +60,9 @@ export class AlertsComponent implements OnInit {
   ) { }
 
   ngOnInit(): void {
-    this.loadAlertas();
+    if (this.autoLoad) {
+      this.loadAlertas();
+    }
   }
 
   private normalizarClave(clave?: string | null): string {
@@ -131,12 +137,19 @@ export class AlertsComponent implements OnInit {
     }
   }
 
-  loadAlertas() {
+  loadAlertas(itemsActivosPreCargados?: DespensaDto[]) {
     this.isLoadingAlertas = true;
     this.hasErrorAlertas = false;
 
+    const activos$ = itemsActivosPreCargados
+      ? of({ items: itemsActivosPreCargados, totalCount: itemsActivosPreCargados.length })
+      : this.despensaService
+          .getList({ soloConsumidos: false, maxResultCount: 1000 }, { skipHandleError: true })
+          .pipe(catchError(() => of({ items: [] as DespensaDto[], totalCount: 0 })));
+
     forkJoin({
       vencimientos: this.advertenciaService.getActivas({ skipHandleError: true }),
+<<<<<<< HEAD
       preferencias: this.preferenciaService.get({ skipHandleError: true }).pipe(
         catchError(() => of(null as PreferenciaDto | null))
       ),
@@ -156,55 +169,17 @@ export class AlertsComponent implements OnInit {
           );
         }
 
+=======
+      activos: activos$,
+    }).subscribe({
+      next: ({ vencimientos, activos }) => {
+>>>>>>> a42a346 (refactor(alertas): consumir advertencia RF-12 desde backend y eliminar N+1 de productos (#74))
         const itemsActivos = activos.items ?? [];
         this.registrarNombresActivos(itemsActivos);
         this.alertasActivas = vencimientos.items ?? [];
-
-        const productoIds = Array.from(
-          new Set(itemsActivos.map(i => i.productoId).filter((id): id is string => Boolean(id)))
-        );
-
-        if (productoIds.length === 0) {
-          this.alertasCompatibilidad = this.calcularAlertasCompatibilidad(
-            preferencias,
-            itemsActivos,
-            new Map<string, ProductoDto>()
-          );
-          this.isLoadingAlertas = false;
-          this.cdr.detectChanges();
-          return;
-        }
-
-        const productosCalls = productoIds.reduce<Record<string, ReturnType<ProductoService['get']>>>(
-          (acc, id) => {
-            acc[id] = this.productoService
-              .get(id, { skipHandleError: true })
-              .pipe(catchError(() => of(null as unknown as ProductoDto)));
-            return acc;
-          },
-          {}
-        );
-
-        forkJoin(productosCalls).subscribe({
-          next: (productosMapObj) => {
-            const productosMap = new Map<string, ProductoDto>();
-            for (const [id, prod] of Object.entries(productosMapObj)) {
-              if (prod) productosMap.set(id, prod);
-            }
-            this.alertasCompatibilidad = this.calcularAlertasCompatibilidad(
-              preferencias,
-              itemsActivos,
-              productosMap
-            );
-            this.isLoadingAlertas = false;
-            this.cdr.detectChanges();
-          },
-          error: () => {
-            this.alertasCompatibilidad = [];
-            this.isLoadingAlertas = false;
-            this.cdr.detectChanges();
-          },
-        });
+        this.alertasCompatibilidad = this.construirAlertasCompatibilidad(itemsActivos);
+        this.isLoadingAlertas = false;
+        this.cdr.detectChanges();
       },
       error: () => {
         this.isLoadingAlertas = false;
@@ -215,35 +190,24 @@ export class AlertsComponent implements OnInit {
     });
   }
 
-  private textoDesdeCampo(valor: unknown): string {
-    if (Array.isArray(valor)) {
-      return valor.map(v => String(v ?? '')).join(' ').toLowerCase();
+  private normalizarTipoDatoAlimentario(
+    tipo?: TipoDatoAlimentario | string | number | null
+  ): 'alergeno' | 'ingrediente' {
+    if (tipo === TipoDatoAlimentario.Alergeno) {
+      return 'alergeno';
     }
-    if (typeof valor === 'string') {
-      return valor.toLowerCase();
+    if (typeof tipo === 'string' && tipo.toLowerCase().includes('alerg')) {
+      return 'alergeno';
     }
-    return '';
+    return 'ingrediente';
   }
 
-  private calcularAlertasCompatibilidad(
-    preferencia: PreferenciaDto | null,
-    itemsActivos: DespensaDto[],
-    productosMap: Map<string, ProductoDto>
-  ): AlertaCompatibilidad[] {
-    if (!preferencia || preferencia.mostrarAlertas === false) {
-      return [];
-    }
-
-    const alergenos = (preferencia.alergenos ?? []).map(a => a.trim()).filter(Boolean);
-    const ingredientes = (preferencia.ingredientes ?? []).map(i => i.trim()).filter(Boolean);
-
-    if (alergenos.length === 0 && ingredientes.length === 0) {
-      return [];
-    }
-
+  private construirAlertasCompatibilidad(itemsActivos: DespensaDto[]): AlertaCompatibilidad[] {
     const resultado: AlertaCompatibilidad[] = [];
+    const vistos = new Set<string>();
 
     for (const item of itemsActivos) {
+<<<<<<< HEAD
       if (!item.id) continue;
       const nombre = this.getNombreProducto(item) || this.localizationService.instant('::Pantry:WithoutName');
       const producto = item.productoId ? productosMap.get(item.productoId) : undefined;
@@ -286,7 +250,34 @@ export class AlertsComponent implements OnInit {
             tipo: 'ingrediente',
             coincidencia: ingrediente,
           });
+=======
+      if (!item.id || !item.advertencia?.debeMostrarAlerta) {
+        continue;
+      }
+
+      const nombre = this.getNombreProducto(item) || this.localizationService.instant('::Pantry:WithoutName');
+
+      for (const coincidencia of item.advertencia.coincidencias ?? []) {
+        const tipo = this.normalizarTipoDatoAlimentario(coincidencia.tipoVigilado);
+        const termino = (coincidencia.terminoVigilado || coincidencia.terminoProducto || '').trim();
+        if (!termino) {
+          continue;
+>>>>>>> a42a346 (refactor(alertas): consumir advertencia RF-12 desde backend y eliminar N+1 de productos (#74))
         }
+
+        const idAlerta = `compat-${tipo}-${item.id}-${termino.toLowerCase()}`;
+        if (vistos.has(idAlerta) || this.alertasCompatibilidadDescartadas.has(idAlerta)) {
+          continue;
+        }
+
+        vistos.add(idAlerta);
+        resultado.push({
+          id: idAlerta,
+          itemDespensaId: item.id,
+          nombreProducto: nombre,
+          tipo,
+          coincidencia: termino,
+        });
       }
     }
 

@@ -11,26 +11,33 @@ import { DespensaDto } from '../proxy/despensa/models';
 import { EstadoVencimiento } from '../proxy/despensa/estado-vencimiento.enum';
 import { AdvertenciaVencimientoService } from '../proxy/advertencias/advertencia-vencimiento.service';
 import { AdvertenciaVencimientoDto } from '../proxy/advertencias/models';
+<<<<<<< HEAD
 import { PreferenciaService } from '../proxy/preferencias/preferencia.service';
 import { PreferenciaDto } from '../proxy/preferencias/models';
 import { ProductoService } from '../proxy/productos/producto.service';
 import { AlertaCompatibilidadService } from '../proxy/advertencias/alerta-compatibilidad.service';
+=======
+import { EstadoAdvertenciaAlimentaria } from '../proxy/advertencias/estado-advertencia-alimentaria.enum';
+import { TipoDatoAlimentario } from '../proxy/advertencias/tipo-dato-alimentario.enum';
+>>>>>>> a42a346 (refactor(alertas): consumir advertencia RF-12 desde backend y eliminar N+1 de productos (#74))
 
 describe('AlertsComponent', () => {
   let component: AlertsComponent;
   let fixture: ComponentFixture<AlertsComponent>;
 
   let mockDespensaService: { getList: ReturnType<typeof vi.fn> };
-  let mockProductoService: { get: ReturnType<typeof vi.fn> };
   let mockAdvertenciaService: {
     getActivas: ReturnType<typeof vi.fn>;
     marcarComoVista: ReturnType<typeof vi.fn>;
   };
+<<<<<<< HEAD
   let mockPreferenciaService: { get: ReturnType<typeof vi.fn> };
   let mockAlertaCompatibilidadService: {
     getClavesDescartadas: ReturnType<typeof vi.fn>;
     descartar: ReturnType<typeof vi.fn>;
   };
+=======
+>>>>>>> a42a346 (refactor(alertas): consumir advertencia RF-12 desde backend y eliminar N+1 de productos (#74))
   let mockToasterService: { error: ReturnType<typeof vi.fn> };
   let mockLocalizationService: { currentLang: string; instant: ReturnType<typeof vi.fn> };
 
@@ -45,6 +52,21 @@ describe('AlertsComponent', () => {
       fechaVencimiento: '2027-12-31T00:00:00Z',
       estadoVencimiento: EstadoVencimiento.Vigente,
       esConsumido: false,
+      advertencia: {
+        estado: EstadoAdvertenciaAlimentaria.ConAdvertencias,
+        mostrarAlertas: true,
+        debeMostrarAlerta: true,
+        datosIncompletos: false,
+        preferenciasConfiguradas: true,
+        coincidencias: [
+          {
+            tipoVigilado: TipoDatoAlimentario.Alergeno,
+            terminoVigilado: 'Arroz',
+            origenProducto: TipoDatoAlimentario.Alergeno,
+            terminoProducto: 'Arroz',
+          },
+        ],
+      },
     },
   ];
 
@@ -58,12 +80,6 @@ describe('AlertsComponent', () => {
     },
   ];
 
-  const samplePreferencias: PreferenciaDto = {
-    alergenos: ['Arroz'],
-    ingredientes: [],
-    mostrarAlertas: true,
-  };
-
   beforeEach(async () => {
     mockDespensaService = {
       getList: vi.fn().mockReturnValue(
@@ -74,21 +90,12 @@ describe('AlertsComponent', () => {
       ),
     };
 
-    mockProductoService = {
-      get: vi.fn().mockReturnValue(
-        of({
-          id: 'prod-1',
-          alergenos: ['Arroz'],
-          ingredientes: [],
-        })
-      ),
-    };
-
     mockAdvertenciaService = {
       getActivas: vi.fn().mockReturnValue(of({ items: sampleAlertas })),
       marcarComoVista: vi.fn().mockReturnValue(of({})),
     };
 
+<<<<<<< HEAD
     mockPreferenciaService = {
       get: vi.fn().mockReturnValue(of(samplePreferencias)),
     };
@@ -98,6 +105,8 @@ describe('AlertsComponent', () => {
       descartar: vi.fn().mockReturnValue(of(undefined)),
     };
 
+=======
+>>>>>>> a42a346 (refactor(alertas): consumir advertencia RF-12 desde backend y eliminar N+1 de productos (#74))
     mockToasterService = {
       error: vi.fn(),
     };
@@ -112,10 +121,12 @@ describe('AlertsComponent', () => {
       providers: [
         provideRouter([]),
         { provide: DespensaService, useValue: mockDespensaService },
-        { provide: ProductoService, useValue: mockProductoService },
         { provide: AdvertenciaVencimientoService, useValue: mockAdvertenciaService },
+<<<<<<< HEAD
         { provide: PreferenciaService, useValue: mockPreferenciaService },
         { provide: AlertaCompatibilidadService, useValue: mockAlertaCompatibilidadService },
+=======
+>>>>>>> a42a346 (refactor(alertas): consumir advertencia RF-12 desde backend y eliminar N+1 de productos (#74))
         { provide: ToasterService, useValue: mockToasterService },
         { provide: LocalizationService, useValue: mockLocalizationService },
       ],
@@ -141,6 +152,7 @@ describe('AlertsComponent', () => {
     expect(component.alertasCompatibilidad[0].coincidencia).toBe('Arroz');
   });
 
+<<<<<<< HEAD
   it('debe omitir alertas de compatibilidad ya descartadas al cargar', () => {
     mockAlertaCompatibilidadService.getClavesDescartadas.mockReturnValue(
       of({
@@ -155,11 +167,24 @@ describe('AlertsComponent', () => {
 
   it('no debe generar alertas de compatibilidad cuando mostrarAlertas es false', () => {
     mockPreferenciaService.get.mockReturnValue(
+=======
+  it('no debe generar alertas de compatibilidad cuando debeMostrarAlerta es false', () => {
+    mockDespensaService.getList.mockReturnValue(
+>>>>>>> a42a346 (refactor(alertas): consumir advertencia RF-12 desde backend y eliminar N+1 de productos (#74))
       of({
-        alergenos: ['Arroz'],
-        ingredientes: ['Gluten'],
-        mostrarAlertas: false,
-      })
+        items: [
+          {
+            ...sampleItems[0],
+            advertencia: {
+              estado: EstadoAdvertenciaAlimentaria.ConAdvertencias,
+              mostrarAlertas: false,
+              debeMostrarAlerta: false,
+              coincidencias: [],
+            },
+          },
+        ],
+        totalCount: 1,
+      } as PagedResultDto<DespensaDto>)
     );
 
     component.loadAlertas();
@@ -167,7 +192,7 @@ describe('AlertsComponent', () => {
     expect(component.alertasCompatibilidad).toEqual([]);
   });
 
-  it('debe detectar compatibilidad cuando alergenos e ingredientes del producto llegan como string separado por comas', () => {
+  it('debe construir y deduplicar alertas de compatibilidad desde item.advertencia sin consultar ProductoService', () => {
     mockDespensaService.getList.mockReturnValue(
       of({
         items: [
@@ -181,45 +206,65 @@ describe('AlertsComponent', () => {
             fechaVencimiento: null,
             estadoVencimiento: EstadoVencimiento.SinFecha,
             esConsumido: false,
+            advertencia: {
+              estado: EstadoAdvertenciaAlimentaria.ConAdvertencias,
+              mostrarAlertas: true,
+              debeMostrarAlerta: true,
+              coincidencias: [
+                {
+                  tipoVigilado: TipoDatoAlimentario.Alergeno,
+                  terminoVigilado: 'Maní',
+                  origenProducto: TipoDatoAlimentario.Alergeno,
+                  terminoProducto: 'Peanuts',
+                },
+                {
+                  tipoVigilado: TipoDatoAlimentario.Alergeno,
+                  terminoVigilado: 'Maní',
+                  origenProducto: TipoDatoAlimentario.Ingrediente,
+                  terminoProducto: 'Maní tostado',
+                },
+                {
+                  tipoVigilado: TipoDatoAlimentario.Ingrediente,
+                  terminoVigilado: 'Leche',
+                  origenProducto: TipoDatoAlimentario.Ingrediente,
+                  terminoProducto: 'Leche',
+                },
+              ],
+            },
           },
         ],
         totalCount: 1,
       } as PagedResultDto<DespensaDto>)
     );
 
-    mockProductoService.get.mockReturnValue(
-      of({
-        id: 'prod-mix',
-        alergenos: 'Maní, Gluten',
-        ingredientes: 'Leche, Azúcar',
-      })
-    );
-
-    mockPreferenciaService.get.mockReturnValue(
-      of({
-        alergenos: ['Maní'],
-        ingredientes: ['Leche'],
-        mostrarAlertas: true,
-      })
-    );
-
     component.loadAlertas();
 
-    expect(component.alertasCompatibilidad).toContainEqual({
-      id: 'compat-alergeno-44444444-4444-4444-4444-444444444444-maní',
-      itemDespensaId: '44444444-4444-4444-4444-444444444444',
-      nombreProducto: 'Snack',
-      tipo: 'alergeno',
-      coincidencia: 'Maní',
-    });
+    expect(component.alertasCompatibilidad).toEqual([
+      {
+        id: 'compat-alergeno-44444444-4444-4444-4444-444444444444-maní',
+        itemDespensaId: '44444444-4444-4444-4444-444444444444',
+        nombreProducto: 'Snack',
+        tipo: 'alergeno',
+        coincidencia: 'Maní',
+      },
+      {
+        id: 'compat-ingrediente-44444444-4444-4444-4444-444444444444-leche',
+        itemDespensaId: '44444444-4444-4444-4444-444444444444',
+        nombreProducto: 'Snack',
+        tipo: 'ingrediente',
+        coincidencia: 'Leche',
+      },
+    ]);
+  });
 
-    expect(component.alertasCompatibilidad).toContainEqual({
-      id: 'compat-ingrediente-44444444-4444-4444-4444-444444444444-leche',
-      itemDespensaId: '44444444-4444-4444-4444-444444444444',
-      nombreProducto: 'Snack',
-      tipo: 'ingrediente',
-      coincidencia: 'Leche',
-    });
+  it('no debe volver a consultar despensaService.getList cuando recibe items precargados', () => {
+    mockDespensaService.getList.mockClear();
+
+    component.loadAlertas(sampleItems);
+
+    expect(mockDespensaService.getList).not.toHaveBeenCalled();
+    expect(component.alertasCompatibilidad.length).toBe(1);
+    expect(component.alertasCompatibilidad[0].coincidencia).toBe('Arroz');
   });
 
   it('debe persistir y descartar una alerta de compatibilidad de la lista', () => {
