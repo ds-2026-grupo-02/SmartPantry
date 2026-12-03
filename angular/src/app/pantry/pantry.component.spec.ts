@@ -26,6 +26,7 @@ import { provideRouter } from '@angular/router';
   template: '',
 })
 class MockAlertsComponent {
+  @Input() autoLoad = true;
   loadAlertas = vi.fn();
   registrarNombreItem = vi.fn();
   eliminarNombreItem = vi.fn();
@@ -175,6 +176,17 @@ describe('PantryComponent', () => {
 
   it('debe crearse correctamente el componente', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('debe registrar productoId y reutilizar items activos en alertsComponent al cargar la despensa', () => {
+    component.ngOnInit();
+
+    expect(component.alertsComponent?.registrarNombreItem).toHaveBeenCalledWith(
+      '11111111-1111-1111-1111-111111111111',
+      'Arroz',
+      'prod-1'
+    );
+    expect(component.alertsComponent?.loadAlertas).toHaveBeenCalledWith(sampleItems);
   });
 
   // =========================================================================

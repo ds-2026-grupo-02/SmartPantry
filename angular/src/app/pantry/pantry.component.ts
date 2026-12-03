@@ -206,11 +206,18 @@ export class PantryComponent implements OnInit {
               if (item.id) {
                 const nombre = this.getNombreProducto(item);
                 if (nombre) {
-                  this.alertsComponent?.registrarNombreItem(item.id, nombre);
+                  this.alertsComponent?.registrarNombreItem(item.id, nombre, item.productoId);
                 }
               }
             }
           }
+
+          if (!this.soloConsumidos && this.totalCount <= this.items.length) {
+            this.alertsComponent?.loadAlertas(this.items);
+          } else {
+            this.alertsComponent?.loadAlertas();
+          }
+
           this.isLoading = false;
           this.cdr.detectChanges();
         },
@@ -225,7 +232,6 @@ export class PantryComponent implements OnInit {
   loadItems() {
     this.hasError = false;
     this.list.get();
-    this.alertsComponent?.loadAlertas();
   }
 
   // --- Modal Fecha de Vencimiento ---
@@ -269,7 +275,6 @@ export class PantryComponent implements OnInit {
         this.isSaving = false;
         this.closeModal();
         this.list.get();
-        this.alertsComponent?.loadAlertas();
       },
       error: () => {
         this.isSaving = false;
@@ -376,7 +381,6 @@ export class PantryComponent implements OnInit {
             next: () => {
               this.alertsComponent?.eliminarNombreItem(id);
               this.list.get();
-              this.alertsComponent?.loadAlertas();
             },
             error: () => {
               this.toaster.error('::Pantry:Error:ConsumeFailed', '::Pantry:Error:ConnectionTitle');
@@ -395,7 +399,6 @@ export class PantryComponent implements OnInit {
             next: () => {
               this.alertsComponent?.eliminarNombreItem(id);
               this.list.get();
-              this.alertsComponent?.loadAlertas();
             },
             error: () => {
               this.toaster.error('::Pantry:Error:DeleteFailed', '::Pantry:Error:ConnectionTitle');
