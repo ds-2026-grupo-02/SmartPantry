@@ -205,6 +205,8 @@
     "Permission:SmartPantry": "SmartPantry",
     "Permission:Metricas": "Métricas",
     "Permission:Metricas.CatalogoExterno": "Métricas de catálogo externo",
+    "Permission:Productos": "Productos",
+    "Permission:Productos.Admin": "Administración de productos",
     "SmartPantry:ProductoEnUsoEnDespensa": "No se puede eliminar el producto porque está asociado a uno o más ítems de despensa.",
     "SmartPantry:CatalogoExternoRateLimit": "El catálogo externo limitó temporalmente las consultas. Por favor, intentá nuevamente más tarde.",
     "SmartPantry:CatalogoExternoTimeout": "La consulta al catálogo externo excedió el tiempo de espera. Por favor, intentá nuevamente.",

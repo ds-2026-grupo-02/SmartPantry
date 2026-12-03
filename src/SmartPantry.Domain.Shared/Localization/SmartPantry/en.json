@@ -202,6 +202,8 @@
     "Permission:SmartPantry": "SmartPantry",
     "Permission:Metricas": "Metrics",
     "Permission:Metricas.CatalogoExterno": "External catalog metrics",
+    "Permission:Productos": "Products",
+    "Permission:Productos.Admin": "Product administration",
     "SmartPantry:ProductoEnUsoEnDespensa": "The product cannot be deleted because it is referenced by one or more pantry items.",
     "SmartPantry:CatalogoExternoRateLimit": "External catalog rate limit reached. Please try again later.",
     "SmartPantry:CatalogoExternoTimeout": "The request to the external catalog timed out. Please try again.",

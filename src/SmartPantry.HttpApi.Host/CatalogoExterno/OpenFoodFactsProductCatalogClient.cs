@@ -302,8 +302,11 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
         var ingredientesEn = TruncarOrNull(product.IngredientsTextEn, ProductoConsts.MaxIngredientesLength)
             ?? TruncarOrNull(product.IngredientsText, ProductoConsts.MaxIngredientesLength);
 
-        var categorias = NormalizarLista(product.Categories) ?? NormalizarTags(product.CategoriesTags);
-        var alergenos = NormalizarTags(product.AllergensTags) ?? NormalizarLista(product.Allergens);
+        var categorias = NormalizarListaAcotada(product.Categories, ProductoConsts.MaxCategoriasLength)
+            ?? NormalizarTagsAcotado(product.CategoriesTags, ProductoConsts.MaxCategoriasLength);
+
+        var alergenos = NormalizarTagsAcotado(product.AllergensTags, ProductoConsts.MaxAlergenosLength)
+            ?? NormalizarListaAcotada(product.Allergens, ProductoConsts.MaxAlergenosLength);
 
         return new ExternalProductDto
         {
@@ -313,15 +316,16 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
             NombreEs = TruncarOrNull(product.ProductNameEs, ProductoConsts.MaxNombreLength),
             Cantidad = TruncarOrNull(product.Quantity, ProductoConsts.MaxCantidadLength),
             Marca = TruncarOrNull(product.Brands, ProductoConsts.MaxMarcaLength),
-            ImagenUrl = TruncarOrNull(product.ImageFrontUrl, ProductoConsts.MaxImagenUrlLength),
-            Categorias = TruncarOrNull(categorias, ProductoConsts.MaxCategoriasLength),
+            ImagenUrl = UrlOrNull(product.ImageFrontUrl, ProductoConsts.MaxImagenUrlLength),
+            Categorias = categorias,
             Ingredientes = ingredientesEs,
             IngredientesEn = ingredientesEn,
-            Alergenos = TruncarOrNull(alergenos, ProductoConsts.MaxAlergenosLength),
+            Alergenos = alergenos,
             NutriScore = NormalizarNutriScore(product.NutriScoreGrade),
             Nova = NormalizarNova(product.NovaGroup)
         };
     }
+
     private static ExternalProductDto MapearHitBusqueda(SearchALiciousHit hit)
     {
         var nombreEn = TruncarOrNull(hit.ProductNameEn, ProductoConsts.MaxNombreLength)
@@ -334,8 +338,15 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
         var ingredientesEn = TruncarOrNull(hit.IngredientsTextEn, ProductoConsts.MaxIngredientesLength)
             ?? TruncarOrNull(hit.IngredientsText, ProductoConsts.MaxIngredientesLength);
 
-        var categorias = NormalizarTagsDesdeStringOArray(hit.Categories) ?? NormalizarTags(hit.CategoriesTags);
-        var alergenos = NormalizarTags(hit.AllergensTags) ?? NormalizarTagsDesdeStringOArray(hit.Allergens);
+        var categorias = NormalizarTagsDesdeStringOArrayAcotado(hit.Categories, ProductoConsts.MaxCategoriasLength)
+            ?? NormalizarTagsAcotado(hit.CategoriesTags, ProductoConsts.MaxCategoriasLength);
+
+        var alergenos = NormalizarTagsAcotado(hit.AllergensTags, ProductoConsts.MaxAlergenosLength)
+            ?? NormalizarTagsDesdeStringOArrayAcotado(hit.Allergens, ProductoConsts.MaxAlergenosLength);
+
+        var marcaNormalizada = NormalizarTagsDesdeStringOArrayAcotado(hit.Brands, ProductoConsts.MaxMarcaLength);
+        var imagenUrl = UrlOrNull(hit.ImageFrontUrl, ProductoConsts.MaxImagenUrlLength)
+            ?? UrlOrNull(hit.ImageUrl, ProductoConsts.MaxImagenUrlLength);
 
         return new ExternalProductDto
         {
@@ -343,17 +354,17 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
             Nombre = nombreEn,
             NombreEs = TruncarOrNull(hit.ProductNameEs, ProductoConsts.MaxNombreLength),
             Cantidad = TruncarOrNull(hit.Quantity, ProductoConsts.MaxCantidadLength),
-            Marca = TruncarOrNull(NormalizarTagsDesdeStringOArray(hit.Brands), ProductoConsts.MaxMarcaLength),
-            ImagenUrl = TruncarOrNull(hit.ImageFrontUrl, ProductoConsts.MaxImagenUrlLength)
-                ?? TruncarOrNull(hit.ImageUrl, ProductoConsts.MaxImagenUrlLength),
-            Categorias = TruncarOrNull(categorias, ProductoConsts.MaxCategoriasLength),
+            Marca = marcaNormalizada,
+            ImagenUrl = imagenUrl,
+            Categorias = categorias,
             Ingredientes = ingredientesEs,
             IngredientesEn = ingredientesEn,
-            Alergenos = TruncarOrNull(alergenos, ProductoConsts.MaxAlergenosLength),
+            Alergenos = alergenos,
             NutriScore = NormalizarNutriScore(hit.NutriScoreGrade),
             Nova = NormalizarNova(hit.NovaGroup)
         };
     }
+
     private static ResultadoBusquedaCatalogoExternoDto CrearResultadoVacio(int pagina, int tamanioPagina)
     {
         return new ResultadoBusquedaCatalogoExternoDto
@@ -461,6 +472,17 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
         return string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
     }
 
+    private static string? UrlOrNull(string? url, int maxLength)
+    {
+        var limpia = TrimOrNull(url);
+        if (limpia == null || maxLength <= 0 || limpia.Length > maxLength)
+        {
+            return null;
+        }
+
+        return limpia;
+    }
+
     private static string? NormalizarNutriScore(string? grade)
     {
         var trimmed = TrimOrNull(grade)?.ToUpperInvariant();
@@ -503,7 +525,7 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
         return null;
     }
 
-    private static string? NormalizarTagsDesdeStringOArray(JsonElement? element)
+    private static string? NormalizarTagsDesdeStringOArrayAcotado(JsonElement? element, int maxLength)
     {
         if (!element.HasValue)
         {
@@ -513,7 +535,7 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
         var valor = element.Value;
         if (valor.ValueKind == JsonValueKind.String)
         {
-            return NormalizarLista(valor.GetString());
+            return NormalizarListaAcotada(valor.GetString(), maxLength);
         }
 
         if (valor.ValueKind == JsonValueKind.Array)
@@ -524,43 +546,68 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
                 .Where(s => !string.IsNullOrWhiteSpace(s))
                 .Cast<string>();
 
-            return NormalizarTags(tags);
+            return NormalizarTagsAcotado(tags, maxLength);
         }
 
         return null;
     }
 
-    private static string? NormalizarLista(string? raw)
+    private static string? NormalizarListaAcotada(string? raw, int maxLength)
     {
-        if (string.IsNullOrWhiteSpace(raw))
+        if (string.IsNullOrWhiteSpace(raw) || maxLength <= 0)
         {
             return null;
         }
 
         var items = raw
             .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .SelectMany(part => part.Split(',', StringSplitOptions.RemoveEmptyEntries))
             .Select(LimpiarTag)
             .Where(x => !string.IsNullOrEmpty(x))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+            .Distinct(StringComparer.OrdinalIgnoreCase);
 
-        return items.Length == 0 ? null : string.Join(", ", items);
+        return UnirItemsPorLongitudMaxima(items, maxLength);
     }
 
-    private static string? NormalizarTags(IEnumerable<string>? tags)
+    private static string? NormalizarTagsAcotado(IEnumerable<string>? tags, int maxLength)
     {
-        if (tags == null)
+        if (tags == null || maxLength <= 0)
         {
             return null;
         }
 
         var items = tags
+            .Where(t => !string.IsNullOrWhiteSpace(t))
+            .SelectMany(t => t!.Split(',', StringSplitOptions.RemoveEmptyEntries))
             .Select(LimpiarTag)
             .Where(x => !string.IsNullOrEmpty(x))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+            .Distinct(StringComparer.OrdinalIgnoreCase);
 
-        return items.Length == 0 ? null : string.Join(", ", items);
+        return UnirItemsPorLongitudMaxima(items, maxLength);
+    }
+
+    private static string? UnirItemsPorLongitudMaxima(IEnumerable<string> items, int maxLength)
+    {
+        const string separador = ", ";
+        var seleccionados = new List<string>();
+        var longitudActual = 0;
+
+        foreach (var item in items)
+        {
+            var costoExtra = seleccionados.Count == 0
+                ? item.Length
+                : separador.Length + item.Length;
+
+            if (longitudActual + costoExtra > maxLength)
+            {
+                break;
+            }
+
+            seleccionados.Add(item);
+            longitudActual += costoExtra;
+        }
+
+        return seleccionados.Count == 0 ? null : string.Join(separador, seleccionados);
     }
 
     private static string LimpiarTag(string? tag)
