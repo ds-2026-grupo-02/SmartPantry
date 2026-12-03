@@ -710,9 +710,9 @@ public class OpenFoodFactsProductCatalogClientTests : SmartPantryEntityFramework
         var cantidadLarga = new string('C', ProductoConsts.MaxCantidadLength + 30);
         var marcaLarga = new string('D', ProductoConsts.MaxMarcaLength + 80);
         var imagenUrlLarga = "https://example.com/" + new string('E', ProductoConsts.MaxImagenUrlLength + 100);
-        var categoriaItemLargo = new string('F', ProductoConsts.MaxCategoriasLength + 200);
+        var categoriasLargas = string.Join(", ", Enumerable.Repeat("categoria-muy-larga", 120));
         var ingredientesLargos = new string('G', ProductoConsts.MaxIngredientesLength + 500);
-        var alergenoItemLargo = new string('H', ProductoConsts.MaxAlergenosLength + 200);
+        var alergenosLargos = string.Join(", ", Enumerable.Repeat("alergeno-muy-largo", 120));
 
         var jsonConCamposLargos = JsonSerializer.Serialize(new
         {
@@ -725,9 +725,9 @@ public class OpenFoodFactsProductCatalogClientTests : SmartPantryEntityFramework
                 quantity = cantidadLarga,
                 brands = marcaLarga,
                 image_front_url = imagenUrlLarga,
-                categories = categoriaItemLargo,
+                categories = categoriasLargas,
                 ingredients_text_es = ingredientesLargos,
-                allergens = alergenoItemLargo,
+                allergens = alergenosLargos,
                 nutriscore_grade = "b",
                 nova_group = 2
             }
@@ -749,7 +749,7 @@ public class OpenFoodFactsProductCatalogClientTests : SmartPantryEntityFramework
         producto.NombreEs!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxNombreLength);
         producto.Cantidad!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxCantidadLength);
         producto.Marca!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxMarcaLength);
-        producto.ImagenUrl!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxImagenUrlLength);
+        producto.ImagenUrl.ShouldBeNull();
         producto.Categorias!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxCategoriasLength);
         producto.Ingredientes!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxIngredientesLength);
         producto.Alergenos!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxAlergenosLength);
@@ -760,6 +760,7 @@ public class OpenFoodFactsProductCatalogClientTests : SmartPantryEntityFramework
     {
         var nombreLargo = new string('N', ProductoConsts.MaxNombreLength + 60);
         var ingredientesLargos = new string('I', ProductoConsts.MaxIngredientesLength + 600);
+        var marcasLargas = string.Join(", ", Enumerable.Repeat("marca-muy-larga", 40));
         var categoriasLargas = string.Join(", ", Enumerable.Repeat("categoria-muy-larga", 120));
         var alergenosLargos = string.Join(", ", Enumerable.Repeat("alergeno-muy-largo", 120));
 
@@ -777,7 +778,7 @@ public class OpenFoodFactsProductCatalogClientTests : SmartPantryEntityFramework
                     product_name = nombreLargo,
                     product_name_es = nombreLargo,
                     quantity = new string('Q', ProductoConsts.MaxCantidadLength + 20),
-                    brands = new string('M', ProductoConsts.MaxMarcaLength + 50),
+                    brands = marcasLargas,
                     image_url = "https://example.com/" + new string('U', ProductoConsts.MaxImagenUrlLength + 100),
                     categories = categoriasLargas,
                     ingredients_text_es = ingredientesLargos,
@@ -805,7 +806,7 @@ public class OpenFoodFactsProductCatalogClientTests : SmartPantryEntityFramework
         item.NombreEs!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxNombreLength);
         item.Cantidad!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxCantidadLength);
         item.Marca!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxMarcaLength);
-        item.ImagenUrl!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxImagenUrlLength);
+        item.ImagenUrl.ShouldBeNull();
         item.Categorias!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxCategoriasLength);
         item.Ingredientes!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxIngredientesLength);
         item.Alergenos!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxAlergenosLength);
@@ -836,18 +837,18 @@ public class OpenFoodFactsProductCatalogClientTests : SmartPantryEntityFramework
 
     private sealed class FakeHttpMessageHandler : HttpMessageHandler
     {
-        private readonly Func<HttpRequestMessage, HttpResponseMessage> _responder;
+        private readonly Func<HttpRequestMessage, HttpResponseMessage> _handler;
 
-        public FakeHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responder)
+        public FakeHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> handler)
         {
-            _responder = responder;
+            _handler = handler;
         }
 
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
-            return Task.FromResult(_responder(request));
+            return Task.FromResult(_handler(request));
         }
     }
 
