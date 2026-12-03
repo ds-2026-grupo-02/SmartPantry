@@ -2,14 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Volo.Abp;
-using Volo.Abp.Application.Dtos;
-using Volo.Abp.Application.Services;
-using Volo.Abp.Domain.Repositories;
 using Microsoft.AspNetCore.Authorization;
 using SmartPantry.Advertencias;
 using SmartPantry.CatalogoExterno;
+using SmartPantry.Despensa;
 using SmartPantry.Localization;
+using SmartPantry.Permissions;
+using Volo.Abp;
+using Volo.Abp.Application.Dtos;
+using Volo.Abp.Application.Services;
+using Volo.Abp.Data;
+using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Threading;
 
 namespace SmartPantry.Productos;
@@ -25,22 +28,46 @@ public class ProductoAppService :
     IProductoAppService
 {
     private readonly IRepository<Producto, Guid> _productoRepository;
+    private readonly IRepository<ItemDespensa, Guid> _itemDespensaRepository;
     private readonly IExternalProductCatalogClient _externalProductCatalogClient;
     private readonly IEvaluadorAdvertenciasAlimentarias _evaluadorAdvertencias;
     private readonly ICancellationTokenProvider _cancellationTokenProvider;
+    private readonly IDataFilter _dataFilter;
 
     public ProductoAppService(
         IRepository<Producto, Guid> repository,
+        IRepository<ItemDespensa, Guid> itemDespensaRepository,
         IExternalProductCatalogClient externalProductCatalogClient,
         IEvaluadorAdvertenciasAlimentarias evaluadorAdvertencias,
-        ICancellationTokenProvider cancellationTokenProvider)
+        ICancellationTokenProvider cancellationTokenProvider,
+        IDataFilter dataFilter)
         : base(repository)
     {
         _productoRepository = repository;
+        _itemDespensaRepository = itemDespensaRepository;
         _externalProductCatalogClient = externalProductCatalogClient;
         _evaluadorAdvertencias = evaluadorAdvertencias;
         _cancellationTokenProvider = cancellationTokenProvider;
+        _dataFilter = dataFilter;
         LocalizationResource = typeof(SmartPantryResource);
+    }
+
+    [Authorize(SmartPantryPermissions.Productos.Admin)]
+    public override async Task DeleteAsync(Guid id)
+    {
+        bool estaEnUso;
+        using (_dataFilter.Disable<ISoftDelete>())
+        {
+            estaEnUso = await _itemDespensaRepository.AnyAsync(x => x.ProductoId == id);
+        }
+
+        if (estaEnUso)
+        {
+            throw new BusinessException(SmartPantryDomainErrorCodes.ProductoEnUsoEnDespensa)
+                .WithData("ProductoId", id);
+        }
+
+        await base.DeleteAsync(id);
     }
 
     public override async Task<ProductoDto> CreateAsync(CreateUpdateProductoDto input)

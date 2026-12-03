@@ -151,6 +151,19 @@ public class SmartPantryDbContext :
         {
             b.ToTable(SmartPantryConsts.DbTablePrefix + "ItemsDespensa", SmartPantryConsts.DbSchema);
             b.ConfigureByConvention();
+
+            b.Property(x => x.UsuarioId)
+             .IsRequired();
+
+            b.Property(x => x.ProductoId)
+             .IsRequired();
+
+            b.HasIndex(x => x.UsuarioId);
+
+            b.HasOne<Producto>()
+             .WithMany()
+             .HasForeignKey(x => x.ProductoId)
+             .OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<AdvertenciaVencimiento>(b =>

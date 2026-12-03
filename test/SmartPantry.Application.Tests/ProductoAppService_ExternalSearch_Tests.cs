@@ -2,6 +2,7 @@ using NSubstitute;
 using Shouldly;
 using SmartPantry.Advertencias;
 using SmartPantry.CatalogoExterno;
+using SmartPantry.Despensa;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,6 +10,7 @@ using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Volo.Abp;
+using Volo.Abp.Data;
 using Volo.Abp.DependencyInjection;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Linq;
@@ -29,13 +31,17 @@ public class ProductoAppService_ExternalSearch_Tests
     {
         _externalClientMock = Substitute.For<IExternalProductCatalogClient>();
         _productoRepositoryMock = Substitute.For<IRepository<Producto, Guid>>();
+        var itemDespensaRepositoryMock = Substitute.For<IRepository<ItemDespensa, Guid>>();
         _evaluadorMock = Substitute.For<IEvaluadorAdvertenciasAlimentarias>();
         _cancellationTokenProvider = Substitute.For<ICancellationTokenProvider>();
+        var dataFilterMock = Substitute.For<IDataFilter>();
         _productoAppService = new ProductoAppService(
             _productoRepositoryMock,
+            itemDespensaRepositoryMock,
             _externalClientMock,
             _evaluadorMock,
-            _cancellationTokenProvider);
+            _cancellationTokenProvider,
+            dataFilterMock);
 
         var mapper = new ProductoMapper();
         var objectMapperMock = Substitute.For<IObjectMapper>();

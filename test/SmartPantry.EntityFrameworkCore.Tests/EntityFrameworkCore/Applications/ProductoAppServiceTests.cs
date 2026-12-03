@@ -1,12 +1,14 @@
-using System;
-using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 using Shouldly;
 using SmartPantry.CatalogoExterno;
+using SmartPantry.Despensa;
 using SmartPantry.Productos;
+using System;
+using System.Threading.Tasks;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
+using Volo.Abp.Data;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Validation;
 using Xunit;
@@ -415,5 +417,101 @@ public class ProductoAppServiceTests : SmartPantryEntityFrameworkCoreTestBase
 
         encontrado.ShouldBeNull();
         await _externalProductCatalogClient.DidNotReceiveWithAnyArgs().GetByBarcodeAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task Should_Delete_Producto_When_Not_Referenced_By_ItemDespensa()
+    {
+        var creado = await _productoAppService.CreateAsync(new CreateUpdateProductoDto
+        {
+            CodigoBarras = "7794444444441",
+            NombreEs = "Producto Sin Referencias"
+        });
+
+        await _productoAppService.DeleteAsync(creado.Id);
+
+        var eliminado = await _productoRepository.FindAsync(creado.Id);
+        eliminado.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Should_Throw_BusinessException_When_Deleting_Producto_Referenced_By_Active_ItemDespensa()
+    {
+        var creado = await _productoAppService.CreateAsync(new CreateUpdateProductoDto
+        {
+            CodigoBarras = "7794444444442",
+            NombreEs = "Producto En Despensa Activa"
+        });
+
+        var itemRepository = GetRequiredService<IRepository<ItemDespensa, Guid>>();
+        await WithUnitOfWorkAsync(async () =>
+        {
+            await itemRepository.InsertAsync(
+                new ItemDespensa(Guid.NewGuid(), Guid.NewGuid(), creado.Id, DateTime.Today.AddDays(7)),
+                autoSave: true);
+        });
+
+        var ex = await Should.ThrowAsync<BusinessException>(() => _productoAppService.DeleteAsync(creado.Id));
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.ProductoEnUsoEnDespensa);
+        ex.Data["ProductoId"].ShouldBe(creado.Id);
+
+        var productoSigueExistiendo = await _productoRepository.FindAsync(creado.Id);
+        productoSigueExistiendo.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task Should_Throw_BusinessException_When_Deleting_Producto_Referenced_By_SoftDeleted_ItemDespensa()
+    {
+        var creado = await _productoAppService.CreateAsync(new CreateUpdateProductoDto
+        {
+            CodigoBarras = "7794444444443",
+            NombreEs = "Producto Con Item SoftDeleted"
+        });
+
+        var itemRepository = GetRequiredService<IRepository<ItemDespensa, Guid>>();
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var item = new ItemDespensa(Guid.NewGuid(), Guid.NewGuid(), creado.Id, DateTime.Today.AddDays(7));
+            item.IsDeleted = true;
+            await itemRepository.InsertAsync(item, autoSave: true);
+        });
+
+        var ex = await Should.ThrowAsync<BusinessException>(() => _productoAppService.DeleteAsync(creado.Id));
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.ProductoEnUsoEnDespensa);
+        ex.Data["ProductoId"].ShouldBe(creado.Id);
+
+        var dataFilter = GetRequiredService<IDataFilter>();
+        using (dataFilter.Disable<ISoftDelete>())
+        {
+            var productoSigueExistiendo = await _productoRepository.FindAsync(creado.Id);
+            productoSigueExistiendo.ShouldNotBeNull();
+        }
+    }
+
+    [Fact]
+    public async Task Should_Enforce_Restrict_Delete_Behavior_On_Producto_ItemDespensa_Fk_At_Database_Level()
+    {
+        var productoId = Guid.NewGuid();
+        var itemId = Guid.NewGuid();
+        var itemRepository = GetRequiredService<IRepository<ItemDespensa, Guid>>();
+
+        await WithUnitOfWorkAsync(async () =>
+        {
+            await _productoRepository.InsertAsync(
+                new Producto(productoId, "Producto FK Restrict", null, "7794444444444"),
+                autoSave: true);
+
+            await itemRepository.InsertAsync(
+                new ItemDespensa(itemId, Guid.NewGuid(), productoId, DateTime.Today.AddDays(5)),
+                autoSave: true);
+        });
+
+        await Should.ThrowAsync<DbUpdateException>(async () =>
+        {
+            await WithUnitOfWorkAsync(async () =>
+            {
+                await _productoRepository.DeleteAsync(productoId, autoSave: true);
+            });
+        });
     }
 }

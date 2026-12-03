@@ -206,6 +206,10 @@ namespace SmartPantry.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ProductoId");
+
+                    b.HasIndex("UsuarioId");
+
                     b.ToTable("AppItemsDespensa", (string)null);
                 });
 
@@ -2325,6 +2329,15 @@ namespace SmartPantry.Migrations
                     b.HasKey("TenantId", "Name");
 
                     b.ToTable("AbpTenantConnectionStrings", (string)null);
+                });
+
+            modelBuilder.Entity("SmartPantry.Despensa.ItemDespensa", b =>
+                {
+                    b.HasOne("SmartPantry.Productos.Producto", null)
+                        .WithMany()
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SmartPantry.Despensa.NotaPrivadaDespensa", b =>
