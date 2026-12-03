@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using SmartPantry.Advertencias;
 using SmartPantry.Productos;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Volo.Abp.Application.Dtos;
@@ -52,25 +53,44 @@ public class DespensaAppService : ApplicationService, IDespensaAppService
 
         var totalCount = await AsyncExecuter.CountAsync(userQuery);
 
+        var orderedQuery = userQuery
+            .OrderBy(x => x.FechaVencimiento == null)
+            .ThenBy(x => x.FechaVencimiento)
+            .ThenByDescending(x => x.CreationTime)
+            .ThenBy(x => x.Id);
+
         var items = await AsyncExecuter.ToListAsync(
-            userQuery.Skip(input.SkipCount).Take(input.MaxResultCount)
+            orderedQuery.Skip(input.SkipCount).Take(input.MaxResultCount)
         );
 
-        var dtos = items.Select(x => ObjectMapper.Map<ItemDespensa, DespensaDto>(x)).ToList();
+        var productoIds = items.Select(x => x.ProductoId).Distinct().ToList();
+        var productos = (productoIds.Count > 0
+            ? await _productoRepository.GetListAsync(p => productoIds.Contains(p.Id))
+            : null) ?? new List<Producto>();
+        var productosPorId = productos.ToDictionary(p => p.Id);
 
-        // Completar los datos del producto asociado
-        foreach (var dto in dtos)
+        var advertenciasPorProducto = await _evaluadorAdvertencias.EvaluarLoteAsync(
+            productos.Select(p => (p.Id, p.Ingredientes, p.Alergenos)))
+            ?? new Dictionary<Guid, AdvertenciaAlimentariaDto>();
+
+        var dtos = items.Select(item =>
         {
-            var producto = await _productoRepository.FindAsync(dto.ProductoId);
-            if (producto != null)
+            var dto = ObjectMapper.Map<ItemDespensa, DespensaDto>(item);
+            if (productosPorId.TryGetValue(dto.ProductoId, out var producto))
             {
                 dto.NombreProductoEs = producto.NombreEs;
                 dto.NombreProductoEn = producto.NombreEn;
                 dto.CantidadProducto = producto.Cantidad;
             }
 
+            if (advertenciasPorProducto.TryGetValue(dto.ProductoId, out var advertencia))
+            {
+                dto.Advertencia = advertencia;
+            }
+
             dto.EstadoVencimiento = CalcularEstadoVencimiento(dto.FechaVencimiento);
-        }
+            return dto;
+        }).ToList();
 
         return new PagedResultDto<DespensaDto>(totalCount, dtos);
     }
