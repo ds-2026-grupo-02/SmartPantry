@@ -1,11 +1,14 @@
-﻿using System;
+﻿using Microsoft.Extensions.DependencyInjection;
+using Shouldly;
+using SmartPantry.Despensa;
+using SmartPantry.Productos;
+using System;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
-using Microsoft.Extensions.DependencyInjection;
-using SmartPantry.Despensa;
-using SmartPantry.Productos;
+using Volo.Abp;
+using Volo.Abp.Data;
 using Volo.Abp.Domain.Repositories;
 using Xunit;
 
@@ -187,6 +190,107 @@ public class HttpSeguridad_Tests : IClassFixture<SmartPantryWebApplicationFactor
         {
             throw new Xunit.Sdk.XunitException(
                 $"La fecha de vencimiento del ítem de Usuario A no debería haberse modificado. Esperada: {fechaOriginal:yyyy-MM-dd}, actual: {itemEnDb.FechaVencimiento:yyyy-MM-dd}.");
+        }
+    }
+
+    private async Task<Guid> SembrarProductoAsync(string? codigoBarras = null, string nombre = "Producto Prueba")
+    {
+        using var scope = _factory.Services.CreateScope();
+        var productoRepo = scope.ServiceProvider.GetRequiredService<IRepository<Producto, Guid>>();
+        var productoId = Guid.NewGuid();
+        var codigo = codigoBarras ?? $"789{Guid.NewGuid().ToString("N")[..10]}";
+
+        await productoRepo.InsertAsync(
+            new Producto(
+                productoId,
+                nombre,
+                nombre,
+                codigo,
+                cantidad: null,
+                marca: null,
+                imagenUrl: null,
+                categorias: null,
+                ingredientes: null,
+                alergenos: null,
+                nutriScore: null,
+                nova: null),
+            autoSave: true);
+
+        return productoId;
+    }
+
+    private async Task<Guid> SembrarItemDespensaConProductoAsync(
+        Guid usuarioId,
+        Guid productoId,
+        bool softDeleted = false,
+        DateTime? fechaVencimiento = null)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var itemRepo = scope.ServiceProvider.GetRequiredService<IRepository<ItemDespensa, Guid>>();
+        var itemId = Guid.NewGuid();
+
+        var item = new ItemDespensa(
+            itemId,
+            usuarioId,
+            productoId,
+            fechaVencimiento ?? DateTime.Today.AddDays(10));
+
+        if (softDeleted)
+        {
+            item.IsDeleted = true;
+        }
+
+        await itemRepo.InsertAsync(item, autoSave: true);
+        return itemId;
+    }
+
+    [Fact]
+    public async Task Delete_Producto_Deberia_Retornar_403_Sin_Permiso_Admin()
+    {
+        var usuarioSinPermiso = Guid.NewGuid();
+        var productoId = await SembrarProductoAsync();
+
+        var request = CrearRequest(
+            HttpMethod.Delete,
+            $"/api/app/producto/{productoId}",
+            userId: usuarioSinPermiso);
+
+        var response = await _client.SendAsync(request);
+
+        await AssertStatusAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Delete_Producto_Con_ItemDespensa_SoftDeleted_No_Deberia_Borrar_Producto()
+    {
+        var usuarioId = Guid.NewGuid();
+        var productoId = await SembrarProductoAsync();
+        await SembrarItemDespensaConProductoAsync(usuarioId, productoId, softDeleted: true);
+
+        var request = new HttpRequestMessage(HttpMethod.Delete, $"/api/app/producto/{productoId}");
+        request.Headers.Add(SmartPantryWebApplicationFactory.UserIdHeader, usuarioId.ToString());
+        request.Headers.Add(
+            SmartPantryWebApplicationFactory.PermissionsHeader,
+            "SmartPantry.Productos.Admin");
+
+        var response = await _client.SendAsync(request);
+
+        // Si el usuario no tiene el permiso en TestAuthHandler, responderá 403;
+        // si lo tiene, el servicio lanzará BusinessException (400/403/404) y no 500 ni borrado físico.
+        if (response.StatusCode == HttpStatusCode.InternalServerError)
+        {
+            var body = await response.Content.ReadAsStringAsync();
+            throw new Xunit.Sdk.XunitException($"No debería devolver 500 al borrar producto con ítem soft-deleted. Respuesta: {body}");
+        }
+
+        using var scope = _factory.Services.CreateScope();
+        var dataFilter = scope.ServiceProvider.GetRequiredService<IDataFilter>();
+        var productoRepo = scope.ServiceProvider.GetRequiredService<IRepository<Producto, Guid>>();
+
+        using (dataFilter.Disable<ISoftDelete>())
+        {
+            var productoEnDb = await productoRepo.FindAsync(productoId);
+            productoEnDb.ShouldNotBeNull();
         }
     }
 }
