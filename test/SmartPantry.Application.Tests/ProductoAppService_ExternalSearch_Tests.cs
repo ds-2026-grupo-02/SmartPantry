@@ -115,7 +115,7 @@ public class ProductoAppService_ExternalSearch_Tests
     }
 
     [Fact]
-    public async Task SearchByBarcodeAsync_Deberia_Lanzar_UserFriendlyException_Cuando_Producto_No_Existe()
+    public async Task SearchByBarcodeAsync_Deberia_Lanzar_BusinessException_Cuando_Producto_No_Existe()
     {
         // Arrange
         var barcodeInexistente = "0000000000000";
@@ -126,10 +126,11 @@ public class ProductoAppService_ExternalSearch_Tests
         var input = new SearchProductInputDto { CodigoBarras = barcodeInexistente };
 
         // Act & Assert
-        await Should.ThrowAsync<UserFriendlyException>(async () =>
+        var ex = await Should.ThrowAsync<BusinessException>(async () =>
         {
             await _productoAppService.SearchByBarcodeAsync(input);
         });
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.ProductoNoEncontradoCatalogoExterno);
     }
 
     [Fact]
@@ -139,10 +140,11 @@ public class ProductoAppService_ExternalSearch_Tests
         var inputVacio = new SearchProductInputDto { CodigoBarras = "" };
 
         // Act & Assert
-        await Should.ThrowAsync<UserFriendlyException>(async () =>
+        var ex = await Should.ThrowAsync<BusinessException>(async () =>
         {
             await _productoAppService.SearchByBarcodeAsync(inputVacio);
         });
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.ProductoCodigoBarrasRequerido);
     }
 
     [Fact]
@@ -177,16 +179,17 @@ public class ProductoAppService_ExternalSearch_Tests
     }
 
     [Fact]
-    public async Task SaveFromExternalAsync_Deberia_Lanzar_UserFriendlyException_Si_Input_Es_Vacio()
+    public async Task SaveFromExternalAsync_Deberia_Lanzar_BusinessException_Si_Input_Es_Vacio()
     {
-        await Should.ThrowAsync<UserFriendlyException>(async () =>
+        var ex = await Should.ThrowAsync<BusinessException>(async () =>
         {
             await _productoAppService.SaveFromExternalAsync(new SearchProductInputDto { CodigoBarras = "   " });
         });
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.ProductoCodigoBarrasRequerido);
     }
 
     [Fact]
-    public async Task SaveFromExternalAsync_Deberia_Lanzar_UserFriendlyException_Cuando_Producto_No_Existe_En_API_Externa()
+    public async Task SaveFromExternalAsync_Deberia_Lanzar_BusinessException_Cuando_Producto_No_Existe_En_API_Externa()
     {
         var barcode = "0000000000001";
         _productoRepositoryMock
@@ -194,14 +197,15 @@ public class ProductoAppService_ExternalSearch_Tests
             .Returns(Task.FromResult<Producto?>(null));
         _externalClientMock.GetByBarcodeAsync(barcode).Returns(Task.FromResult<ExternalProductDto?>(null));
 
-        await Should.ThrowAsync<UserFriendlyException>(async () =>
+        var ex = await Should.ThrowAsync<BusinessException>(async () =>
         {
             await _productoAppService.SaveFromExternalAsync(new SearchProductInputDto { CodigoBarras = barcode });
         });
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.ProductoNoEncontradoCatalogoExterno);
     }
 
     [Fact]
-    public async Task SaveFromExternalAsync_Deberia_Lanzar_UserFriendlyException_Cuando_Producto_Externo_No_Tiene_Nombre()
+    public async Task SaveFromExternalAsync_Deberia_Lanzar_BusinessException_Cuando_Producto_Externo_No_Tiene_Nombre()
     {
         var barcode = "0000000000002";
         _productoRepositoryMock
@@ -215,10 +219,11 @@ public class ProductoAppService_ExternalSearch_Tests
             Marca = "Marca sin nombre"
         }));
 
-        await Should.ThrowAsync<UserFriendlyException>(async () =>
+        var ex = await Should.ThrowAsync<BusinessException>(async () =>
         {
             await _productoAppService.SaveFromExternalAsync(new SearchProductInputDto { CodigoBarras = barcode });
         });
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.ProductoSinNombreValido);
     }
 
     [Fact]
@@ -404,12 +409,12 @@ public class ProductoAppService_ExternalSearch_Tests
     [InlineData("cafe", 1, 0)]
     [InlineData("cafe", 1, 51)]
     [InlineData("cafe", 500, 50)]
-    public async Task SearchByTextAsync_Deberia_Lanzar_UserFriendlyException_Ante_Entradas_Invalidas(
+    public async Task SearchByTextAsync_Deberia_Lanzar_BusinessException_Ante_Entradas_Invalidas(
         string texto,
         int pagina,
         int tamanioPagina)
     {
-        await Should.ThrowAsync<UserFriendlyException>(async () =>
+        await Should.ThrowAsync<BusinessException>(async () =>
         {
             await _productoAppService.SearchByTextAsync(new BuscarProductoPorTextoInputDto
             {
@@ -424,22 +429,23 @@ public class ProductoAppService_ExternalSearch_Tests
     }
 
     [Fact]
-    public async Task SearchByTextAsync_Deberia_Lanzar_UserFriendlyException_Cuando_Texto_Supera_200_Caracteres()
+    public async Task SearchByTextAsync_Deberia_Lanzar_BusinessException_Cuando_Texto_Supera_200_Caracteres()
     {
-        await Should.ThrowAsync<UserFriendlyException>(async () =>
+        var ex = await Should.ThrowAsync<BusinessException>(async () =>
         {
             await _productoAppService.SearchByTextAsync(new BuscarProductoPorTextoInputDto
             {
                 Texto = new string('a', 201)
             });
         });
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.TextoBusquedaDemasiadoLargo);
     }
 
     [Theory]
     [InlineData(TipoErrorCatalogoExterno.RateLimited, SmartPantryDomainErrorCodes.CatalogoExternoRateLimit)]
     [InlineData(TipoErrorCatalogoExterno.Timeout, SmartPantryDomainErrorCodes.CatalogoExternoTimeout)]
     [InlineData(TipoErrorCatalogoExterno.ProveedorNoDisponible, SmartPantryDomainErrorCodes.CatalogoExternoNoDisponible)]
-    public async Task SearchByTextAsync_Deberia_Traducir_Fallas_Externas_A_UserFriendlyException_Con_Codigo(
+    public async Task SearchByTextAsync_Deberia_Traducir_Fallas_Externas_A_BusinessException_Con_Codigo(
         TipoErrorCatalogoExterno tipoError,
         string codigoEsperado)
     {
@@ -448,7 +454,7 @@ public class ProductoAppService_ExternalSearch_Tests
             .Returns(Task.FromException<ResultadoBusquedaCatalogoExternoDto>(
                 new CatalogoExternoException(tipoError, "Error simulado")));
 
-        var ex = await Should.ThrowAsync<UserFriendlyException>(async () =>
+        var ex = await Should.ThrowAsync<BusinessException>(async () =>
         {
             await _productoAppService.SearchByTextAsync(new BuscarProductoPorTextoInputDto { Texto = "cafe" });
         });
@@ -460,7 +466,7 @@ public class ProductoAppService_ExternalSearch_Tests
     [InlineData(TipoErrorCatalogoExterno.RateLimited, SmartPantryDomainErrorCodes.CatalogoExternoRateLimit)]
     [InlineData(TipoErrorCatalogoExterno.Timeout, SmartPantryDomainErrorCodes.CatalogoExternoTimeout)]
     [InlineData(TipoErrorCatalogoExterno.ProveedorNoDisponible, SmartPantryDomainErrorCodes.CatalogoExternoNoDisponible)]
-    public async Task SearchByBarcodeAsync_Deberia_Traducir_Fallas_Externas_A_UserFriendlyException_Con_Codigo(
+    public async Task SearchByBarcodeAsync_Deberia_Traducir_Fallas_Externas_A_BusinessException_Con_Codigo(
         TipoErrorCatalogoExterno tipoError,
         string codigoEsperado)
     {
@@ -469,7 +475,7 @@ public class ProductoAppService_ExternalSearch_Tests
             .Returns(Task.FromException<ExternalProductDto?>(
                 new CatalogoExternoException(tipoError, "Error simulado")));
 
-        var ex = await Should.ThrowAsync<UserFriendlyException>(async () =>
+        var ex = await Should.ThrowAsync<BusinessException>(async () =>
         {
             await _productoAppService.SearchByBarcodeAsync(new SearchProductInputDto { CodigoBarras = "3017620422003" });
         });
@@ -481,7 +487,7 @@ public class ProductoAppService_ExternalSearch_Tests
     [InlineData(TipoErrorCatalogoExterno.RateLimited, SmartPantryDomainErrorCodes.CatalogoExternoRateLimit)]
     [InlineData(TipoErrorCatalogoExterno.Timeout, SmartPantryDomainErrorCodes.CatalogoExternoTimeout)]
     [InlineData(TipoErrorCatalogoExterno.ProveedorNoDisponible, SmartPantryDomainErrorCodes.CatalogoExternoNoDisponible)]
-    public async Task SaveFromExternalAsync_Deberia_Traducir_Fallas_Externas_A_UserFriendlyException_Con_Codigo(
+    public async Task SaveFromExternalAsync_Deberia_Traducir_Fallas_Externas_A_BusinessException_Con_Codigo(
         TipoErrorCatalogoExterno tipoError,
         string codigoEsperado)
     {
@@ -494,7 +500,7 @@ public class ProductoAppService_ExternalSearch_Tests
             .Returns(Task.FromException<ExternalProductDto?>(
                 new CatalogoExternoException(tipoError, "Error simulado")));
 
-        var ex = await Should.ThrowAsync<UserFriendlyException>(async () =>
+        var ex = await Should.ThrowAsync<BusinessException>(async () =>
         {
             await _productoAppService.SaveFromExternalAsync(new SearchProductInputDto { CodigoBarras = barcode });
         });
@@ -656,7 +662,7 @@ public class ProductoAppService_ExternalSearch_Tests
         _externalClientMock.GetByBarcodeAsync(barcode, cts.Token)
             .Returns(Task.FromResult<ExternalProductDto?>(null));
 
-        await Should.ThrowAsync<UserFriendlyException>(async () =>
+        await Should.ThrowAsync<BusinessException>(async () =>
         {
             await _productoAppService.SaveFromExternalAsync(new SearchProductInputDto { CodigoBarras = barcode });
         });

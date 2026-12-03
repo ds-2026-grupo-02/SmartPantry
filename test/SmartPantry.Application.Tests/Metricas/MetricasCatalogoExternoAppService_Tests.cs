@@ -219,17 +219,17 @@ public class MetricasCatalogoExternoAppService_Tests
     }
 
     [Fact]
-    public async Task GetResumenAsync_Con_FechaDesde_Posterior_A_FechaHasta_Deberia_Lanzar_UserFriendlyException()
+    public async Task GetResumenAsync_Con_FechaDesde_Posterior_A_FechaHasta_Deberia_Lanzar_BusinessException()
     {
         var servicio = CrearServicio(RegistrosDeEjemplo());
 
-        var ex = await Should.ThrowAsync<UserFriendlyException>(() => servicio.GetResumenAsync(new GetMetricasCatalogoExternoInput
+        var ex = await Should.ThrowAsync<BusinessException>(() => servicio.GetResumenAsync(new GetMetricasCatalogoExternoInput
         {
             FechaDesdeUtc = _ahoraUtc,
             FechaHastaUtc = _ahoraUtc.AddDays(-1)
         }));
 
-        ex.Message.ShouldContain("no puede ser posterior");
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.RangoFechasInvalido);
         await _registroRepo.DidNotReceive().GetQueryableAsync();
     }
 

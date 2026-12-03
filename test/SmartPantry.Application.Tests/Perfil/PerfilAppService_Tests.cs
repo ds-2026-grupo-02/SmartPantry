@@ -153,9 +153,9 @@ public class PerfilAppService_Tests
 		var input = InputSinCambiosDeContacto();
 		input.Email = "duplicado@smartpantry.test";
 
-		var ex = await Should.ThrowAsync<UserFriendlyException>(() => servicio.ActualizarPerfilAsync(input));
+		var ex = await Should.ThrowAsync<BusinessException>(() => servicio.ActualizarPerfilAsync(input));
 
-		ex.Message.ShouldContain("correo electrónico");
+		ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilActualizarEmailError);
 		await _userManager.DidNotReceive().UpdateAsync(Arg.Any<IdentityUser>());
 	}
 
@@ -168,9 +168,9 @@ public class PerfilAppService_Tests
 		var input = InputSinCambiosDeContacto();
 		input.PhoneNumber = "invalido";
 
-		var ex = await Should.ThrowAsync<UserFriendlyException>(() => servicio.ActualizarPerfilAsync(input));
+		var ex = await Should.ThrowAsync<BusinessException>(() => servicio.ActualizarPerfilAsync(input));
 
-		ex.Message.ShouldContain("número de teléfono");
+		ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilActualizarTelefonoError);
 		await _userManager.DidNotReceive().UpdateAsync(Arg.Any<IdentityUser>());
 	}
 
@@ -181,9 +181,9 @@ public class PerfilAppService_Tests
 			.Returns(IdentityResult.Failed(new IdentityError { Code = "ConcurrencyFailure" }));
 		var servicio = CrearServicio();
 
-		var ex = await Should.ThrowAsync<UserFriendlyException>(() => servicio.ActualizarPerfilAsync(InputSinCambiosDeContacto()));
+		var ex = await Should.ThrowAsync<BusinessException>(() => servicio.ActualizarPerfilAsync(InputSinCambiosDeContacto()));
 
-		ex.Message.ShouldContain("No se pudieron guardar");
+		ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilActualizarError);
 	}
 
 	[Theory]
@@ -194,10 +194,10 @@ public class PerfilAppService_Tests
 	{
 		var servicio = CrearServicio();
 
-		var ex = await Should.ThrowAsync<UserFriendlyException>(() =>
+		var ex = await Should.ThrowAsync<BusinessException>(() =>
 			servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = foto! }));
 
-		ex.Message.ShouldContain("no es válida");
+		ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
 		await _userManager.DidNotReceive().GetByIdAsync(Arg.Any<Guid>());
 	}
 
@@ -221,10 +221,10 @@ public class PerfilAppService_Tests
 			.Returns(IdentityResult.Failed(new IdentityError { Code = "Error" }));
 		var servicio = CrearServicio();
 
-		var ex = await Should.ThrowAsync<UserFriendlyException>(() =>
+		var ex = await Should.ThrowAsync<BusinessException>(() =>
 			servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = "data:image/png;base64,CCCC" }));
 
-		ex.Message.ShouldContain("foto de perfil");
+		ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilActualizarFotoError);
 	}
 
 	[Fact]
