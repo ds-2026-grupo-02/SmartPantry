@@ -201,12 +201,13 @@ export class CustomPersonalSettingsComponent implements OnInit {
           })
         )
         .subscribe({
-          next: () => {
-            this.fotoPerfil = base64;
-            this.perfilState.setFotoPerfil(base64);
+          next: (fotoGuardada) => {
+            const fotoFinal = fotoGuardada ?? base64;
+            this.fotoPerfil = fotoFinal;
+            this.perfilState.setFotoPerfil(fotoFinal);
             this.toaster.success(this.localizationService.instant('::Profile:Success:PhotoUpdated'));
           },
-          error: (err) => {
+          error: (err: any) => {
             const msg =
               err?.error?.error?.message ||
               this.localizationService.instant('::Profile:Error:PhotoUpdate');
@@ -266,8 +267,8 @@ export class CustomPersonalSettingsComponent implements OnInit {
           });
           this.toaster.success(this.localizationService.instant('::Profile:Success:ProfileUpdated'));
         },
-        error: (err) => {
-          const msg = err.error?.error?.message || this.localizationService.instant('::Profile:Error:ProfileUpdate');
+        error: (err: any) => {
+          const msg = err?.error?.error?.message || this.localizationService.instant('::Profile:Error:ProfileUpdate');
           this.toaster.error(msg);
         },
       });

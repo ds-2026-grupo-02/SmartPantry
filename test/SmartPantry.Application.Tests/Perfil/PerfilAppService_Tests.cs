@@ -1,4 +1,5 @@
 using System;
+using System.Text;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
@@ -19,6 +20,9 @@ public class PerfilAppService_Tests
 {
     private const string FotoPerfilKey = "FotoPerfil";
     private const string EmailOriginal = "juan@smartpantry.test";
+
+    private static readonly byte[] PngHeader = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+    private static readonly byte[] JpegHeader = [0xFF, 0xD8, 0xFF, 0xE0];
 
     private readonly Guid _usuarioId = Guid.NewGuid();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -82,6 +86,48 @@ public class PerfilAppService_Tests
         PhoneNumber = null
     };
 
+    private static byte[] CrearBytesPng(int tamanoTotalMinimo = 16)
+    {
+        var tamano = Math.Max(tamanoTotalMinimo, PngHeader.Length);
+        var bytes = new byte[tamano];
+        Buffer.BlockCopy(PngHeader, 0, bytes, 0, PngHeader.Length);
+        for (var i = PngHeader.Length; i < bytes.Length; i++)
+        {
+            bytes[i] = (byte)(i % 251);
+        }
+
+        return bytes;
+    }
+
+    private static byte[] CrearBytesJpeg(int tamanoTotalMinimo = 16)
+    {
+        var tamano = Math.Max(tamanoTotalMinimo, JpegHeader.Length);
+        var bytes = new byte[tamano];
+        Buffer.BlockCopy(JpegHeader, 0, bytes, 0, JpegHeader.Length);
+        for (var i = JpegHeader.Length; i < bytes.Length; i++)
+        {
+            bytes[i] = (byte)((i * 3) % 251);
+        }
+
+        return bytes;
+    }
+
+    private static byte[] CrearBytesWebp(int tamanoTotalMinimo = 16)
+    {
+        var tamano = Math.Max(tamanoTotalMinimo, 16);
+        var bytes = new byte[tamano];
+        Encoding.ASCII.GetBytes("RIFF").CopyTo(bytes, 0);
+        var chunkSize = tamano - 8;
+        BitConverter.GetBytes(chunkSize).CopyTo(bytes, 4);
+        Encoding.ASCII.GetBytes("WEBP").CopyTo(bytes, 8);
+        for (var i = 12; i < bytes.Length; i++)
+        {
+            bytes[i] = (byte)((i * 5) % 251);
+        }
+
+        return bytes;
+    }
+
     [Theory]
     [InlineData("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=")]
     [InlineData("data:image/gif;base64,R0lGODlhAQAB")]
@@ -116,7 +162,7 @@ public class PerfilAppService_Tests
     public async Task ActualizarFotoAsync_Mayor_A_2MB_Deberia_Lanzar_Excepcion()
     {
         const int dosMbEnBytes = 2 * 1024 * 1024;
-        var bytesExcedidos = new byte[dosMbEnBytes + 1];
+        var bytesExcedidos = CrearBytesPng(dosMbEnBytes + 1);
         var base64Excedido = $"data:image/png;base64,{Convert.ToBase64String(bytesExcedidos)}";
 
         var servicio = CrearServicio();
@@ -133,7 +179,7 @@ public class PerfilAppService_Tests
     public async Task ActualizarFotoAsync_Exactamente_En_2MB_Con_Webp_Deberia_Guardar()
     {
         const int dosMbEnBytes = 2 * 1024 * 1024;
-        var bytesExactos = new byte[dosMbEnBytes];
+        var bytesExactos = CrearBytesWebp(dosMbEnBytes);
         var fotoValida = $"data:image/webp;base64,{Convert.ToBase64String(bytesExactos)}";
 
         var servicio = CrearServicio();
@@ -268,7 +314,7 @@ public class PerfilAppService_Tests
     [Fact]
     public async Task ActualizarFotoAsync_Valida_Deberia_Guardar_La_Foto_En_Las_Propiedades_Extra()
     {
-        const string foto = "data:image/jpeg;base64,BBBB";
+        var foto = $"data:image/jpeg;base64,{Convert.ToBase64String(CrearBytesJpeg())}";
         var servicio = CrearServicio();
 
         var resultado = await servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = foto });
@@ -284,9 +330,10 @@ public class PerfilAppService_Tests
         _userManager.UpdateAsync(Arg.Any<IdentityUser>())
             .Returns(IdentityResult.Failed(new IdentityError { Code = "Error" }));
         var servicio = CrearServicio();
+        var fotoPng = $"data:image/png;base64,{Convert.ToBase64String(CrearBytesPng())}";
 
         var ex = await Should.ThrowAsync<BusinessException>(() =>
-            servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = "data:image/png;base64,CCCC" }));
+            servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = fotoPng }));
 
         ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilActualizarFotoError);
     }
@@ -301,5 +348,18 @@ public class PerfilAppService_Tests
 
         _usuario.HasProperty(FotoPerfilKey).ShouldBeFalse();
         await _userManager.Received(1).UpdateAsync(_usuario);
+    }
+
+    [Fact]
+    public async Task ActualizarFotoAsync_Deberia_Fallar_Cuando_Tiene_Prefijo_Valido_Sin_Payload()
+    {
+        var servicio = CrearServicio();
+        var input = new ActualizarFotoDto
+        {
+            FotoBase64 = "data:image/png;base64,"
+        };
+
+        await Should.ThrowAsync<UserFriendlyException>(() =>
+            servicio.ActualizarFotoAsync(input));
     }
 }

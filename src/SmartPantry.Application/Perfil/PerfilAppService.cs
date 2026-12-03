@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Volo.Abp;
@@ -15,12 +15,17 @@ public class PerfilAppService : SmartPantryAppService, IPerfilAppService
     private const string FotoPerfilKey = "FotoPerfil";
     private const int MaxTamanoFotoBytes = 2 * 1024 * 1024; // ~2 MB decodificados
 
-    private static readonly Dictionary<string, string> PrefijosMimePermitidos = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["data:image/png;base64,"] = "image/png",
-        ["data:image/jpeg;base64,"] = "image/jpeg",
-        ["data:image/webp;base64,"] = "image/webp"
-    };
+    private static readonly string[] PrefijosMimePermitidos =
+    [
+        "data:image/png;base64,",
+        "data:image/jpeg;base64,",
+        "data:image/webp;base64,"
+    ];
+
+    private static readonly byte[] PngMagicBytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+    private static readonly byte[] JpegMagicBytes = [0xFF, 0xD8, 0xFF];
+    private static readonly byte[] RiffMagicBytes = [0x52, 0x49, 0x46, 0x46]; // "RIFF"
+    private static readonly byte[] WebpMagicBytes = [0x57, 0x45, 0x42, 0x50]; // "WEBP"
 
     private readonly IdentityUserManager _userManager;
 
@@ -126,7 +131,7 @@ public class PerfilAppService : SmartPantryAppService, IPerfilAppService
         var valor = fotoBase64.Trim();
 
         string? prefijoCoincidente = null;
-        foreach (var prefijo in PrefijosMimePermitidos.Keys)
+        foreach (var prefijo in PrefijosMimePermitidos)
         {
             if (valor.StartsWith(prefijo, StringComparison.OrdinalIgnoreCase))
             {
@@ -140,10 +145,15 @@ public class PerfilAppService : SmartPantryAppService, IPerfilAppService
             throw new UserFriendlyException("Solo se permiten imágenes en formato PNG, JPEG o WEBP.");
         }
 
-        var payloadBase64 = valor[prefijoCoincidente.Length..].Trim();
-        if (string.IsNullOrWhiteSpace(payloadBase64))
+        var payloadBase64 = valor[prefijoCoincidente.Length..];
+        if (string.IsNullOrEmpty(payloadBase64))
         {
             throw new UserFriendlyException("El contenido de la imagen no es válido.");
+        }
+
+        if (payloadBase64.Any(char.IsWhiteSpace))
+        {
+            throw new UserFriendlyException("El contenido Base64 de la imagen no puede contener espacios ni saltos de línea.");
         }
 
         byte[] bytesDecodificados;
@@ -166,6 +176,37 @@ public class PerfilAppService : SmartPantryAppService, IPerfilAppService
             throw new UserFriendlyException("La imagen no puede superar los 2 MB.");
         }
 
-        return $"{prefijoCoincidente.ToLowerInvariant()}{payloadBase64}";
+        var prefijoMinuscula = prefijoCoincidente.ToLowerInvariant();
+        if (!TieneMagicBytesValidos(prefijoMinuscula, bytesDecodificados))
+        {
+            throw new UserFriendlyException("El archivo no corresponde a una imagen PNG, JPEG o WEBP válida.");
+        }
+
+        var base64Limpio = Convert.ToBase64String(bytesDecodificados);
+        return $"{prefijoMinuscula}{base64Limpio}";
+    }
+
+    private static bool TieneMagicBytesValidos(string prefijoMinuscula, byte[] bytes)
+    {
+        if (prefijoMinuscula.StartsWith("data:image/png", StringComparison.Ordinal))
+        {
+            return bytes.Length >= PngMagicBytes.Length &&
+                   bytes.AsSpan(0, PngMagicBytes.Length).SequenceEqual(PngMagicBytes);
+        }
+
+        if (prefijoMinuscula.StartsWith("data:image/jpeg", StringComparison.Ordinal))
+        {
+            return bytes.Length >= JpegMagicBytes.Length &&
+                   bytes.AsSpan(0, JpegMagicBytes.Length).SequenceEqual(JpegMagicBytes);
+        }
+
+        if (prefijoMinuscula.StartsWith("data:image/webp", StringComparison.Ordinal))
+        {
+            return bytes.Length >= 12 &&
+                   bytes.AsSpan(0, 4).SequenceEqual(RiffMagicBytes) &&
+                   bytes.AsSpan(8, 4).SequenceEqual(WebpMagicBytes);
+        }
+
+        return false;
     }
 }
