@@ -813,6 +813,96 @@ public class OpenFoodFactsProductCatalogClientTests : SmartPantryEntityFramework
     }
 
     [Fact]
+    public async Task GetByBarcodeAsync_Deberia_Mapear_IngredientesEn_Y_Truncar_Listas_Por_Item_Completo()
+    {
+        var ingredientesEnLargos = new string('E', ProductoConsts.MaxIngredientesLength + 100);
+        var categoriasConComasSinEspacio = string.Join(",", Enumerable.Repeat("en:categoria-item-largo", 80));
+
+        var jsonRespuesta = JsonSerializer.Serialize(new
+        {
+            status = "success",
+            product = new
+            {
+                code = "3017620422003",
+                product_name = "Producto Test",
+                ingredients_text_en = ingredientesEnLargos,
+                categories = categoriasConComasSinEspacio,
+                nutriscore_grade = "b",
+                nova_group = 2
+            }
+        });
+
+        var handler = new FakeHttpMessageHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(jsonRespuesta, Encoding.UTF8, "application/json")
+            });
+
+        var client = CrearClienteConHandler(handler);
+
+        var dto = await client.GetByBarcodeAsync("3017620422003");
+
+        dto.ShouldNotBeNull();
+        dto.IngredientesEn.ShouldNotBeNull();
+        dto.IngredientesEn!.Length.ShouldBe(ProductoConsts.MaxIngredientesLength);
+
+        dto.Categorias.ShouldNotBeNull();
+        dto.Categorias!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxCategoriasLength);
+        dto.Categorias.ShouldNotEndWith("-");
+        dto.Categorias.ShouldNotEndWith(", ");
+    }
+
+    [Fact]
+    public async Task GetByBarcodeAsync_Dto_Truncado_Deberia_Permitir_Instanciar_Producto_Sin_Excepcion()
+    {
+        var jsonConCamposLargos = JsonSerializer.Serialize(new
+        {
+            status = "success",
+            product = new
+            {
+                code = new string('1', ProductoConsts.MaxCodigoBarrasLength + 30),
+                product_name = new string('A', ProductoConsts.MaxNombreLength + 50),
+                product_name_es = new string('B', ProductoConsts.MaxNombreLength + 50),
+                quantity = new string('C', ProductoConsts.MaxCantidadLength + 30),
+                brands = new string('D', ProductoConsts.MaxMarcaLength + 80),
+                image_front_url = "https://example.com/" + new string('E', ProductoConsts.MaxImagenUrlLength + 100),
+                categories = string.Join(", ", Enumerable.Repeat("categoria-muy-larga", 120)),
+                ingredients_text_es = new string('G', ProductoConsts.MaxIngredientesLength + 500),
+                allergens = string.Join(", ", Enumerable.Repeat("alergeno-muy-largo", 120)),
+                nutriscore_grade = "b",
+                nova_group = 2
+            }
+        });
+
+        var handler = new FakeHttpMessageHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(jsonConCamposLargos, Encoding.UTF8, "application/json")
+            });
+
+        var client = CrearClienteConHandler(handler);
+        var dto = await client.GetByBarcodeAsync("3017620422003");
+        dto.ShouldNotBeNull();
+
+        var producto = Should.NotThrow(() => new Producto(
+            Guid.NewGuid(),
+            dto!.NombreEs,
+            dto.Nombre,
+            dto.CodigoBarras!,
+            dto.Cantidad,
+            dto.Marca,
+            dto.ImagenUrl,
+            dto.Categorias,
+            dto.Ingredientes,
+            dto.Alergenos,
+            dto.NutriScore,
+            dto.Nova));
+
+        producto.ShouldNotBeNull();
+        producto.ImagenUrl.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task SearchByTextAsync_Deberia_Propagar_Cancelacion_Sin_Registrar_Metrica_Cuando_Caller_Cancela()
     {
         using var cts = new CancellationTokenSource();
