@@ -137,10 +137,10 @@ public class PerfilAppService_Tests
     {
         var servicio = CrearServicio();
 
-        var ex = await Should.ThrowAsync<UserFriendlyException>(() =>
+        var ex = await Should.ThrowAsync<BusinessException>(() =>
             servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = fotoInvalida }));
 
-        ex.Message.ShouldContain("PNG, JPEG o WEBP");
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
         await _userManager.DidNotReceive().GetByIdAsync(Arg.Any<Guid>());
         await _userManager.DidNotReceive().UpdateAsync(Arg.Any<IdentityUser>());
     }
@@ -150,10 +150,10 @@ public class PerfilAppService_Tests
     {
         var servicio = CrearServicio();
 
-        var ex = await Should.ThrowAsync<UserFriendlyException>(() =>
+        var ex = await Should.ThrowAsync<BusinessException>(() =>
             servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = "data:image/png;base64,@@@no-base64@@@" }));
 
-        ex.Message.ShouldContain("Base64");
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
         await _userManager.DidNotReceive().GetByIdAsync(Arg.Any<Guid>());
         await _userManager.DidNotReceive().UpdateAsync(Arg.Any<IdentityUser>());
     }
@@ -167,13 +167,15 @@ public class PerfilAppService_Tests
 
         var servicio = CrearServicio();
 
-        var ex = await Should.ThrowAsync<UserFriendlyException>(() =>
+        var ex = await Should.ThrowAsync<BusinessException>(() =>
             servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = base64Excedido }));
 
-        ex.Message.ShouldContain("2 MB");
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
         await _userManager.DidNotReceive().GetByIdAsync(Arg.Any<Guid>());
         await _userManager.DidNotReceive().UpdateAsync(Arg.Any<IdentityUser>());
     }
+
+    
 
     [Fact]
     public async Task ActualizarFotoAsync_Exactamente_En_2MB_Con_Webp_Deberia_Guardar()
@@ -303,10 +305,10 @@ public class PerfilAppService_Tests
     {
         var servicio = CrearServicio();
 
-        var ex = await Should.ThrowAsync<UserFriendlyException>(() =>
+        var ex = await Should.ThrowAsync<BusinessException>(() =>
             servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = foto! }));
 
-        ex.Message.ShouldNotBeNullOrWhiteSpace();
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
         await _userManager.DidNotReceive().GetByIdAsync(Arg.Any<Guid>());
         await _userManager.DidNotReceive().UpdateAsync(Arg.Any<IdentityUser>());
     }
@@ -359,7 +361,9 @@ public class PerfilAppService_Tests
             FotoBase64 = "data:image/png;base64,"
         };
 
-        await Should.ThrowAsync<UserFriendlyException>(() =>
+        var ex = await Should.ThrowAsync<BusinessException>(() =>
             servicio.ActualizarFotoAsync(input));
+
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
     }
 }

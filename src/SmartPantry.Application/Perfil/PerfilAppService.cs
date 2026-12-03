@@ -125,7 +125,7 @@ public class PerfilAppService : SmartPantryAppService, IPerfilAppService
     {
         if (string.IsNullOrWhiteSpace(fotoBase64))
         {
-            throw new UserFriendlyException("La foto enviada no es válida.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
         }
 
         var valor = fotoBase64.Trim();
@@ -142,18 +142,18 @@ public class PerfilAppService : SmartPantryAppService, IPerfilAppService
 
         if (prefijoCoincidente == null)
         {
-            throw new UserFriendlyException("Solo se permiten imágenes en formato PNG, JPEG o WEBP.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
         }
 
         var payloadBase64 = valor[prefijoCoincidente.Length..];
         if (string.IsNullOrEmpty(payloadBase64))
         {
-            throw new UserFriendlyException("El contenido de la imagen no es válido.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
         }
 
         if (payloadBase64.Any(char.IsWhiteSpace))
         {
-            throw new UserFriendlyException("El contenido Base64 de la imagen no puede contener espacios ni saltos de línea.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
         }
 
         byte[] bytesDecodificados;
@@ -163,23 +163,23 @@ public class PerfilAppService : SmartPantryAppService, IPerfilAppService
         }
         catch (FormatException)
         {
-            throw new UserFriendlyException("El formato Base64 de la imagen no es válido.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
         }
 
         if (bytesDecodificados.Length == 0)
         {
-            throw new UserFriendlyException("La imagen está vacía.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
         }
 
         if (bytesDecodificados.Length > MaxTamanoFotoBytes)
         {
-            throw new UserFriendlyException("La imagen no puede superar los 2 MB.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
         }
 
         var prefijoMinuscula = prefijoCoincidente.ToLowerInvariant();
         if (!TieneMagicBytesValidos(prefijoMinuscula, bytesDecodificados))
         {
-            throw new UserFriendlyException("El archivo no corresponde a una imagen PNG, JPEG o WEBP válida.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
         }
 
         var base64Limpio = Convert.ToBase64String(bytesDecodificados);
