@@ -700,7 +700,6 @@ public class OpenFoodFactsProductCatalogClientTests : SmartPantryEntityFramework
             registros[0].CodigoHttp.ShouldBe(200);
         });
     }
-
     [Fact]
     public async Task GetByBarcodeAsync_Deberia_Truncar_Campos_A_Limites_De_ProductoConsts()
     {
@@ -710,9 +709,13 @@ public class OpenFoodFactsProductCatalogClientTests : SmartPantryEntityFramework
         var cantidadLarga = new string('C', ProductoConsts.MaxCantidadLength + 30);
         var marcaLarga = new string('D', ProductoConsts.MaxMarcaLength + 80);
         var imagenUrlLarga = "https://example.com/" + new string('E', ProductoConsts.MaxImagenUrlLength + 100);
-        var categoriasLargas = string.Join(", ", Enumerable.Repeat("categoria-muy-larga", 120));
+        var categoriasLargas = string.Join(
+            ", ",
+            Enumerable.Range(1, 120).Select(i => $"en:categoria-muy-larga-{i:D3}"));
         var ingredientesLargos = new string('G', ProductoConsts.MaxIngredientesLength + 500);
-        var alergenosLargos = string.Join(", ", Enumerable.Repeat("alergeno-muy-largo", 120));
+        var alergenosLargos = string.Join(
+            ", ",
+            Enumerable.Range(1, 120).Select(i => $"es:alergeno-muy-largo-{i:D3}"));
 
         var jsonConCamposLargos = JsonSerializer.Serialize(new
         {
@@ -750,9 +753,22 @@ public class OpenFoodFactsProductCatalogClientTests : SmartPantryEntityFramework
         producto.Cantidad!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxCantidadLength);
         producto.Marca!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxMarcaLength);
         producto.ImagenUrl.ShouldBeNull();
+
+        producto.Categorias.ShouldNotBeNull();
         producto.Categorias!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxCategoriasLength);
+        producto.Categorias.Length.ShouldBeGreaterThan(200);
+        producto.Categorias.ShouldContain("categoria muy larga 001");
+        producto.Categorias.ShouldNotContain("en:");
+        producto.Categorias.ShouldNotContain("-");
+
         producto.Ingredientes!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxIngredientesLength);
+
+        producto.Alergenos.ShouldNotBeNull();
         producto.Alergenos!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxAlergenosLength);
+        producto.Alergenos.Length.ShouldBeGreaterThan(200);
+        producto.Alergenos.ShouldContain("alergeno muy largo 001");
+        producto.Alergenos.ShouldNotContain("es:");
+        producto.Alergenos.ShouldNotContain("-");
     }
 
     [Fact]
@@ -760,9 +776,15 @@ public class OpenFoodFactsProductCatalogClientTests : SmartPantryEntityFramework
     {
         var nombreLargo = new string('N', ProductoConsts.MaxNombreLength + 60);
         var ingredientesLargos = new string('I', ProductoConsts.MaxIngredientesLength + 600);
-        var marcasLargas = string.Join(", ", Enumerable.Repeat("marca-muy-larga", 40));
-        var categoriasLargas = string.Join(", ", Enumerable.Repeat("categoria-muy-larga", 120));
-        var alergenosLargos = string.Join(", ", Enumerable.Repeat("alergeno-muy-largo", 120));
+        var marcasLargas = string.Join(
+            ", ",
+            Enumerable.Range(1, 40).Select(i => $"en:marca-muy-larga-{i:D3}"));
+        var categoriasLargas = string.Join(
+            ", ",
+            Enumerable.Range(1, 120).Select(i => $"es:categoria-muy-larga-{i:D3}"));
+        var alergenosLargos = string.Join(
+            ", ",
+            Enumerable.Range(1, 120).Select(i => $"en:alergeno-muy-largo-{i:D3}"));
 
         var jsonRespuesta = JsonSerializer.Serialize(new
         {
@@ -805,18 +827,37 @@ public class OpenFoodFactsProductCatalogClientTests : SmartPantryEntityFramework
         item.Nombre!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxNombreLength);
         item.NombreEs!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxNombreLength);
         item.Cantidad!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxCantidadLength);
+
+        item.Marca.ShouldNotBeNull();
         item.Marca!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxMarcaLength);
+        item.Marca.Length.ShouldBeGreaterThan(100);
+
         item.ImagenUrl.ShouldBeNull();
+
+        item.Categorias.ShouldNotBeNull();
         item.Categorias!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxCategoriasLength);
+        item.Categorias.Length.ShouldBeGreaterThan(200);
+        item.Categorias.ShouldContain("categoria muy larga 001");
+        item.Categorias.ShouldNotContain("es:");
+        item.Categorias.ShouldNotContain("-");
+
         item.Ingredientes!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxIngredientesLength);
+
+        item.Alergenos.ShouldNotBeNull();
         item.Alergenos!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxAlergenosLength);
+        item.Alergenos.Length.ShouldBeGreaterThan(200);
+        item.Alergenos.ShouldContain("alergeno muy largo 001");
+        item.Alergenos.ShouldNotContain("en:");
+        item.Alergenos.ShouldNotContain("-");
     }
 
     [Fact]
     public async Task GetByBarcodeAsync_Deberia_Mapear_IngredientesEn_Y_Truncar_Listas_Por_Item_Completo()
     {
         var ingredientesEnLargos = new string('E', ProductoConsts.MaxIngredientesLength + 100);
-        var categoriasConComasSinEspacio = string.Join(",", Enumerable.Repeat("en:categoria-item-largo", 80));
+        var categoriasConComasSinEspacio = string.Join(
+            ",",
+            Enumerable.Range(1, 120).Select(i => $"en:categoria-item-largo-{i:D3}"));
 
         var jsonRespuesta = JsonSerializer.Serialize(new
         {
@@ -848,7 +889,10 @@ public class OpenFoodFactsProductCatalogClientTests : SmartPantryEntityFramework
 
         dto.Categorias.ShouldNotBeNull();
         dto.Categorias!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxCategoriasLength);
-        dto.Categorias.ShouldNotEndWith("-");
+        dto.Categorias.Length.ShouldBeGreaterThan(200);
+        dto.Categorias.ShouldContain("categoria item largo 001");
+        dto.Categorias.ShouldNotContain("en:");
+        dto.Categorias.ShouldNotContain("-");
         dto.Categorias.ShouldNotEndWith(", ");
     }
 
@@ -866,9 +910,9 @@ public class OpenFoodFactsProductCatalogClientTests : SmartPantryEntityFramework
                 quantity = new string('C', ProductoConsts.MaxCantidadLength + 30),
                 brands = new string('D', ProductoConsts.MaxMarcaLength + 80),
                 image_front_url = "https://example.com/" + new string('E', ProductoConsts.MaxImagenUrlLength + 100),
-                categories = string.Join(", ", Enumerable.Repeat("categoria-muy-larga", 120)),
+                categories = string.Join(", ", Enumerable.Range(1, 120).Select(i => $"categoria-muy-larga-{i:D3}")),
                 ingredients_text_es = new string('G', ProductoConsts.MaxIngredientesLength + 500),
-                allergens = string.Join(", ", Enumerable.Repeat("alergeno-muy-largo", 120)),
+                allergens = string.Join(", ", Enumerable.Range(1, 120).Select(i => $"alergeno-muy-largo-{i:D3}")),
                 nutriscore_grade = "b",
                 nova_group = 2
             }

@@ -552,52 +552,20 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
         return null;
     }
 
-    private static string? NormalizarListaAcotada(string? valor, int maxLength)
+    private static string? NormalizarListaAcotada(string? raw, int maxLength)
     {
-        return string.IsNullOrWhiteSpace(valor)
-            ? null
-            : NormalizarListaAcotada([valor], maxLength);
-    }
-
-    private static string? NormalizarListaAcotada(IEnumerable<string>? valores, int maxLength)
-    {
-        if (valores == null || maxLength <= 0)
+        if (string.IsNullOrWhiteSpace(raw) || maxLength <= 0)
         {
             return null;
         }
 
-        const string separador = ", ";
-        var items = valores
-            .Where(v => !string.IsNullOrWhiteSpace(v))
-            .SelectMany(v => v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            .Where(item => !string.IsNullOrWhiteSpace(item))
+        var items = raw
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(LimpiarTag)
+            .Where(item => !string.IsNullOrEmpty(item))
             .Distinct(StringComparer.OrdinalIgnoreCase);
 
-        var partes = new List<string>();
-        var longitudActual = 0;
-
-        foreach (var item in items)
-        {
-            var costoSeparador = partes.Count > 0 ? separador.Length : 0;
-            var itemAcotado = item.Length > maxLength ? item[..maxLength] : item;
-
-            if (partes.Count == 0)
-            {
-                partes.Add(itemAcotado);
-                longitudActual = itemAcotado.Length;
-            }
-            else if (longitudActual + costoSeparador + item.Length <= maxLength)
-            {
-                partes.Add(item);
-                longitudActual += costoSeparador + item.Length;
-            }
-            else
-            {
-                break;
-            }
-        }
-
-        return partes.Count > 0 ? string.Join(separador, partes) : null;
+        return UnirItemsPorLongitudMaxima(items, maxLength);
     }
 
     private static string? NormalizarTagsAcotado(IEnumerable<string>? tags, int maxLength)
