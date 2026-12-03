@@ -82,7 +82,70 @@ public class PerfilAppService_Tests
 		PhoneNumber = null
 	};
 
-	[Fact]
+    [Theory]
+    [InlineData("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=")]
+    [InlineData("data:image/gif;base64,R0lGODlhAQAB")]
+    [InlineData("image/png;base64,AAAA")]
+    [InlineData("texto-sin-prefijo")]
+    public async Task ActualizarFotoAsync_Con_Formato_O_Mime_No_Permitido_Deberia_Lanzar_Excepcion(string fotoInvalida)
+    {
+        var servicio = CrearServicio();
+
+        var ex = await Should.ThrowAsync<UserFriendlyException>(() =>
+            servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = fotoInvalida }));
+
+        ex.Message.ShouldContain("PNG, JPEG o WEBP");
+        await _userManager.DidNotReceive().GetByIdAsync(Arg.Any<Guid>());
+        await _userManager.DidNotReceive().UpdateAsync(Arg.Any<IdentityUser>());
+    }
+
+    [Fact]
+    public async Task ActualizarFotoAsync_Con_Base64_Corrupto_Deberia_Lanzar_Excepcion()
+    {
+        var servicio = CrearServicio();
+
+        var ex = await Should.ThrowAsync<UserFriendlyException>(() =>
+            servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = "data:image/png;base64,@@@no-base64@@@" }));
+
+        ex.Message.ShouldContain("Base64");
+        await _userManager.DidNotReceive().GetByIdAsync(Arg.Any<Guid>());
+        await _userManager.DidNotReceive().UpdateAsync(Arg.Any<IdentityUser>());
+    }
+
+    [Fact]
+    public async Task ActualizarFotoAsync_Mayor_A_2MB_Deberia_Lanzar_Excepcion()
+    {
+        const int dosMbEnBytes = 2 * 1024 * 1024;
+        var bytesExcedidos = new byte[dosMbEnBytes + 1];
+        var base64Excedido = $"data:image/png;base64,{Convert.ToBase64String(bytesExcedidos)}";
+
+        var servicio = CrearServicio();
+
+        var ex = await Should.ThrowAsync<UserFriendlyException>(() =>
+            servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = base64Excedido }));
+
+        ex.Message.ShouldContain("2 MB");
+        await _userManager.DidNotReceive().GetByIdAsync(Arg.Any<Guid>());
+        await _userManager.DidNotReceive().UpdateAsync(Arg.Any<IdentityUser>());
+    }
+
+    [Fact]
+    public async Task ActualizarFotoAsync_Exactamente_En_2MB_Con_Webp_Deberia_Guardar()
+    {
+        const int dosMbEnBytes = 2 * 1024 * 1024;
+        var bytesExactos = new byte[dosMbEnBytes];
+        var fotoValida = $"data:image/webp;base64,{Convert.ToBase64String(bytesExactos)}";
+
+        var servicio = CrearServicio();
+
+        var resultado = await servicio.ActualizarFotoAsync(new ActualizarFotoDto { FotoBase64 = fotoValida });
+
+        resultado.ShouldBe(fotoValida);
+        _usuario.GetProperty<string>(FotoPerfilKey).ShouldBe(fotoValida);
+        await _userManager.Received(1).UpdateAsync(_usuario);
+    }
+
+    [Fact]
 	public async Task GetAsync_Deberia_Mapear_Datos_Del_Usuario_Actual_Incluida_La_Foto()
 	{
 		_usuario.SetProperty(FotoPerfilKey, "data:image/png;base64,AAAA");

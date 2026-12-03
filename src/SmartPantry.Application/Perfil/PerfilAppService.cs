@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Volo.Abp;
@@ -12,6 +13,15 @@ namespace SmartPantry.Perfil;
 public class PerfilAppService : SmartPantryAppService, IPerfilAppService
 {
     private const string FotoPerfilKey = "FotoPerfil";
+    private const int MaxTamanoFotoBytes = 2 * 1024 * 1024; // ~2 MB decodificados
+
+    private static readonly Dictionary<string, string> PrefijosMimePermitidos = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["data:image/png;base64,"] = "image/png",
+        ["data:image/jpeg;base64,"] = "image/jpeg",
+        ["data:image/webp;base64,"] = "image/webp"
+    };
+
     private readonly IdentityUserManager _userManager;
 
     public PerfilAppService(IdentityUserManager userManager)
@@ -43,7 +53,7 @@ public class PerfilAppService : SmartPantryAppService, IPerfilAppService
 
         user.Name = input.Name;
         user.Surname = input.Surname;
-        
+
         if (user.Email != input.Email)
         {
             var setEmailResult = await _userManager.SetEmailAsync(user, input.Email);
@@ -82,22 +92,19 @@ public class PerfilAppService : SmartPantryAppService, IPerfilAppService
 
     public async Task<string?> ActualizarFotoAsync(ActualizarFotoDto input)
     {
-        if (string.IsNullOrWhiteSpace(input.FotoBase64))
-        {
-            throw new UserFriendlyException("La foto enviada no es válida.");
-        }
+        var fotoNormalizada = ValidarYNormalizarFotoBase64(input?.FotoBase64);
 
         var userId = CurrentUser.GetId();
         var user = await _userManager.GetByIdAsync(userId);
 
-        user.SetProperty(FotoPerfilKey, input.FotoBase64);
+        user.SetProperty(FotoPerfilKey, fotoNormalizada);
         var result = await _userManager.UpdateAsync(user);
         if (!result.Succeeded)
         {
             throw new UserFriendlyException("No se pudo actualizar la foto de perfil.");
         }
 
-        return input.FotoBase64;
+        return fotoNormalizada;
     }
 
     public async Task EliminarFotoAsync()
@@ -107,5 +114,58 @@ public class PerfilAppService : SmartPantryAppService, IPerfilAppService
 
         user.RemoveProperty(FotoPerfilKey);
         await _userManager.UpdateAsync(user);
+    }
+
+    private static string ValidarYNormalizarFotoBase64(string? fotoBase64)
+    {
+        if (string.IsNullOrWhiteSpace(fotoBase64))
+        {
+            throw new UserFriendlyException("La foto enviada no es válida.");
+        }
+
+        var valor = fotoBase64.Trim();
+
+        string? prefijoCoincidente = null;
+        foreach (var prefijo in PrefijosMimePermitidos.Keys)
+        {
+            if (valor.StartsWith(prefijo, StringComparison.OrdinalIgnoreCase))
+            {
+                prefijoCoincidente = prefijo;
+                break;
+            }
+        }
+
+        if (prefijoCoincidente == null)
+        {
+            throw new UserFriendlyException("Solo se permiten imágenes en formato PNG, JPEG o WEBP.");
+        }
+
+        var payloadBase64 = valor[prefijoCoincidente.Length..].Trim();
+        if (string.IsNullOrWhiteSpace(payloadBase64))
+        {
+            throw new UserFriendlyException("El contenido de la imagen no es válido.");
+        }
+
+        byte[] bytesDecodificados;
+        try
+        {
+            bytesDecodificados = Convert.FromBase64String(payloadBase64);
+        }
+        catch (FormatException)
+        {
+            throw new UserFriendlyException("El formato Base64 de la imagen no es válido.");
+        }
+
+        if (bytesDecodificados.Length == 0)
+        {
+            throw new UserFriendlyException("La imagen está vacía.");
+        }
+
+        if (bytesDecodificados.Length > MaxTamanoFotoBytes)
+        {
+            throw new UserFriendlyException("La imagen no puede superar los 2 MB.");
+        }
+
+        return $"{prefijoCoincidente.ToLowerInvariant()}{payloadBase64}";
     }
 }
