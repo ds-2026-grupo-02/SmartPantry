@@ -403,18 +403,19 @@ public class ProductoAppService_ExternalSearch_Tests
     }
 
     [Theory]
-    [InlineData("", 1, 20)]
-    [InlineData("   ", 1, 20)]
-    [InlineData("cafe", 0, 20)]
-    [InlineData("cafe", 1, 0)]
-    [InlineData("cafe", 1, 51)]
-    [InlineData("cafe", 500, 50)]
+    [InlineData("", 1, 20, SmartPantryDomainErrorCodes.TextoBusquedaRequerido)]
+    [InlineData("   ", 1, 20, SmartPantryDomainErrorCodes.TextoBusquedaRequerido)]
+    [InlineData("cafe", 0, 20, SmartPantryDomainErrorCodes.PaginaInvalida)]
+    [InlineData("cafe", 1, 0, SmartPantryDomainErrorCodes.TamanioPaginaInvalido)]
+    [InlineData("cafe", 1, 51, SmartPantryDomainErrorCodes.TamanioPaginaInvalido)]
+    [InlineData("cafe", 500, 50, SmartPantryDomainErrorCodes.VentanaPaginacionExcedida)]
     public async Task SearchByTextAsync_Deberia_Lanzar_BusinessException_Ante_Entradas_Invalidas(
         string texto,
         int pagina,
-        int tamanioPagina)
+        int tamanioPagina,
+        string codigoEsperado)
     {
-        await Should.ThrowAsync<BusinessException>(async () =>
+        var ex = await Should.ThrowAsync<BusinessException>(async () =>
         {
             await _productoAppService.SearchByTextAsync(new BuscarProductoPorTextoInputDto
             {
@@ -423,6 +424,8 @@ public class ProductoAppService_ExternalSearch_Tests
                 TamanioPagina = tamanioPagina
             });
         });
+
+        ex.Code.ShouldBe(codigoEsperado);
 
         await _externalClientMock.DidNotReceiveWithAnyArgs()
             .SearchByTextAsync(default!, default, default, default, default);
@@ -662,10 +665,12 @@ public class ProductoAppService_ExternalSearch_Tests
         _externalClientMock.GetByBarcodeAsync(barcode, cts.Token)
             .Returns(Task.FromResult<ExternalProductDto?>(null));
 
-        await Should.ThrowAsync<BusinessException>(async () =>
+        var ex = await Should.ThrowAsync<BusinessException>(async () =>
         {
             await _productoAppService.SaveFromExternalAsync(new SearchProductInputDto { CodigoBarras = barcode });
         });
+
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.ProductoNoEncontradoCatalogoExterno);
 
         await _externalClientMock.Received(1).GetByBarcodeAsync(barcode, cts.Token);
     }
