@@ -39,7 +39,7 @@ public class MetricasCatalogoExternoAppService : SmartPantryAppService, IMetrica
 
         if (fechaDesde > fechaHasta)
         {
-            throw new UserFriendlyException("La fecha de inicio no puede ser posterior a la fecha de fin.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.RangoFechasInvalido);
         }
 
         var queryable = await _registroRepository.GetQueryableAsync();

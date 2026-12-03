@@ -59,7 +59,7 @@ public class PerfilAppService : SmartPantryAppService, IPerfilAppService
             var setEmailResult = await _userManager.SetEmailAsync(user, input.Email);
             if (!setEmailResult.Succeeded)
             {
-                throw new UserFriendlyException("No se pudo actualizar el correo electrónico.");
+                throw new BusinessException(SmartPantryDomainErrorCodes.PerfilActualizarEmailError);
             }
         }
 
@@ -68,14 +68,14 @@ public class PerfilAppService : SmartPantryAppService, IPerfilAppService
             var setPhoneResult = await _userManager.SetPhoneNumberAsync(user, input.PhoneNumber);
             if (!setPhoneResult.Succeeded)
             {
-                throw new UserFriendlyException("No se pudo actualizar el número de teléfono.");
+                throw new BusinessException(SmartPantryDomainErrorCodes.PerfilActualizarTelefonoError);
             }
         }
 
         var updateResult = await _userManager.UpdateAsync(user);
         if (!updateResult.Succeeded)
         {
-            throw new UserFriendlyException("No se pudieron guardar los cambios del perfil.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilActualizarError);
         }
 
         return new PerfilDto
@@ -101,7 +101,7 @@ public class PerfilAppService : SmartPantryAppService, IPerfilAppService
         var result = await _userManager.UpdateAsync(user);
         if (!result.Succeeded)
         {
-            throw new UserFriendlyException("No se pudo actualizar la foto de perfil.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilActualizarFotoError);
         }
 
         return fotoNormalizada;

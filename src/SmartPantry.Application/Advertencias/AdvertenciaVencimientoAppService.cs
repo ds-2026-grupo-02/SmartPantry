@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Volo.Abp.Application.Dtos;
-using Volo.Abp.Application.Services;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Users;
@@ -14,7 +13,7 @@ using Volo.Abp.Users;
 namespace SmartPantry.Advertencias;
 
 [Authorize]
-public class AdvertenciaVencimientoAppService : ApplicationService, IAdvertenciaVencimientoAppService
+public class AdvertenciaVencimientoAppService : SmartPantryAppService, IAdvertenciaVencimientoAppService
 {
     private readonly IRepository<AdvertenciaVencimiento, Guid> _advertenciaRepository;
     private readonly IRepository<ItemDespensa, Guid> _itemDespensaRepository;

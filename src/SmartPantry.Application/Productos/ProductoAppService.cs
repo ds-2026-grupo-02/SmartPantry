@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using SmartPantry.Advertencias;
 using SmartPantry.CatalogoExterno;
 using SmartPantry.Despensa;
+using SmartPantry.Localization;
 using SmartPantry.Permissions;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
@@ -48,6 +49,7 @@ public class ProductoAppService :
         _evaluadorAdvertencias = evaluadorAdvertencias;
         _cancellationTokenProvider = cancellationTokenProvider;
         _dataFilter = dataFilter;
+        LocalizationResource = typeof(SmartPantryResource);
     }
 
     [Authorize(SmartPantryPermissions.Productos.Admin)]
@@ -164,15 +166,18 @@ public class ProductoAppService :
     {
         if (input == null || string.IsNullOrWhiteSpace(input.CodigoBarras))
         {
-            throw new UserFriendlyException("El código de barras es requerido para realizar la búsqueda.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.ProductoCodigoBarrasRequerido);
         }
 
+        var codigoBarras = input.CodigoBarras.Trim();
+
         var externalProduct = await EjecutarConsultaCatalogoExternoAsync(
-            () => _externalProductCatalogClient.GetByBarcodeAsync(input.CodigoBarras.Trim(), _cancellationTokenProvider.Token));
+            () => _externalProductCatalogClient.GetByBarcodeAsync(codigoBarras, _cancellationTokenProvider.Token));
 
         if (externalProduct == null)
         {
-            throw new UserFriendlyException($"No se encontró ningún producto con el código de barras '{input.CodigoBarras}'.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.ProductoNoEncontradoCatalogoExterno)
+                .WithData("CodigoBarras", codigoBarras);
         }
 
         // 4. Contrastar con las preferencias del usuario (RF-12)
@@ -187,28 +192,28 @@ public class ProductoAppService :
     {
         if (input == null || string.IsNullOrWhiteSpace(input.Texto))
         {
-            throw new UserFriendlyException("El texto de búsqueda es requerido.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.TextoBusquedaRequerido);
         }
 
         var texto = input.Texto.Trim();
         if (texto.Length > 200)
         {
-            throw new UserFriendlyException("El texto de búsqueda no puede superar los 200 caracteres.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.TextoBusquedaDemasiadoLargo);
         }
 
         if (input.Pagina < 1)
         {
-            throw new UserFriendlyException("La página debe ser mayor o igual a 1.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.PaginaInvalida);
         }
 
         if (input.TamanioPagina < 1 || input.TamanioPagina > BuscarProductoPorTextoInputDto.TamanioPaginaMaximo)
         {
-            throw new UserFriendlyException($"El tamaño de página debe estar entre 1 y {BuscarProductoPorTextoInputDto.TamanioPaginaMaximo}.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.TamanioPaginaInvalido);
         }
 
         if ((long)input.Pagina * input.TamanioPagina > BuscarProductoPorTextoInputDto.VentanaMaximaResultados)
         {
-            throw new UserFriendlyException($"La paginación excede el límite máximo permitido ({BuscarProductoPorTextoInputDto.VentanaMaximaResultados} resultados).");
+            throw new BusinessException(SmartPantryDomainErrorCodes.VentanaPaginacionExcedida);
         }
 
         IReadOnlyList<string>? idiomas = input.Idiomas?
@@ -244,7 +249,7 @@ public class ProductoAppService :
     {
         if (input == null || string.IsNullOrWhiteSpace(input.CodigoBarras))
         {
-            throw new UserFriendlyException("El código de barras es requerido para realizar la búsqueda.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.ProductoCodigoBarrasRequerido);
         }
 
         var codigoBarras = input.CodigoBarras.Trim();
@@ -262,12 +267,14 @@ public class ProductoAppService :
 
         if (externalProduct == null)
         {
-            throw new UserFriendlyException($"No se encontró ningún producto con el código de barras '{codigoBarras}'.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.ProductoNoEncontradoCatalogoExterno)
+                .WithData("CodigoBarras", codigoBarras);
         }
 
         if (string.IsNullOrWhiteSpace(externalProduct.NombreEs) && string.IsNullOrWhiteSpace(externalProduct.Nombre))
         {
-            throw new UserFriendlyException($"El producto con el código de barras '{codigoBarras}' no tiene un nombre válido en el catálogo externo.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.ProductoSinNombreValido)
+                .WithData("CodigoBarras", codigoBarras);
         }
 
         // 3. Crear y persistir preservando null en los campos faltantes
@@ -312,21 +319,13 @@ public class ProductoAppService :
         }
     }
 
-    private static UserFriendlyException TraducirErrorCatalogoExterno(CatalogoExternoException ex)
+    private static BusinessException TraducirErrorCatalogoExterno(CatalogoExternoException ex)
     {
         return ex.TipoError switch
         {
-            TipoErrorCatalogoExterno.RateLimited => new UserFriendlyException(
-                "El catálogo externo limitó temporalmente las consultas. Por favor, intente nuevamente más tarde.",
-                code: SmartPantryDomainErrorCodes.CatalogoExternoRateLimit),
-
-            TipoErrorCatalogoExterno.Timeout => new UserFriendlyException(
-                "La consulta al catálogo externo excedió el tiempo de espera. Por favor, intente nuevamente.",
-                code: SmartPantryDomainErrorCodes.CatalogoExternoTimeout),
-
-            _ => new UserFriendlyException(
-                "El catálogo externo de productos no se encuentra disponible en este momento.",
-                code: SmartPantryDomainErrorCodes.CatalogoExternoNoDisponible)
+            TipoErrorCatalogoExterno.RateLimited => new BusinessException(SmartPantryDomainErrorCodes.CatalogoExternoRateLimit),
+            TipoErrorCatalogoExterno.Timeout => new BusinessException(SmartPantryDomainErrorCodes.CatalogoExternoTimeout),
+            _ => new BusinessException(SmartPantryDomainErrorCodes.CatalogoExternoNoDisponible)
         };
     }
 }
