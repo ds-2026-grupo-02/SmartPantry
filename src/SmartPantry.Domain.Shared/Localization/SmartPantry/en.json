@@ -352,6 +352,24 @@
     "Profile:Success:ProfileUpdated": "Profile updated successfully.",
     "Profile:Error:ProfileUpdate": "Error updating profile.",
     "ProductSearch:WithoutBarcode": "Without barcode",
-    "ProductSearch:NoBarcodeAvailable": "No barcode available"
+    "ProductSearch:NoBarcodeAvailable": "No barcode available",
+    "Loading": "Loading",
+    "Login": "Login",
+    "Logout": "Logout",
+    "Profile:PhotoAlt": "Profile picture",
+    "SmartPantry:ProductoCodigoBarrasRequerido": "A barcode is required to perform the search.",
+    "SmartPantry:ProductoNoEncontradoCatalogoExterno": "No product was found with barcode '{CodigoBarras}'.",
+    "SmartPantry:ProductoSinNombreValido": "The product with barcode '{CodigoBarras}' does not have a valid name in the external catalog.",
+    "SmartPantry:TextoBusquedaRequerido": "Search text is required.",
+    "SmartPantry:TextoBusquedaDemasiadoLargo": "Search text cannot exceed 200 characters.",
+    "SmartPantry:PaginaInvalida": "Page number must be greater than or equal to 1.",
+    "SmartPantry:TamanioPaginaInvalido": "Page size must be within the allowed range.",
+    "SmartPantry:VentanaPaginacionExcedida": "Pagination exceeds the maximum allowed result window.",
+    "SmartPantry:RangoFechasInvalido": "Start date cannot be later than end date.",
+    "SmartPantry:PerfilActualizarEmailError": "Could not update email address.",
+    "SmartPantry:PerfilActualizarTelefonoError": "Could not update phone number.",
+    "SmartPantry:PerfilActualizarError": "Could not save profile changes.",
+    "SmartPantry:PerfilFotoInvalida": "The uploaded photo is not valid.",
+    "SmartPantry:PerfilActualizarFotoError": "Could not update profile picture."
   }
 }
