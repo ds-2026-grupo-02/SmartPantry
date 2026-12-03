@@ -166,7 +166,6 @@
         <!-- Tarjeta de resultado deshabilitada visualmente si no posee código de barras -->
         <div class="card h-100 shadow-sm product-result-card"
              [class.opacity-50]="!product.codigoBarras"
-             [class.pointer-events-none]="!product.codigoBarras"
              [style.cursor]="product.codigoBarras ? 'pointer' : 'not-allowed'"
              [attr.role]="product.codigoBarras ? 'button' : null"
              [attr.tabindex]="product.codigoBarras ? 0 : null"

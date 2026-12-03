@@ -29,7 +29,7 @@ import { PerfilStateService } from './perfil-state.service';
             <img
               *ngIf="fotoPerfil; else defaultAvatar"
               [src]="fotoPerfil"
-              alt="Foto de perfil"
+              [alt]="'::Profile:PhotoAlt' | abpLocalization"
               class="rounded-circle object-fit-cover shadow-sm border"
               width="100"
               height="100"
