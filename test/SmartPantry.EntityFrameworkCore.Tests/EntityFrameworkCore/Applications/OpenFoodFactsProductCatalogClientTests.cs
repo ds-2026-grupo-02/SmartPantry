@@ -1,3 +1,10 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Shouldly;
+using SmartPantry.CatalogoExterno;
+using SmartPantry.Productos;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,12 +14,6 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
-using NSubstitute;
-using NSubstitute.ExceptionExtensions;
-using Shouldly;
-using SmartPantry.CatalogoExterno;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Guids;
 using Volo.Abp.Timing;
@@ -698,6 +699,116 @@ public class OpenFoodFactsProductCatalogClientTests : SmartPantryEntityFramework
             registros[0].Resultado.ShouldBe(ResultadoLlamadaExterna.Error);
             registros[0].CodigoHttp.ShouldBe(200);
         });
+    }
+
+    [Fact]
+    public async Task GetByBarcodeAsync_Deberia_Truncar_Campos_A_Limites_De_ProductoConsts()
+    {
+        var codigoLargo = new string('1', ProductoConsts.MaxCodigoBarrasLength + 30);
+        var nombreLargo = new string('A', ProductoConsts.MaxNombreLength + 50);
+        var nombreEsLargo = new string('B', ProductoConsts.MaxNombreLength + 50);
+        var cantidadLarga = new string('C', ProductoConsts.MaxCantidadLength + 30);
+        var marcaLarga = new string('D', ProductoConsts.MaxMarcaLength + 80);
+        var imagenUrlLarga = "https://example.com/" + new string('E', ProductoConsts.MaxImagenUrlLength + 100);
+        var categoriaItemLargo = new string('F', ProductoConsts.MaxCategoriasLength + 200);
+        var ingredientesLargos = new string('G', ProductoConsts.MaxIngredientesLength + 500);
+        var alergenoItemLargo = new string('H', ProductoConsts.MaxAlergenosLength + 200);
+
+        var jsonConCamposLargos = JsonSerializer.Serialize(new
+        {
+            status = "success",
+            product = new
+            {
+                code = codigoLargo,
+                product_name = nombreLargo,
+                product_name_es = nombreEsLargo,
+                quantity = cantidadLarga,
+                brands = marcaLarga,
+                image_front_url = imagenUrlLarga,
+                categories = categoriaItemLargo,
+                ingredients_text_es = ingredientesLargos,
+                allergens = alergenoItemLargo,
+                nutriscore_grade = "b",
+                nova_group = 2
+            }
+        });
+
+        var handler = new FakeHttpMessageHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(jsonConCamposLargos, Encoding.UTF8, "application/json")
+            });
+
+        var client = CrearClienteConHandler(handler);
+
+        var producto = await client.GetByBarcodeAsync("3017620422003");
+
+        producto.ShouldNotBeNull();
+        producto.CodigoBarras!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxCodigoBarrasLength);
+        producto.Nombre!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxNombreLength);
+        producto.NombreEs!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxNombreLength);
+        producto.Cantidad!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxCantidadLength);
+        producto.Marca!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxMarcaLength);
+        producto.ImagenUrl!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxImagenUrlLength);
+        producto.Categorias!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxCategoriasLength);
+        producto.Ingredientes!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxIngredientesLength);
+        producto.Alergenos!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxAlergenosLength);
+    }
+
+    [Fact]
+    public async Task SearchByTextAsync_Deberia_Truncar_Hits_A_Limites_De_ProductoConsts()
+    {
+        var nombreLargo = new string('N', ProductoConsts.MaxNombreLength + 60);
+        var ingredientesLargos = new string('I', ProductoConsts.MaxIngredientesLength + 600);
+        var categoriasLargas = string.Join(", ", Enumerable.Repeat("categoria-muy-larga", 120));
+        var alergenosLargos = string.Join(", ", Enumerable.Repeat("alergeno-muy-largo", 120));
+
+        var jsonRespuesta = JsonSerializer.Serialize(new
+        {
+            count = 1,
+            page = 1,
+            page_size = 10,
+            page_count = 1,
+            hits = new[]
+            {
+                new
+                {
+                    code = new string('9', ProductoConsts.MaxCodigoBarrasLength + 20),
+                    product_name = nombreLargo,
+                    product_name_es = nombreLargo,
+                    quantity = new string('Q', ProductoConsts.MaxCantidadLength + 20),
+                    brands = new string('M', ProductoConsts.MaxMarcaLength + 50),
+                    image_url = "https://example.com/" + new string('U', ProductoConsts.MaxImagenUrlLength + 100),
+                    categories = categoriasLargas,
+                    ingredients_text_es = ingredientesLargos,
+                    allergens = alergenosLargos,
+                    nutriscore_grade = "a",
+                    nova_group = 1
+                }
+            }
+        });
+
+        var handler = new FakeHttpMessageHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(jsonRespuesta, Encoding.UTF8, "application/json")
+            });
+
+        var client = CrearClienteConHandler(handler);
+
+        var resultado = await client.SearchByTextAsync("prueba");
+
+        resultado.Items.Count.ShouldBe(1);
+        var item = resultado.Items[0];
+        item.CodigoBarras!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxCodigoBarrasLength);
+        item.Nombre!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxNombreLength);
+        item.NombreEs!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxNombreLength);
+        item.Cantidad!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxCantidadLength);
+        item.Marca!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxMarcaLength);
+        item.ImagenUrl!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxImagenUrlLength);
+        item.Categorias!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxCategoriasLength);
+        item.Ingredientes!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxIngredientesLength);
+        item.Alergenos!.Length.ShouldBeLessThanOrEqualTo(ProductoConsts.MaxAlergenosLength);
     }
 
     [Fact]
