@@ -717,8 +717,40 @@ export class DetalleProductoComponent implements OnInit {
   }
 
   private extraerMensajeError(err: unknown): string | null {
-    const e = err as { error?: { error?: { message?: string }; message?: string } } | null;
-    const mensaje = e?.error?.error?.message || e?.error?.message;
+    const e = err as {
+      error?: {
+        error?: { code?: string; message?: string; data?: Record<string, unknown> };
+        message?: string;
+      };
+    } | null;
+    const backendError = e?.error?.error;
+    const code = backendError?.code;
+
+    if (code) {
+      const localizedByCode = this.localizationService.instant(`::${code}`);
+      const isResolved =
+        localizedByCode &&
+        localizedByCode !== `::${code}` &&
+        localizedByCode !== code;
+
+      if (isResolved) {
+        const interpolated = this.interpolarParametros(localizedByCode, backendError?.data);
+        if (!/\{[^}]+\}/.test(interpolated)) {
+          return interpolated;
+        }
+      }
+    }
+
+    const mensaje = backendError?.message || e?.error?.message;
     return typeof mensaje === 'string' && mensaje.trim().length > 0 ? mensaje.trim() : null;
+  }
+
+  private interpolarParametros(texto: string, data?: Record<string, unknown>): string {
+    if (!data) {
+      return texto;
+    }
+    return texto.replace(/\{([^}]+)\}/g, (match, key: string) =>
+      data[key] !== undefined && data[key] !== null ? String(data[key]) : match
+    );
   }
 }

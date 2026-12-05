@@ -1,12 +1,14 @@
-﻿using System;
-using System.Net;
-using System.Net.Http;
-using System.Net.Http.Json;
-using System.Threading.Tasks;
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
+using Shouldly;
 using SmartPantry.Despensa;
+using SmartPantry.Permissions;
 using SmartPantry.Productos;
+using System.Net;
+using System.Net.Http.Json;
+using Volo.Abp;
+using Volo.Abp.Data;
 using Volo.Abp.Domain.Repositories;
+using Volo.Abp.PermissionManagement;
 using Xunit;
 
 namespace SmartPantry.HttpApi.Host.Tests;
@@ -60,15 +62,116 @@ public class HttpSeguridad_Tests : IClassFixture<SmartPantryWebApplicationFactor
     private async Task<Guid> SembrarItemDespensaAsync(Guid usuarioId, DateTime? fechaVencimiento = null)
     {
         using var scope = _factory.Services.CreateScope();
-        var repo = scope.ServiceProvider.GetRequiredService<IRepository<ItemDespensa, Guid>>();
+        var productoRepo = scope.ServiceProvider.GetRequiredService<IRepository<Producto, Guid>>();
+        var itemRepo = scope.ServiceProvider.GetRequiredService<IRepository<ItemDespensa, Guid>>();
+
         var itemId = Guid.NewGuid();
         var productoId = Guid.NewGuid();
+        var codigoBarras = $"789{Guid.NewGuid().ToString("N")[..10]}";
 
-        await repo.InsertAsync(
+        await productoRepo.InsertAsync(
+            new Producto(
+                productoId,
+                "Producto Prueba",
+                "Test Product",
+                codigoBarras,
+                cantidad: null,
+                marca: null,
+                imagenUrl: null,
+                categorias: null,
+                ingredientes: null,
+                alergenos: null,
+                nutriScore: null,
+                nova: null),
+            autoSave: true);
+
+        await itemRepo.InsertAsync(
             new ItemDespensa(itemId, usuarioId, productoId, fechaVencimiento ?? DateTime.Today.AddDays(10)),
             autoSave: true);
 
         return itemId;
+    }
+
+    private async Task<Guid> SembrarProductoAsync(string? codigoBarras = null, string nombre = "Producto Prueba")
+    {
+        using var scope = _factory.Services.CreateScope();
+        var productoRepo = scope.ServiceProvider.GetRequiredService<IRepository<Producto, Guid>>();
+        var productoId = Guid.NewGuid();
+        var codigo = codigoBarras ?? $"789{Guid.NewGuid().ToString("N")[..10]}";
+
+        await productoRepo.InsertAsync(
+            new Producto(
+                productoId,
+                nombre,
+                nombre,
+                codigo,
+                cantidad: null,
+                marca: null,
+                imagenUrl: null,
+                categorias: null,
+                ingredientes: null,
+                alergenos: null,
+                nutriScore: null,
+                nova: null),
+            autoSave: true);
+
+        return productoId;
+    }
+
+    private async Task<Guid> SembrarItemDespensaConProductoAsync(
+        Guid usuarioId,
+        Guid productoId,
+        bool softDeleted = false,
+        DateTime? fechaVencimiento = null)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var itemRepo = scope.ServiceProvider.GetRequiredService<IRepository<ItemDespensa, Guid>>();
+        var itemId = Guid.NewGuid();
+
+        var item = new ItemDespensa(
+            itemId,
+            usuarioId,
+            productoId,
+            fechaVencimiento ?? DateTime.Today.AddDays(10));
+
+        if (softDeleted)
+        {
+            item.IsDeleted = true;
+        }
+
+        await itemRepo.InsertAsync(item, autoSave: true);
+        return itemId;
+    }
+
+    [Fact]
+    public async Task Delete_Producto_Con_ItemDespensa_SoftDeleted_No_Deberia_Borrar_Producto()
+    {
+        var usuarioId = Guid.NewGuid();
+        var productoId = await SembrarProductoAsync();
+        await SembrarItemDespensaConProductoAsync(usuarioId, productoId, softDeleted: true);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var permissionManager = scope.ServiceProvider.GetRequiredService<IPermissionManager>();
+            await permissionManager.SetForUserAsync(usuarioId, SmartPantryPermissions.Productos.Admin, isGranted: true);
+        }
+
+        var request = CrearRequest(HttpMethod.Delete, $"/api/app/producto/{productoId}", userId: usuarioId);
+        var response = await _client.SendAsync(request);
+
+        response.StatusCode.ShouldNotBe(HttpStatusCode.OK);
+        response.StatusCode.ShouldNotBe(HttpStatusCode.NoContent);
+        response.StatusCode.ShouldNotBe(HttpStatusCode.InternalServerError);
+
+        using var checkScope = _factory.Services.CreateScope();
+        var dataFilter = checkScope.ServiceProvider.GetRequiredService<IDataFilter>();
+        var productoRepo = checkScope.ServiceProvider.GetRequiredService<IRepository<Producto, Guid>>();
+
+        using (dataFilter.Disable<ISoftDelete>())
+        {
+            var productoEnDb = await productoRepo.FindAsync(productoId);
+            productoEnDb.ShouldNotBeNull();
+        }
     }
 
     [Fact]
@@ -169,5 +272,21 @@ public class HttpSeguridad_Tests : IClassFixture<SmartPantryWebApplicationFactor
             throw new Xunit.Sdk.XunitException(
                 $"La fecha de vencimiento del ítem de Usuario A no debería haberse modificado. Esperada: {fechaOriginal:yyyy-MM-dd}, actual: {itemEnDb.FechaVencimiento:yyyy-MM-dd}.");
         }
+    }
+
+    [Fact]
+    public async Task Delete_Producto_Deberia_Retornar_403_Sin_Permiso_Admin()
+    {
+        var usuarioSinPermiso = Guid.NewGuid();
+        var productoId = await SembrarProductoAsync();
+
+        var request = CrearRequest(
+            HttpMethod.Delete,
+            $"/api/app/producto/{productoId}",
+            userId: usuarioSinPermiso);
+
+        var response = await _client.SendAsync(request);
+
+        await AssertStatusAsync(response, HttpStatusCode.Forbidden);
     }
 }

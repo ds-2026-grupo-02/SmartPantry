@@ -1,11 +1,14 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, ViewChild, ElementRef, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { finalize } from 'rxjs/operators';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { LocalizationPipe } from '@abp/ng.core';
+import { LocalizationPipe, LocalizationService } from '@abp/ng.core';
 import { ToasterService } from '@abp/ng.theme.shared';
 import { PerfilService } from '../proxy/perfil/perfil.service';
 import { PerfilStateService } from './perfil-state.service';
+
+const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
+const MAX_PHOTO_SIZE_BYTES = 2 * 1024 * 1024;
 
 @Component({
   selector: 'app-custom-personal-settings',
@@ -29,7 +32,7 @@ import { PerfilStateService } from './perfil-state.service';
             <img
               *ngIf="fotoPerfil; else defaultAvatar"
               [src]="fotoPerfil"
-              alt="Foto de perfil"
+              [alt]="'::Profile:PhotoAlt' | abpLocalization"
               class="rounded-circle object-fit-cover shadow-sm border"
               width="100"
               height="100"
@@ -56,6 +59,7 @@ import { PerfilStateService } from './perfil-state.service';
               <label class="btn btn-sm btn-outline-primary mb-0" [class.disabled]="isSavingPhoto">
                 <i class="fas fa-camera me-1"></i>{{ '::Profile:UploadPhoto' | abpLocalization }}
                 <input
+                  #fileInput
                   type="file"
                   (change)="onFileSelected($event)"
                   accept="image/png, image/jpeg, image/webp"
@@ -112,10 +116,13 @@ import { PerfilStateService } from './perfil-state.service';
   `,
 })
 export class CustomPersonalSettingsComponent implements OnInit {
+  @ViewChild('fileInput') private fileInputRef?: ElementRef<HTMLInputElement>;
+
   private fb = inject(FormBuilder);
   private perfilService = inject(PerfilService);
   private perfilState = inject(PerfilStateService);
   private toaster = inject(ToasterService);
+  private localizationService = inject(LocalizationService);
   private cdr = inject(ChangeDetectorRef);
 
   fotoPerfil: string | null = null;
@@ -147,49 +154,72 @@ export class CustomPersonalSettingsComponent implements OnInit {
         this.cdr.detectChanges();
       },
       error: () => {
-        this.toaster.error('No se pudo cargar la información del perfil.');
+        this.toaster.error(this.localizationService.instant('::Profile:Error:Load'));
       },
     });
   }
 
+  private resetFileInput(input?: HTMLInputElement | null): void {
+    const target = input ?? this.fileInputRef?.nativeElement;
+    if (target) {
+      target.value = '';
+    }
+  }
+
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
-    if (input.files && input.files[0]) {
-      const file = input.files[0];
-      if (!file.type.startsWith('image/')) {
-        this.toaster.error('El archivo seleccionado debe ser una imagen (PNG, JPG o WEBP).');
-        return;
-      }
-      if (file.size > 2 * 1024 * 1024) {
-        this.toaster.error('La imagen no puede superar los 2MB de tamaño.');
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onload = () => {
-        const base64 = reader.result as string;
-        this.isSavingPhoto = true;
-        this.perfilService
-          .actualizarFoto({ fotoBase64: base64 })
-          .pipe(
-            finalize(() => {
-              this.isSavingPhoto = false;
-              this.cdr.detectChanges();
-            })
-          )
-          .subscribe({
-            next: () => {
-              this.fotoPerfil = base64;
-              this.perfilState.setFotoPerfil(base64);
-              this.toaster.success('Foto de perfil actualizada correctamente.');
-            },
-            error: () => {
-              this.toaster.error('Error al guardar la foto de perfil.');
-            },
-          });
-      };
-      reader.readAsDataURL(file);
+    if (!input.files || !input.files[0]) {
+      this.resetFileInput(input);
+      return;
     }
+
+    const file = input.files[0];
+
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type as (typeof ALLOWED_IMAGE_TYPES)[number])) {
+      this.toaster.error(this.localizationService.instant('::Profile:Photo:InvalidType'));
+      this.resetFileInput(input);
+      return;
+    }
+
+    if (file.size > MAX_PHOTO_SIZE_BYTES) {
+      this.toaster.error(this.localizationService.instant('::Profile:Photo:MaxSize'));
+      this.resetFileInput(input);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const base64 = reader.result as string;
+      this.isSavingPhoto = true;
+      this.perfilService
+        .actualizarFoto({ fotoBase64: base64 })
+        .pipe(
+          finalize(() => {
+            this.isSavingPhoto = false;
+            this.resetFileInput(input);
+            this.cdr.detectChanges();
+          })
+        )
+        .subscribe({
+          next: (fotoGuardada) => {
+            const fotoFinal = fotoGuardada ?? base64;
+            this.fotoPerfil = fotoFinal;
+            this.perfilState.setFotoPerfil(fotoFinal);
+            this.toaster.success(this.localizationService.instant('::Profile:Success:PhotoUpdated'));
+          },
+          error: (err: any) => {
+            const msg =
+              err?.error?.error?.message ||
+              this.localizationService.instant('::Profile:Error:PhotoUpdate');
+            this.toaster.error(msg);
+          },
+        });
+    };
+    reader.onerror = () => {
+      this.toaster.error(this.localizationService.instant('::Profile:Error:PhotoRead'));
+      this.resetFileInput(input);
+    };
+    reader.readAsDataURL(file);
   }
 
   eliminarFoto(): void {
@@ -199,6 +229,7 @@ export class CustomPersonalSettingsComponent implements OnInit {
       .pipe(
         finalize(() => {
           this.isSavingPhoto = false;
+          this.resetFileInput();
           this.cdr.detectChanges();
         })
       )
@@ -206,10 +237,10 @@ export class CustomPersonalSettingsComponent implements OnInit {
         next: () => {
           this.fotoPerfil = null;
           this.perfilState.setFotoPerfil(null);
-          this.toaster.success('Foto de perfil eliminada.');
+          this.toaster.success(this.localizationService.instant('::Profile:Success:PhotoDeleted'));
         },
         error: () => {
-          this.toaster.error('Error al eliminar la foto.');
+          this.toaster.error(this.localizationService.instant('::Profile:Error:PhotoDelete'));
         },
       });
   }
@@ -234,10 +265,10 @@ export class CustomPersonalSettingsComponent implements OnInit {
             email: perfil.email,
             phoneNumber: perfil.phoneNumber,
           });
-          this.toaster.success('Perfil actualizado correctamente.');
+          this.toaster.success(this.localizationService.instant('::Profile:Success:ProfileUpdated'));
         },
-        error: (err) => {
-          const msg = err.error?.error?.message || 'Error al actualizar el perfil.';
+        error: (err: any) => {
+          const msg = err?.error?.error?.message || this.localizationService.instant('::Profile:Error:ProfileUpdate');
           this.toaster.error(msg);
         },
       });

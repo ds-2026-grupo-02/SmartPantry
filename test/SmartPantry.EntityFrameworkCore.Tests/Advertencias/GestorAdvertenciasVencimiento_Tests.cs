@@ -1,6 +1,7 @@
 using Shouldly;
 using SmartPantry.Advertencias;
 using SmartPantry.Despensa;
+using SmartPantry.Productos;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -13,14 +14,45 @@ namespace SmartPantry.EntityFrameworkCore.Advertencias;
 public class GestorAdvertenciasVencimiento_Tests : SmartPantryEntityFrameworkCoreTestBase
 {
     private readonly GestorAdvertenciasVencimiento _gestorAdvertencias;
+    private readonly IRepository<Producto, Guid> _productoRepository;
     private readonly IRepository<ItemDespensa, Guid> _itemDespensaRepository;
     private readonly IRepository<AdvertenciaVencimiento, Guid> _advertenciaRepository;
 
     public GestorAdvertenciasVencimiento_Tests()
     {
         _gestorAdvertencias = GetRequiredService<GestorAdvertenciasVencimiento>();
+        _productoRepository = GetRequiredService<IRepository<Producto, Guid>>();
         _itemDespensaRepository = GetRequiredService<IRepository<ItemDespensa, Guid>>();
         _advertenciaRepository = GetRequiredService<IRepository<AdvertenciaVencimiento, Guid>>();
+    }
+
+    private async Task<ItemDespensa> CrearItemDespensaAsync(
+        Guid itemId,
+        Guid usuarioId,
+        DateTime? fechaVencimiento)
+    {
+        var productoId = Guid.NewGuid();
+        var codigoBarras = $"789{Guid.NewGuid().ToString("N")[..10]}";
+
+        await WithUnitOfWorkAsync(async () =>
+        {
+            await _productoRepository.InsertAsync(
+                new Producto(
+                    productoId,
+                    "Producto Prueba",
+                    "Test Product",
+                    codigoBarras,
+                    cantidad: null,
+                    marca: null,
+                    imagenUrl: null,
+                    categorias: null,
+                    ingredientes: null,
+                    alergenos: null,
+                    nutriScore: null,
+                    nova: null));
+        });
+
+        return new ItemDespensa(itemId, usuarioId, productoId, fechaVencimiento);
     }
 
     // 1. REQUERIMIENTO: Probar fecha controlada UTC (Dentro/Fuera de umbral, Día límite, Vencido)
@@ -36,7 +68,7 @@ public class GestorAdvertenciasVencimiento_Tests : SmartPantryEntityFrameworkCor
         var fechaVencimientoUtc = fechaReferenciaUtc.AddDays(diasDesfasaje);
         var itemId = Guid.NewGuid();
 
-        var item = new ItemDespensa(itemId, Guid.NewGuid(), Guid.NewGuid(), fechaVencimientoUtc);
+        var item = await CrearItemDespensaAsync(itemId, Guid.NewGuid(), fechaVencimientoUtc);
 
         await WithUnitOfWorkAsync(async () => await _itemDespensaRepository.InsertAsync(item));
 
@@ -65,10 +97,10 @@ public class GestorAdvertenciasVencimiento_Tests : SmartPantryEntityFrameworkCor
         var fechaReferenciaUtc = new DateTime(2026, 10, 10, 0, 0, 0, DateTimeKind.Utc);
 
         // Ítem sin fecha de vencimiento
-        var itemSinFecha = new ItemDespensa(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null);
+        var itemSinFecha = await CrearItemDespensaAsync(Guid.NewGuid(), Guid.NewGuid(), null);
 
         // Ítem consumido (invocando el método de dominio)
-        var itemConsumido = new ItemDespensa(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), fechaReferenciaUtc.AddDays(1));
+        var itemConsumido = await CrearItemDespensaAsync(Guid.NewGuid(), Guid.NewGuid(), fechaReferenciaUtc.AddDays(1));
         itemConsumido.MarcarComoConsumido();
 
         await WithUnitOfWorkAsync(async () =>
@@ -96,7 +128,7 @@ public class GestorAdvertenciasVencimiento_Tests : SmartPantryEntityFrameworkCor
     {
         var fechaReferenciaUtc = new DateTime(2026, 10, 10, 0, 0, 0, DateTimeKind.Utc);
         var itemId = Guid.NewGuid();
-        var item = new ItemDespensa(itemId, Guid.NewGuid(), Guid.NewGuid(), fechaReferenciaUtc.AddDays(1));
+        var item = await CrearItemDespensaAsync(itemId, Guid.NewGuid(), fechaReferenciaUtc.AddDays(1));
 
         await WithUnitOfWorkAsync(async () => await _itemDespensaRepository.InsertAsync(item));
 
@@ -124,7 +156,7 @@ public class GestorAdvertenciasVencimiento_Tests : SmartPantryEntityFrameworkCor
         var vencimientoInicial = fechaReferenciaUtc.AddDays(1);
         var vencimientoActualizado = fechaReferenciaUtc.AddDays(2); // Ambas dentro del umbral de 3 días
 
-        var item = new ItemDespensa(itemId, Guid.NewGuid(), Guid.NewGuid(), vencimientoInicial);
+        var item = await CrearItemDespensaAsync(itemId, Guid.NewGuid(), vencimientoInicial);
         await WithUnitOfWorkAsync(async () => await _itemDespensaRepository.InsertAsync(item));
 
         // 1. Generar advertencia inicial
@@ -161,7 +193,7 @@ public class GestorAdvertenciasVencimiento_Tests : SmartPantryEntityFrameworkCor
         var itemId = Guid.NewGuid();
 
         // 1. Ítem activo dentro del umbral -> Genera advertencia
-        var item = new ItemDespensa(itemId, Guid.NewGuid(), Guid.NewGuid(), fechaReferenciaUtc.AddDays(2));
+        var item = await CrearItemDespensaAsync(itemId, Guid.NewGuid(), fechaReferenciaUtc.AddDays(2));
         await WithUnitOfWorkAsync(async () => await _itemDespensaRepository.InsertAsync(item));
         await WithUnitOfWorkAsync(async () =>
             await _gestorAdvertencias.ProcessExpirationsAsync(fechaReferenciaUtc, new UmbralVencimiento(3)));
@@ -198,7 +230,7 @@ public class GestorAdvertenciasVencimiento_Tests : SmartPantryEntityFrameworkCor
     {
         var fechaReferenciaUtc = new DateTime(2026, 10, 10, 0, 0, 0, DateTimeKind.Utc);
         var itemId = Guid.NewGuid();
-        var itemDespensa = new ItemDespensa(itemId, Guid.NewGuid(), Guid.NewGuid(), fechaReferenciaUtc.AddDays(2));
+        var itemDespensa = await CrearItemDespensaAsync(itemId, Guid.NewGuid(), fechaReferenciaUtc.AddDays(2));
 
         await WithUnitOfWorkAsync(async () =>
         {
@@ -238,7 +270,7 @@ public class GestorAdvertenciasVencimiento_Tests : SmartPantryEntityFrameworkCor
         var itemId = Guid.NewGuid();
 
         // Paso 1: Ítem próximo a vencer (+1 día) -> Se genera advertencia activa
-        var item = new ItemDespensa(itemId, Guid.NewGuid(), Guid.NewGuid(), fechaReferenciaUtc.AddDays(1));
+        var item = await CrearItemDespensaAsync(itemId, Guid.NewGuid(), fechaReferenciaUtc.AddDays(1));
         await WithUnitOfWorkAsync(async () => await _itemDespensaRepository.InsertAsync(item));
         await WithUnitOfWorkAsync(async () =>
             await _gestorAdvertencias.ProcessExpirationsAsync(fechaReferenciaUtc, new UmbralVencimiento(3)));
@@ -294,8 +326,8 @@ public class GestorAdvertenciasVencimiento_Tests : SmartPantryEntityFrameworkCor
         var fechaReferenciaUtc = new DateTime(2026, 10, 10, 0, 0, 0, DateTimeKind.Utc);
         var usuario1 = Guid.NewGuid();
         var usuario2 = Guid.NewGuid();
-        var itemUsuario1 = new ItemDespensa(Guid.NewGuid(), usuario1, Guid.NewGuid(), fechaReferenciaUtc.AddDays(1));
-        var itemUsuario2 = new ItemDespensa(Guid.NewGuid(), usuario2, Guid.NewGuid(), fechaReferenciaUtc.AddDays(2));
+        var itemUsuario1 = await CrearItemDespensaAsync(Guid.NewGuid(), usuario1, fechaReferenciaUtc.AddDays(1));
+        var itemUsuario2 = await CrearItemDespensaAsync(Guid.NewGuid(), usuario2, fechaReferenciaUtc.AddDays(2));
 
         await WithUnitOfWorkAsync(async () =>
         {
@@ -338,7 +370,7 @@ public class GestorAdvertenciasVencimiento_Tests : SmartPantryEntityFrameworkCor
     {
         var fechaReferenciaUtc = new DateTime(2026, 10, 10, 0, 0, 0, DateTimeKind.Utc);
         var itemId = Guid.NewGuid();
-        var item = new ItemDespensa(itemId, Guid.NewGuid(), Guid.NewGuid(), fechaReferenciaUtc.AddDays(1));
+        var item = await CrearItemDespensaAsync(itemId, Guid.NewGuid(), fechaReferenciaUtc.AddDays(1));
 
         await WithUnitOfWorkAsync(async () => await _itemDespensaRepository.InsertAsync(item));
 
@@ -373,7 +405,7 @@ public class GestorAdvertenciasVencimiento_Tests : SmartPantryEntityFrameworkCor
         var itemId = Guid.NewGuid();
         var fechaInicial = fechaReferenciaUtc.AddDays(1);
         var fechaNueva = fechaReferenciaUtc.AddDays(2);
-        var item = new ItemDespensa(itemId, Guid.NewGuid(), Guid.NewGuid(), fechaInicial);
+        var item = await CrearItemDespensaAsync(itemId, Guid.NewGuid(), fechaInicial);
 
         await WithUnitOfWorkAsync(async () => await _itemDespensaRepository.InsertAsync(item));
 

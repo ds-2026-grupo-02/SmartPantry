@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Volo.Abp.Application.Dtos;
-using Volo.Abp.Application.Services;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Users;
@@ -14,7 +13,7 @@ using Volo.Abp.Users;
 namespace SmartPantry.Despensa;
 
 [Authorize]
-public class DespensaAppService : ApplicationService, IDespensaAppService
+public class DespensaAppService : SmartPantryAppService, IDespensaAppService
 {
     private readonly IRepository<ItemDespensa, Guid> _itemDespensaRepository;
     private readonly IRepository<Producto, Guid> _productoRepository;

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Volo.Abp;
@@ -12,6 +13,20 @@ namespace SmartPantry.Perfil;
 public class PerfilAppService : SmartPantryAppService, IPerfilAppService
 {
     private const string FotoPerfilKey = "FotoPerfil";
+    private const int MaxTamanoFotoBytes = 2 * 1024 * 1024; // ~2 MB decodificados
+
+    private static readonly string[] PrefijosMimePermitidos =
+    [
+        "data:image/png;base64,",
+        "data:image/jpeg;base64,",
+        "data:image/webp;base64,"
+    ];
+
+    private static readonly byte[] PngMagicBytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+    private static readonly byte[] JpegMagicBytes = [0xFF, 0xD8, 0xFF];
+    private static readonly byte[] RiffMagicBytes = [0x52, 0x49, 0x46, 0x46]; // "RIFF"
+    private static readonly byte[] WebpMagicBytes = [0x57, 0x45, 0x42, 0x50]; // "WEBP"
+
     private readonly IdentityUserManager _userManager;
 
     public PerfilAppService(IdentityUserManager userManager)
@@ -43,13 +58,13 @@ public class PerfilAppService : SmartPantryAppService, IPerfilAppService
 
         user.Name = input.Name;
         user.Surname = input.Surname;
-        
+
         if (user.Email != input.Email)
         {
             var setEmailResult = await _userManager.SetEmailAsync(user, input.Email);
             if (!setEmailResult.Succeeded)
             {
-                throw new UserFriendlyException("No se pudo actualizar el correo electrónico.");
+                throw new BusinessException(SmartPantryDomainErrorCodes.PerfilActualizarEmailError);
             }
         }
 
@@ -58,14 +73,14 @@ public class PerfilAppService : SmartPantryAppService, IPerfilAppService
             var setPhoneResult = await _userManager.SetPhoneNumberAsync(user, input.PhoneNumber);
             if (!setPhoneResult.Succeeded)
             {
-                throw new UserFriendlyException("No se pudo actualizar el número de teléfono.");
+                throw new BusinessException(SmartPantryDomainErrorCodes.PerfilActualizarTelefonoError);
             }
         }
 
         var updateResult = await _userManager.UpdateAsync(user);
         if (!updateResult.Succeeded)
         {
-            throw new UserFriendlyException("No se pudieron guardar los cambios del perfil.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilActualizarError);
         }
 
         return new PerfilDto
@@ -82,22 +97,19 @@ public class PerfilAppService : SmartPantryAppService, IPerfilAppService
 
     public async Task<string?> ActualizarFotoAsync(ActualizarFotoDto input)
     {
-        if (string.IsNullOrWhiteSpace(input.FotoBase64))
-        {
-            throw new UserFriendlyException("La foto enviada no es válida.");
-        }
+        var fotoNormalizada = ValidarYNormalizarFotoBase64(input?.FotoBase64);
 
         var userId = CurrentUser.GetId();
         var user = await _userManager.GetByIdAsync(userId);
 
-        user.SetProperty(FotoPerfilKey, input.FotoBase64);
+        user.SetProperty(FotoPerfilKey, fotoNormalizada);
         var result = await _userManager.UpdateAsync(user);
         if (!result.Succeeded)
         {
-            throw new UserFriendlyException("No se pudo actualizar la foto de perfil.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilActualizarFotoError);
         }
 
-        return input.FotoBase64;
+        return fotoNormalizada;
     }
 
     public async Task EliminarFotoAsync()
@@ -107,5 +119,94 @@ public class PerfilAppService : SmartPantryAppService, IPerfilAppService
 
         user.RemoveProperty(FotoPerfilKey);
         await _userManager.UpdateAsync(user);
+    }
+
+    private static string ValidarYNormalizarFotoBase64(string? fotoBase64)
+    {
+        if (string.IsNullOrWhiteSpace(fotoBase64))
+        {
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
+        }
+
+        var valor = fotoBase64.Trim();
+
+        string? prefijoCoincidente = null;
+        foreach (var prefijo in PrefijosMimePermitidos)
+        {
+            if (valor.StartsWith(prefijo, StringComparison.OrdinalIgnoreCase))
+            {
+                prefijoCoincidente = prefijo;
+                break;
+            }
+        }
+
+        if (prefijoCoincidente == null)
+        {
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
+        }
+
+        var payloadBase64 = valor[prefijoCoincidente.Length..];
+        if (string.IsNullOrEmpty(payloadBase64))
+        {
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
+        }
+
+        if (payloadBase64.Any(char.IsWhiteSpace))
+        {
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
+        }
+
+        byte[] bytesDecodificados;
+        try
+        {
+            bytesDecodificados = Convert.FromBase64String(payloadBase64);
+        }
+        catch (FormatException)
+        {
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
+        }
+
+        if (bytesDecodificados.Length == 0)
+        {
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
+        }
+
+        if (bytesDecodificados.Length > MaxTamanoFotoBytes)
+        {
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
+        }
+
+        var prefijoMinuscula = prefijoCoincidente.ToLowerInvariant();
+        if (!TieneMagicBytesValidos(prefijoMinuscula, bytesDecodificados))
+        {
+            throw new BusinessException(SmartPantryDomainErrorCodes.PerfilFotoInvalida);
+        }
+
+        var base64Limpio = Convert.ToBase64String(bytesDecodificados);
+        return $"{prefijoMinuscula}{base64Limpio}";
+    }
+
+    private static bool TieneMagicBytesValidos(string prefijoMinuscula, byte[] bytes)
+    {
+        if (prefijoMinuscula.StartsWith("data:image/png", StringComparison.Ordinal))
+        {
+            return bytes.Length >= PngMagicBytes.Length &&
+                   bytes.AsSpan(0, PngMagicBytes.Length).SequenceEqual(PngMagicBytes);
+        }
+
+        if (prefijoMinuscula.StartsWith("data:image/jpeg", StringComparison.Ordinal))
+        {
+            return bytes.Length >= JpegMagicBytes.Length &&
+                   bytes.AsSpan(0, JpegMagicBytes.Length).SequenceEqual(JpegMagicBytes);
+        }
+
+        if (prefijoMinuscula.StartsWith("data:image/webp", StringComparison.Ordinal))
+        {
+            return bytes.Length >= 12 &&
+                   bytes.AsSpan(0, 4).SequenceEqual(RiffMagicBytes) &&
+                   bytes.AsSpan(8, 4).SequenceEqual(WebpMagicBytes);
+        }
+
+        return false;
     }
 }
