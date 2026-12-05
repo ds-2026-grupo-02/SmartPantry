@@ -4,7 +4,7 @@ namespace SmartPantry.Advertencias;
 
 public class UmbralVencimiento
 {
-    public const int DiasPorDefecto = 3;  //defini un valor estandar, no es por nada en particular
+    public const int DiasPorDefecto = 3;
 
     public int Dias { get; }
 
@@ -18,5 +18,5 @@ public class UmbralVencimiento
         Dias = dias;
     }
 
-    public static UmbralVencimiento PorDefecto() => new(DiasPorDefecto);     //Crea un umbral utilizando los 3 días predeterminados.
+    public static UmbralVencimiento PorDefecto() => new(DiasPorDefecto);
 }
