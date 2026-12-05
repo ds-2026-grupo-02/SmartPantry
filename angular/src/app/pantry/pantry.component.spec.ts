@@ -12,7 +12,6 @@ import {
 } from '@abp/ng.theme.shared';
 import { Observable, Subject, of, startWith, switchMap, throwError } from 'rxjs';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-
 import { PantryComponent } from './pantry.component';
 import { DespensaService } from '../proxy/despensa/despensa.service';
 import { DespensaDto, GetDespensaListInput } from '../proxy/despensa/models';
@@ -26,7 +25,6 @@ class FakeListService {
   sortKey = '';
   isLoading$ = of(false);
   requestStatus$ = of('success');
-
   private trigger$ = new Subject<void>();
 
   hookToQuery<T>(streamCreator: (query: GetDespensaListInput) => Observable<T>): Observable<T> {
@@ -91,7 +89,6 @@ describe('PantryComponent', () => {
     eliminarNombreItem: ReturnType<typeof vi.fn>;
     nombresItemsActivos: Map<string, string>;
   };
-
   let mockDespensaService: {
     getList: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
@@ -101,15 +98,12 @@ describe('PantryComponent', () => {
     guardarNotaPrivada: ReturnType<typeof vi.fn>;
     eliminarNotaPrivada: ReturnType<typeof vi.fn>;
   };
-
   let mockConfirmationService: {
     warn: ReturnType<typeof vi.fn>;
   };
-
   let mockToasterService: {
     error: ReturnType<typeof vi.fn>;
   };
-
   let mockLocalizationService: {
     currentLang: string;
     instant: ReturnType<typeof vi.fn>;
@@ -184,7 +178,6 @@ describe('PantryComponent', () => {
       imports: [CommonModule, ReactiveFormsModule, NgxDatatableModule, PantryComponent],
       providers: [
         provideRouter([]),
-        { provide: ListService, useClass: FakeListService },
         { provide: DespensaService, useValue: mockDespensaService },
         { provide: ConfirmationService, useValue: mockConfirmationService },
         { provide: ToasterService, useValue: mockToasterService },
@@ -207,7 +200,6 @@ describe('PantryComponent', () => {
 
     fixture = TestBed.createComponent(PantryComponent);
     component = fixture.componentInstance;
-    bindAlerts();
     fixture.detectChanges();
     bindAlerts();
   });
@@ -216,22 +208,28 @@ describe('PantryComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('debe registrar productoId y reutilizar items activos en alertsComponent al cargar la despensa', () => {
-    alertsSpyObj.registrarNombreItem.mockClear();
+  it('debe reutilizar items activos en alertsComponent al cargar la despensa', () => {
     alertsSpyObj.loadAlertas.mockClear();
     mockDespensaService.getList.mockClear();
-    bindAlerts();
 
-    component.list.get();
-    bindAlerts();
+    component.loadItems();
 
     expect(mockDespensaService.getList).toHaveBeenCalled();
-    expect(alertsSpyObj.registrarNombreItem).toHaveBeenCalledWith(
-      '11111111-1111-1111-1111-111111111111',
-      'Arroz',
-      'prod-1',
-    );
     expect(alertsSpyObj.loadAlertas).toHaveBeenCalledWith(sampleItems);
+  });
+
+  it('debe llamar a loadAlertas() sin items precargados cuando totalCount supera items.length', () => {
+    mockDespensaService.getList.mockReturnValue(
+      of({
+        items: sampleItems,
+        totalCount: sampleItems.length + 5,
+      } as PagedResultDto<DespensaDto>),
+    );
+    alertsSpyObj.loadAlertas.mockClear();
+
+    component.loadItems();
+
+    expect(alertsSpyObj.loadAlertas).toHaveBeenCalledWith();
   });
 
   // =========================================================================
@@ -264,7 +262,6 @@ describe('PantryComponent', () => {
       const element: HTMLElement = fixture.nativeElement;
       const alert = element.querySelector('.alert-danger');
       expect(alert).toBeTruthy();
-
       const retryBtn = alert?.querySelector('button');
       expect(retryBtn).toBeTruthy();
     });
@@ -272,11 +269,9 @@ describe('PantryComponent', () => {
     it('al hacer clic en el botón de reintentar debe invocar a loadItems, list.get() y alertsComponent.loadAlertas()', () => {
       alertsSpyObj.loadAlertas.mockClear();
       mockDespensaService.getList.mockClear();
-      bindAlerts();
       const listSpy = vi.spyOn(component.list, 'get');
 
       component.loadItems();
-      bindAlerts();
 
       expect(component.hasError).toBe(false);
       expect(listSpy).toHaveBeenCalled();
@@ -289,7 +284,7 @@ describe('PantryComponent', () => {
   // 3. ESTADO DE LISTA VACÍA
   // =========================================================================
   describe('Estado de Lista Vacía', () => {
-    it('debe mostrar el mensaje de despensa vacía cuando no hay ítems registrados', () => {
+    it('debe mostrar el mensaje de despensa vacía cuando no hay items registrados', () => {
       component.items = [];
       component.totalCount = 0;
       component.isLoading = false;
@@ -307,14 +302,17 @@ describe('PantryComponent', () => {
   // 4. PESTAÑAS ACTIVOS E HISTORIAL DE CONSUMIDOS
   // =========================================================================
   describe('Pestañas Activos e Historial', () => {
-    it('debe alternar soloConsumidos, resetear la página y refrescar la lista al cambiar de pestaña', () => {
+    it('debe alternar soloConsumidos, resetear la página y refrescar la lista al cambiar de pestaña sin recargar alertas', () => {
       const listSpy = vi.spyOn(component.list, 'get');
-      component.list.page = 2;
+      alertsSpyObj.loadAlertas.mockClear();
 
+      component.list.page = 2;
       component.setSoloConsumidos(true);
+
       expect(component.soloConsumidos).toBe(true);
       expect(component.list.page).toBe(0);
       expect(listSpy).toHaveBeenCalled();
+      expect(alertsSpyObj.loadAlertas).not.toHaveBeenCalled();
 
       listSpy.mockClear();
       component.setSoloConsumidos(true);
@@ -337,7 +335,6 @@ describe('PantryComponent', () => {
       const element: HTMLElement = fixture.nativeElement;
       const table = element.querySelector('table.pantry-table');
       expect(table).toBeTruthy();
-
       expect(component.items.length).toBe(2);
     });
 
@@ -379,7 +376,6 @@ describe('PantryComponent', () => {
     it('NO debe llamar a despensaService.update cuando la fecha es inválida', () => {
       component.form.get('fechaVencimiento')?.setValue('2027-02-30');
       component.fechaInputInvalid = false;
-
       expect(component.form.get('fechaVencimiento')?.hasError('fechaInvalida')).toBe(true);
       expect(component.form.invalid).toBe(true);
 
@@ -398,13 +394,10 @@ describe('PantryComponent', () => {
     it('debe llamar a despensaService.update, cerrar modal y refrescar lista y alertas cuando es válido', () => {
       alertsSpyObj.loadAlertas.mockClear();
       mockDespensaService.getList.mockClear();
-      bindAlerts();
-
       component.form.get('fechaVencimiento')?.setValue('2028-05-15');
       const listSpy = vi.spyOn(component.list, 'get');
 
       component.save();
-      bindAlerts();
 
       expect(mockDespensaService.update).toHaveBeenCalledWith(
         sampleItems[0].id,
@@ -466,10 +459,11 @@ describe('PantryComponent', () => {
 
     it('NO debe guardar si el contenido está vacío o solo tiene espacios en blanco', () => {
       component.openNotaModal(sampleItems[0]);
+
       component.notaForm.get('contenido')?.setValue('');
       expect(component.notaForm.invalid).toBe(true);
 
-      component.notaForm.get('contenido')?.setValue('    ');
+      component.notaForm.get('contenido')?.setValue('   ');
       expect(component.notaForm.invalid).toBe(true);
 
       component.saveNota();
@@ -479,6 +473,7 @@ describe('PantryComponent', () => {
     it('debe pedir confirmación y eliminar la nota privada cuando existe', () => {
       mockConfirmationService.warn.mockReturnValue(of(Confirmation.Status.confirm));
       component.openNotaModal(sampleItems[0]);
+
       component.deleteNota();
 
       expect(mockConfirmationService.warn).toHaveBeenCalledWith('', '::Pantry:DeleteConfirmation');
@@ -499,13 +494,10 @@ describe('PantryComponent', () => {
       alertsSpyObj.loadAlertas.mockClear();
       alertsSpyObj.eliminarNombreItem.mockClear();
       mockDespensaService.getList.mockClear();
-      bindAlerts();
-
       mockConfirmationService.warn.mockReturnValue(of(Confirmation.Status.confirm));
       const listSpy = vi.spyOn(component.list, 'get');
 
       component.deleteItem(itemId);
-      bindAlerts();
 
       expect(mockConfirmationService.warn).toHaveBeenCalledWith('', '::Pantry:DeleteConfirmation');
       expect(mockDespensaService.delete).toHaveBeenCalledWith(itemId, { skipHandleError: true });
@@ -535,13 +527,10 @@ describe('PantryComponent', () => {
       alertsSpyObj.loadAlertas.mockClear();
       alertsSpyObj.eliminarNombreItem.mockClear();
       mockDespensaService.getList.mockClear();
-      bindAlerts();
-
       mockConfirmationService.warn.mockReturnValue(of(Confirmation.Status.confirm));
       const listSpy = vi.spyOn(component.list, 'get');
 
       component.marcarConsumido(itemId);
-      bindAlerts();
 
       expect(mockConfirmationService.warn).toHaveBeenCalledWith('', '::Pantry:ConsumeConfirmation');
       expect(mockDespensaService.marcarConsumido).toHaveBeenCalledWith(itemId, {
