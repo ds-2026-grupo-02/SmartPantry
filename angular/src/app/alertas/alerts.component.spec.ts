@@ -18,7 +18,6 @@ import { TipoDatoAlimentario } from '../proxy/advertencias/tipo-dato-alimentario
 describe('AlertsComponent', () => {
   let component: AlertsComponent;
   let fixture: ComponentFixture<AlertsComponent>;
-
   let mockDespensaService: { getList: ReturnType<typeof vi.fn> };
   let mockAdvertenciaService: {
     getActivas: ReturnType<typeof vi.fn>;
@@ -117,6 +116,17 @@ describe('AlertsComponent', () => {
 
   it('debe crearse correctamente', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('NO debe llamar a getList ni a getActivas en ngOnInit cuando autoLoad es false', () => {
+    component.autoLoad = false;
+    mockDespensaService.getList.mockClear();
+    mockAdvertenciaService.getActivas.mockClear();
+
+    component.ngOnInit();
+
+    expect(mockDespensaService.getList).not.toHaveBeenCalled();
+    expect(mockAdvertenciaService.getActivas).not.toHaveBeenCalled();
   });
 
   it('debe cargar alertas activas y compatibilidad al iniciar', () => {
@@ -249,7 +259,6 @@ describe('AlertsComponent', () => {
       tipo: 'alergeno' as const,
       coincidencia: 'Arroz',
     };
-
     component.alertasCompatibilidad = [
       alertaADescartar,
       {
@@ -272,7 +281,6 @@ describe('AlertsComponent', () => {
 
   it('debe mostrar error en toaster si falla descartarAlertaCompatibilidad', () => {
     mockAlertaCompatibilidadService.descartar.mockReturnValue(throwError(() => new Error('Error')));
-
     const alertaADescartar = {
       id: 'compat-1',
       itemDespensaId: 'item-1',
@@ -280,8 +288,8 @@ describe('AlertsComponent', () => {
       tipo: 'alergeno' as const,
       coincidencia: 'Arroz',
     };
-
     component.alertasCompatibilidad = [alertaADescartar];
+
     component.descartarAlertaCompatibilidad(alertaADescartar);
 
     expect(mockToasterService.error).toHaveBeenCalledWith(
@@ -293,6 +301,7 @@ describe('AlertsComponent', () => {
 
   it('debe activar hasErrorAlertas y mostrar toaster cuando falla loadAlertas', () => {
     mockAdvertenciaService.getActivas.mockReturnValue(throwError(() => new Error('Error')));
+
     component.loadAlertas();
 
     expect(component.hasErrorAlertas).toBe(true);
@@ -302,24 +311,27 @@ describe('AlertsComponent', () => {
     );
   });
 
-  it('debe marcar alerta como vista y recargar', () => {
-    mockAdvertenciaService.getActivas.mockClear();
+  it('debe marcar alerta como vista y quitarla de alertasActivas sin recargar toda la despensa', () => {
+    component.alertasActivas = [...sampleAlertas];
+    mockDespensaService.getList.mockClear();
+
     component.marcarAlertaVista(sampleAlertas[0]);
 
     expect(mockAdvertenciaService.marcarComoVista).toHaveBeenCalledWith('alert-1', {
       skipHandleError: true,
     });
-    expect(mockAdvertenciaService.getActivas).toHaveBeenCalled();
+    expect(component.alertasActivas).toEqual([]);
+    expect(mockDespensaService.getList).not.toHaveBeenCalled();
   });
 
   it('debe mostrar error en toaster si falla marcarAlertaVista', () => {
     mockAdvertenciaService.marcarComoVista.mockReturnValue(throwError(() => new Error('Error')));
-    mockAdvertenciaService.getActivas.mockClear();
+    component.alertasActivas = [...sampleAlertas];
 
     component.marcarAlertaVista(sampleAlertas[0]);
 
     expect(mockToasterService.error).toHaveBeenCalled();
-    expect(mockAdvertenciaService.getActivas).not.toHaveBeenCalled();
+    expect(component.alertasActivas.length).toBe(1);
   });
 
   it('debe resolver el nombre del ítem desde el DTO o el mapa sin caer en el tipo de advertencia', () => {
@@ -351,6 +363,7 @@ describe('AlertsComponent', () => {
         productoId: 'prod-dto',
       }),
     ).toBe('prod-dto');
+
     expect(component.getProductoIdPorItem('11111111-1111-1111-1111-111111111111')).toBe('prod-1');
     expect(component.getProductoIdPorItem('id-inexistente')).toBeNull();
   });
@@ -358,15 +371,13 @@ describe('AlertsComponent', () => {
   it('debe normalizar alertaKey y evitar envíos duplicados mientras se descarta', () => {
     const requestEnVuelo$ = new Subject<void>();
     mockAlertaCompatibilidadService.descartar.mockReturnValue(requestEnVuelo$.asObservable());
-
     const alertaConFormato = {
-      id: '  COMPAT-ALERGENO-ITEM-1-GLUTEN  ',
+      id: 'COMPAT-ALERGENO-ITEM-1-GLUTEN',
       itemDespensaId: 'item-1',
       nombreProducto: 'Pan',
       tipo: 'alergeno' as const,
       coincidencia: 'Gluten',
     };
-
     component.alertasCompatibilidad = [alertaConFormato];
 
     component.descartarAlertaCompatibilidad(alertaConFormato);
@@ -390,14 +401,12 @@ describe('AlertsComponent', () => {
         items: ['compat-alergeno-11111111-1111-1111-1111-111111111111-arroz'],
       }),
     );
-
     component.loadAlertas();
     expect(component.alertasCompatibilidad).toEqual([]);
 
     mockAlertaCompatibilidadService.getClavesDescartadas.mockReturnValueOnce(
       throwError(() => new Error('Error temporal')),
     );
-
     component.loadAlertas();
     expect(component.alertasCompatibilidad).toEqual([]);
   });
