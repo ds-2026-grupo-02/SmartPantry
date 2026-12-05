@@ -19,14 +19,13 @@ namespace SmartPantry.EntityFrameworkCore.Applications;
 /// <summary>
 /// Test de integración RF-12: las preferencias se guardan de verdad (PreferenciaAppService)
 /// y la advertencia alimentaria se calcula con ellas al consultar, guardar o actualizar un producto
-/// y al agregarlo a la despensa.
+/// y al agregarlo o listarlo en la despensa.
 /// </summary>
 [Collection(SmartPantryTestConsts.CollectionDefinitionName)]
 public class AdvertenciasAlimentariasIntegracionTests : SmartPantryEntityFrameworkCoreTestBase
 {
     // Se inicializa antes que el constructor base, que es cuando se arma la aplicación de pruebas.
     private readonly ClienteCatalogoExternoFalso _clienteExterno = new();
-
     private readonly IDespensaAppService _despensaAppService;
     private readonly IProductoAppService _productoAppService;
     private readonly IPreferenciaAppService _preferenciaAppService;
@@ -150,7 +149,6 @@ public class AdvertenciasAlimentariasIntegracionTests : SmartPantryEntityFramewo
         using (ChangeUser(usuario1))
         {
             var item = await _despensaAppService.CreateAsync(new CreateDespensaDto { ProductoId = producto.Id });
-
             item.Advertencia.ShouldNotBeNull();
             item.Advertencia!.Estado.ShouldBe(EstadoAdvertenciaAlimentaria.ConAdvertencias);
         }
@@ -216,6 +214,61 @@ public class AdvertenciasAlimentariasIntegracionTests : SmartPantryEntityFramewo
             item.Advertencia.MostrarAlertas.ShouldBeFalse();
             item.Advertencia.DebeMostrarAlerta.ShouldBeFalse();
             item.Advertencia.Coincidencias.ShouldBeEmpty();
+        }
+    }
+
+    [Fact]
+    public async Task GetList_Deberia_Ordenar_Deterministamente_Paginar_Y_Evaluar_Advertencias_Con_Preferencias_Persistidas()
+    {
+        var usuario = Guid.NewGuid();
+        var prodSinFecha = await CrearProductoAsync("Harina de trigo", "gluten");
+        var prodVencePronto = await CrearProductoAsync("Leche entera", "milk");
+        var prodVenceTarde = await CrearProductoAsync("Agua mineral", null);
+
+        using (ChangeUser(usuario))
+        {
+            await GuardarPreferenciasAsync(new[] { "leche" }, Array.Empty<string>());
+
+            await _despensaAppService.CreateAsync(new CreateDespensaDto
+            {
+                ProductoId = prodSinFecha.Id,
+                FechaVencimiento = null
+            });
+            await _despensaAppService.CreateAsync(new CreateDespensaDto
+            {
+                ProductoId = prodVenceTarde.Id,
+                FechaVencimiento = DateTime.UtcNow.AddDays(20)
+            });
+            await _despensaAppService.CreateAsync(new CreateDespensaDto
+            {
+                ProductoId = prodVencePronto.Id,
+                FechaVencimiento = DateTime.UtcNow.AddDays(2)
+            });
+
+            var pagina1 = await _despensaAppService.GetListAsync(new GetDespensaListInput
+            {
+                SkipCount = 0,
+                MaxResultCount = 2,
+                SoloConsumidos = false
+            });
+
+            pagina1.TotalCount.ShouldBe(3);
+            pagina1.Items.Count.ShouldBe(2);
+            pagina1.Items[0].ProductoId.ShouldBe(prodVencePronto.Id);
+            pagina1.Items[0].Advertencia.ShouldNotBeNull();
+            pagina1.Items[0].Advertencia!.DebeMostrarAlerta.ShouldBeTrue();
+            pagina1.Items[1].ProductoId.ShouldBe(prodVenceTarde.Id);
+
+            var pagina2 = await _despensaAppService.GetListAsync(new GetDespensaListInput
+            {
+                SkipCount = 2,
+                MaxResultCount = 2,
+                SoloConsumidos = false
+            });
+
+            pagina2.Items.Count.ShouldBe(1);
+            pagina2.Items[0].ProductoId.ShouldBe(prodSinFecha.Id);
+            pagina2.Items[0].FechaVencimiento.ShouldBeNull();
         }
     }
 
@@ -293,7 +346,6 @@ public class AdvertenciasAlimentariasIntegracionTests : SmartPantryEntityFramewo
             await GuardarPreferenciasAsync(new[] { "leche" }, Array.Empty<string>());
 
             var detalle = await _productoAppService.GetAsync(producto.Id);
-
             detalle.Advertencia.ShouldNotBeNull();
             detalle.Advertencia!.Estado.ShouldBe(EstadoAdvertenciaAlimentaria.ConAdvertencias);
             detalle.Advertencia.DebeMostrarAlerta.ShouldBeTrue();
@@ -303,7 +355,6 @@ public class AdvertenciasAlimentariasIntegracionTests : SmartPantryEntityFramewo
         {
             // Otro usuario, sin preferencias: la misma consulta no hereda las del usuario 1.
             var detalle = await _productoAppService.GetAsync(producto.Id);
-
             detalle.Advertencia.ShouldNotBeNull();
             detalle.Advertencia!.PreferenciasConfiguradas.ShouldBeFalse();
             detalle.Advertencia.Estado.ShouldBe(EstadoAdvertenciaAlimentaria.SinCoincidenciasDetectadas);
@@ -344,7 +395,6 @@ public class AdvertenciasAlimentariasIntegracionTests : SmartPantryEntityFramewo
     {
         var usuario = Guid.NewGuid();
         var codigo = GenerarCodigoBarrasValido();
-
         _clienteExterno.Productos[codigo] = new ExternalProductDto
         {
             CodigoBarras = codigo,
@@ -377,7 +427,6 @@ public class AdvertenciasAlimentariasIntegracionTests : SmartPantryEntityFramewo
     {
         var usuario = Guid.NewGuid();
         var codigo = GenerarCodigoBarrasValido();
-
         _clienteExterno.Productos[codigo] = new ExternalProductDto
         {
             CodigoBarras = codigo,
@@ -435,10 +484,11 @@ public class AdvertenciasAlimentariasIntegracionTests : SmartPantryEntityFramewo
     private sealed class ClienteCatalogoExternoFalso : IExternalProductCatalogClient
     {
         public Dictionary<string, ExternalProductDto> Productos { get; } = new();
-
         public int LlamadasGetByBarcode { get; private set; }
 
-        public Task<ExternalProductDto?> GetByBarcodeAsync(string barcode, CancellationToken cancellationToken = default)
+        public Task<ExternalProductDto?> GetByBarcodeAsync(
+            string barcode,
+            CancellationToken cancellationToken = default)
         {
             LlamadasGetByBarcode++;
             return Task.FromResult(Productos.TryGetValue(barcode, out var producto) ? producto : null);

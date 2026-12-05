@@ -68,6 +68,16 @@ public class DespensaAppService_Tests
             .Returns(Task.FromResult(_producto));
         _productoRepo.FindAsync(_productoId, Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<Producto?>(_producto));
+        _productoRepo.GetListAsync(
+                Arg.Any<System.Linq.Expressions.Expression<Func<Producto, bool>>>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var predicate = call.Arg<System.Linq.Expressions.Expression<Func<Producto, bool>>>().Compile();
+                var disponibles = new[] { _producto }.Where(predicate).ToList();
+                return Task.FromResult(disponibles);
+            });
 
         _notaRepo.GetQueryableAsync().Returns(_ => Task.FromResult(_notas.AsQueryable()));
         _notaRepo.AsyncExecuter.Returns(asyncExecuter);
@@ -100,6 +110,23 @@ public class DespensaAppService_Tests
             {
                 Estado = EstadoAdvertenciaAlimentaria.ConAdvertencias,
                 DebeMostrarAlerta = true
+            });
+        _evaluador.EvaluarLoteAsync(
+                Arg.Any<IEnumerable<(Guid ProductoId, string? Ingredientes, string? Alergenos)>>())
+            .Returns(call =>
+            {
+                var productos = call.Arg<IEnumerable<(Guid ProductoId, string? Ingredientes, string? Alergenos)>>();
+                var dict = productos
+                    .Select(p => p.ProductoId)
+                    .Distinct()
+                    .ToDictionary(
+                        id => id,
+                        _ => new AdvertenciaAlimentariaDto
+                        {
+                            Estado = EstadoAdvertenciaAlimentaria.ConAdvertencias,
+                            DebeMostrarAlerta = true
+                        });
+                return Task.FromResult(dict);
             });
     }
 
@@ -190,9 +217,10 @@ public class DespensaAppService_Tests
     [Fact]
     public async Task GetListAsync_Deberia_Paginar_Y_Tolerar_Producto_Inexistente()
     {
-        AgregarItem(_usuarioId, productoId: Guid.NewGuid()); // producto que ya no existe
-        AgregarItem(_usuarioId);
-        AgregarItem(_usuarioId);
+        var itemSinProducto = new ItemDespensa(Guid.NewGuid(), _usuarioId, Guid.NewGuid(), _hoy.AddDays(1));
+        _items.Add(itemSinProducto);
+        AgregarItem(_usuarioId, vence: _hoy.AddDays(5));
+        AgregarItem(_usuarioId, vence: _hoy.AddDays(10));
 
         var resultado = await CrearServicio().GetListAsync(new GetDespensaListInput
         {
@@ -204,7 +232,36 @@ public class DespensaAppService_Tests
         resultado.Items.Count.ShouldBe(2);
         resultado.Items[0].NombreProductoEs.ShouldBeNull();
         resultado.Items[0].CantidadProducto.ShouldBeNull();
+        resultado.Items[0].Advertencia.ShouldBeNull();
         resultado.Items[1].NombreProductoEs.ShouldBe("Leche");
+        resultado.Items[1].Advertencia.ShouldNotBeNull();
+        resultado.Items[1].Advertencia!.DebeMostrarAlerta.ShouldBeTrue();
+
+        // Debe cargar los productos en lote sin caer en N+1
+        await _productoRepo.DidNotReceive().FindAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _productoRepo.Received(1).GetListAsync(
+            Arg.Any<System.Linq.Expressions.Expression<Func<Producto, bool>>>(),
+            Arg.Any<bool>(),
+            Arg.Any<CancellationToken>());
+        await _evaluador.Received(1).EvaluarLoteAsync(
+            Arg.Any<IEnumerable<(Guid ProductoId, string? Ingredientes, string? Alergenos)>>());
+    }
+
+    [Fact]
+    public async Task GetListAsync_Deberia_Ordenar_Deterministamente_Por_FechaVencimiento_Con_SinFecha_Al_Final()
+    {
+        var sinFecha = new ItemDespensa(Guid.NewGuid(), _usuarioId, _productoId, null);
+        var venceLejos = new ItemDespensa(Guid.NewGuid(), _usuarioId, _productoId, _hoy.AddDays(20));
+        var vencePronto = new ItemDespensa(Guid.NewGuid(), _usuarioId, _productoId, _hoy.AddDays(2));
+        _items.AddRange(new[] { sinFecha, venceLejos, vencePronto });
+
+        var resultado = await CrearServicio().GetListAsync(new GetDespensaListInput
+        {
+            SkipCount = 0,
+            MaxResultCount = 10
+        });
+
+        resultado.Items.Select(x => x.Id).ShouldBe(new[] { vencePronto.Id, venceLejos.Id, sinFecha.Id });
     }
 
     // ---------- CreateAsync ----------

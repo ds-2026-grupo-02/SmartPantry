@@ -140,4 +140,48 @@ public class EvaluadorAdvertenciasAlimentarias_Tests
 
         resultado.DatosIncompletos.ShouldBeTrue();
     }
+
+    [Fact]
+    public async Task EvaluarLoteAsync_Lista_Vacia_No_Deberia_Consultar_Preferencias()
+    {
+        var usuarioId = Guid.NewGuid();
+        _currentUser.Id.Returns(usuarioId);
+
+        var evaluador = CrearEvaluador();
+        var resultado = await evaluador.EvaluarLoteAsync(
+            Array.Empty<(Guid ProductoId, string? Ingredientes, string? Alergenos)>());
+
+        resultado.ShouldBeEmpty();
+        await _preferenciaRepo.DidNotReceive().GetQueryableAsync();
+    }
+
+    [Fact]
+    public async Task EvaluarLoteAsync_Deberia_Cargar_Preferencia_Una_Sola_Vez_Y_Evaluar_Todos_Los_Productos()
+    {
+        var usuarioId = Guid.NewGuid();
+        _currentUser.Id.Returns(usuarioId);
+
+        var preferencia = new PreferenciaUsuario(Guid.NewGuid(), usuarioId, mostrarAlertas: true);
+        preferencia.Actualizar(new[] { "Maní" }, new[] { "Sal" }, mostrarAlertas: true);
+
+        var prodConAlerta = Guid.NewGuid();
+        var prodSinAlerta = Guid.NewGuid();
+
+        var evaluador = CrearEvaluador(preferencia);
+        var resultado = await evaluador.EvaluarLoteAsync(new[]
+        {
+            (prodConAlerta, (string?)"Azúcar, peanuts", (string?)"Peanuts"),
+            (prodSinAlerta, (string?)"Salsa de tomate, chocolate", (string?)null),
+            (prodConAlerta, (string?)"Azúcar, peanuts", (string?)"Peanuts")
+        });
+
+        resultado.Count.ShouldBe(2);
+        resultado[prodConAlerta].DebeMostrarAlerta.ShouldBeTrue();
+        resultado[prodConAlerta].Coincidencias.ShouldContain(c => c.TerminoVigilado == "Maní");
+        resultado[prodSinAlerta].DebeMostrarAlerta.ShouldBeFalse();
+        resultado[prodSinAlerta].Coincidencias.ShouldBeEmpty();
+
+        // Una única consulta de preferencias para todo el lote
+        await _preferenciaRepo.Received(1).GetQueryableAsync();
+    }
 }
