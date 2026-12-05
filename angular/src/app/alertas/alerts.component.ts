@@ -1,9 +1,9 @@
-import { Component, OnInit, ChangeDetectorRef, Input } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { LocalizationModule, LocalizationService } from '@abp/ng.core';
 import { ToasterService } from '@abp/ng.theme.shared';
-import { forkJoin, of } from 'rxjs';
+import { Subscription, forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { DespensaService } from '../proxy/despensa/despensa.service';
 import { DespensaDto } from '../proxy/despensa/models';
@@ -28,7 +28,7 @@ export interface AlertaCompatibilidad {
   imports: [CommonModule, RouterModule, LocalizationModule],
   templateUrl: './alerts.component.html',
 })
-export class AlertsComponent implements OnInit {
+export class AlertsComponent implements OnInit, OnDestroy {
   readonly EstadoVencimiento = EstadoVencimiento;
 
   @Input() autoLoad = true;
@@ -42,6 +42,7 @@ export class AlertsComponent implements OnInit {
   private productoIdsItemsActivos = new Map<string, string>();
   private alertasCompatibilidadDescartadas = new Set<string>();
   private descartandoClaves = new Set<string>();
+  private loadAlertasSub?: Subscription;
 
   constructor(
     private despensaService: DespensaService,
@@ -56,6 +57,10 @@ export class AlertsComponent implements OnInit {
     if (this.autoLoad) {
       this.loadAlertas();
     }
+  }
+
+  ngOnDestroy(): void {
+    this.loadAlertasSub?.unsubscribe();
   }
 
   private normalizarClave(clave?: string | null): string {
@@ -83,7 +88,6 @@ export class AlertsComponent implements OnInit {
       const desdeActivos = this.nombresItemsActivos.get(itemDespensaId);
       if (desdeActivos) return desdeActivos;
     }
-
     return this.localizationService.instant('::Pantry:WithoutName');
   }
 
@@ -92,7 +96,6 @@ export class AlertsComponent implements OnInit {
     if (desdeDto) {
       return desdeDto;
     }
-
     return this.getNombreProductoPorId(alerta.itemDespensaId);
   }
 
@@ -134,6 +137,7 @@ export class AlertsComponent implements OnInit {
   }
 
   loadAlertas(itemsActivosPreCargados?: DespensaDto[]) {
+    this.loadAlertasSub?.unsubscribe();
     this.isLoadingAlertas = true;
     this.hasErrorAlertas = false;
 
@@ -143,7 +147,7 @@ export class AlertsComponent implements OnInit {
           .getList({ soloConsumidos: false, maxResultCount: 1000 }, { skipHandleError: true })
           .pipe(catchError(() => of({ items: [] as DespensaDto[], totalCount: 0 })));
 
-    forkJoin({
+    this.loadAlertasSub = forkJoin({
       vencimientos: this.advertenciaService.getActivas({ skipHandleError: true }),
       activos: activos$,
       clavesDescartadas: this.alertaCompatibilidadService
@@ -156,7 +160,6 @@ export class AlertsComponent implements OnInit {
             clavesDescartadas.items.map(c => this.normalizarClave(c)).filter(Boolean),
           );
         }
-
         const itemsActivos = activos.items ?? [];
         this.registrarNombresActivos(itemsActivos);
         this.alertasActivas = vencimientos.items ?? [];
@@ -193,7 +196,6 @@ export class AlertsComponent implements OnInit {
       if (!item.id || !item.advertencia?.debeMostrarAlerta) {
         continue;
       }
-
       const nombre =
         this.getNombreProducto(item) || this.localizationService.instant('::Pantry:WithoutName');
 
@@ -203,12 +205,10 @@ export class AlertsComponent implements OnInit {
         if (!termino) {
           continue;
         }
-
         const idAlerta = this.normalizarClave(`compat-${tipo}-${item.id}-${termino}`);
         if (vistos.has(idAlerta) || this.alertasCompatibilidadDescartadas.has(idAlerta)) {
           continue;
         }
-
         vistos.add(idAlerta);
         resultado.push({
           id: idAlerta,
@@ -228,7 +228,6 @@ export class AlertsComponent implements OnInit {
     if (!claveNormalizada || this.descartandoClaves.has(claveNormalizada)) return;
 
     this.descartandoClaves.add(claveNormalizada);
-
     const input: DescartarAlertaCompatibilidadInput = {
       alertaKey: claveNormalizada,
     };
@@ -254,7 +253,8 @@ export class AlertsComponent implements OnInit {
     if (!alerta.id) return;
     this.advertenciaService.marcarComoVista(alerta.id, { skipHandleError: true }).subscribe({
       next: () => {
-        this.loadAlertas();
+        this.alertasActivas = this.alertasActivas.filter(a => a.id !== alerta.id);
+        this.cdr.detectChanges();
       },
       error: () => {
         this.toaster.error('::Pantry:Error:SaveFailed', '::Pantry:Error:ConnectionTitle');
