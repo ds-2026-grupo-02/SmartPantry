@@ -20,6 +20,7 @@ public class DespensaAppService : SmartPantryAppService, IDespensaAppService
     private readonly IRepository<NotaPrivadaDespensa, Guid> _notaPrivadaRepository;
     private readonly IEvaluadorAdvertenciasAlimentarias _evaluadorAdvertencias;
     private readonly GestorAdvertenciasVencimiento _gestorAdvertencias;
+
     public DespensaAppService(
         IRepository<ItemDespensa, Guid> pantryItemRepository,
         IRepository<Producto, Guid> productoRepository,
@@ -37,7 +38,6 @@ public class DespensaAppService : SmartPantryAppService, IDespensaAppService
     public async Task<PagedResultDto<DespensaDto>> GetListAsync(GetDespensaListInput input)
     {
         var currentUserId = CurrentUser.GetId();
-
         var queryable = await _itemDespensaRepository.GetQueryableAsync();
         var userQuery = queryable.Where(x => x.UsuarioId == currentUserId);
 
@@ -66,11 +66,14 @@ public class DespensaAppService : SmartPantryAppService, IDespensaAppService
         var productos = (productoIds.Count > 0
             ? await _productoRepository.GetListAsync(p => productoIds.Contains(p.Id))
             : null) ?? new List<Producto>();
+
         var productosPorId = productos.ToDictionary(p => p.Id);
 
-        var advertenciasPorProducto = await _evaluadorAdvertencias.EvaluarLoteAsync(
-            productos.Select(p => (p.Id, p.Ingredientes, p.Alergenos)))
-            ?? new Dictionary<Guid, AdvertenciaAlimentariaDto>();
+        var advertenciasPorProducto = input.SoloConsumidos != true
+            ? await _evaluadorAdvertencias.EvaluarLoteAsync(
+                  productos.Select(p => (p.Id, p.Ingredientes, p.Alergenos)))
+              ?? new Dictionary<Guid, AdvertenciaAlimentariaDto>()
+            : new Dictionary<Guid, AdvertenciaAlimentariaDto>();
 
         var dtos = items.Select(item =>
         {
@@ -128,7 +131,6 @@ public class DespensaAppService : SmartPantryAppService, IDespensaAppService
     public async Task<DespensaDto> UpdateAsync(Guid id, UpdateDespensaDto input)
     {
         var item = await GetItemDelUsuarioOThrowAsync(id);
-
         item.ActualizarFechaVencimiento(input.FechaVencimiento);
 
         await _itemDespensaRepository.UpdateAsync(item);
@@ -142,6 +144,7 @@ public class DespensaAppService : SmartPantryAppService, IDespensaAppService
             dto.NombreProductoEn = producto.NombreEn;
             dto.CantidadProducto = producto.Cantidad;
         }
+
         dto.EstadoVencimiento = CalcularEstadoVencimiento(dto.FechaVencimiento);
         return dto;
     }
@@ -160,11 +163,11 @@ public class DespensaAppService : SmartPantryAppService, IDespensaAppService
         await _itemDespensaRepository.DeleteAsync(item);
         await _gestorAdvertencias.DesactivarPorItemAsync(item.Id);
     }
+
     public async Task<NotaPrivadaDto?> GetNotaPrivadaAsync(Guid itemId)
     {
         await GetItemDelUsuarioOThrowAsync(itemId);
         var currentUserId = CurrentUser.GetId();
-
         var nota = await _notaPrivadaRepository.FirstOrDefaultAsync(x =>
             x.ItemDespensaId == itemId && x.UsuarioId == currentUserId);
 
@@ -185,7 +188,6 @@ public class DespensaAppService : SmartPantryAppService, IDespensaAppService
     {
         await GetItemDelUsuarioOThrowAsync(itemId);
         var currentUserId = CurrentUser.GetId();
-
         var nota = await _notaPrivadaRepository.FirstOrDefaultAsync(x =>
             x.ItemDespensaId == itemId && x.UsuarioId == currentUserId);
 
@@ -217,7 +219,6 @@ public class DespensaAppService : SmartPantryAppService, IDespensaAppService
     {
         await GetItemDelUsuarioOThrowAsync(itemId);
         var currentUserId = CurrentUser.GetId();
-
         var nota = await _notaPrivadaRepository.FirstOrDefaultAsync(x =>
             x.ItemDespensaId == itemId && x.UsuarioId == currentUserId);
 
@@ -254,7 +255,6 @@ public class DespensaAppService : SmartPantryAppService, IDespensaAppService
     private async Task<ItemDespensa> GetItemDelUsuarioOThrowAsync(Guid id)
     {
         var item = await _itemDespensaRepository.FindAsync(id);
-
         if (item == null || item.UsuarioId != CurrentUser.GetId())
         {
             throw new EntityNotFoundException(typeof(ItemDespensa), id);
