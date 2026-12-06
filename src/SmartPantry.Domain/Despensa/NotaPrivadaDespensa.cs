@@ -7,12 +7,9 @@ public class NotaPrivadaDespensa : FullAuditedEntity<Guid>
 {
     public const int MaxContenidoLength = 500;
 
-    public Guid ItemDespensaId { get; private set; } //referencia al ítem de despensa al que pertenece la nota.
-    public Guid UsuarioId { get; private set; }  // el ID del usuario propietario de la nota (para reforzar la privacidad).
-    public string Contenido { get; private set; } = string.Empty;   //el texto de la nota, recortado con .Trim(), obligatorio (no vacío/espacios)
-                                                                    /// <summary>
-                                                                    //y validado para que no supere un máximo (por ejemplo, 500 caracteres).
-                                                                    /// </summary>
+    public Guid ItemDespensaId { get; private set; }
+    public Guid UsuarioId { get; private set; }
+    public string Contenido { get; private set; } = string.Empty;
 
     protected NotaPrivadaDespensa() { }
 
