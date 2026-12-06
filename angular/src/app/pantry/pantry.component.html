@@ -5,22 +5,26 @@
     <h3 class="mb-0">{{ '::Menu:Pantry' | abpLocalization }}</h3>
     <ul class="nav nav-tabs card-header-tabs" role="tablist">
       <li class="nav-item" role="presentation">
-        <button type="button"
-                class="nav-link"
-                role="tab"
-                [attr.aria-selected]="!soloConsumidos"
-                [class.active]="!soloConsumidos"
-                (click)="setSoloConsumidos(false)">
+        <button
+          type="button"
+          class="nav-link"
+          role="tab"
+          [attr.aria-selected]="!soloConsumidos"
+          [class.active]="!soloConsumidos"
+          (click)="setSoloConsumidos(false)"
+        >
           {{ '::Pantry:ActiveItems' | abpLocalization }}
         </button>
       </li>
       <li class="nav-item" role="presentation">
-        <button type="button"
-                class="nav-link"
-                role="tab"
-                [attr.aria-selected]="soloConsumidos"
-                [class.active]="soloConsumidos"
-                (click)="setSoloConsumidos(true)">
+        <button
+          type="button"
+          class="nav-link"
+          role="tab"
+          [attr.aria-selected]="soloConsumidos"
+          [class.active]="soloConsumidos"
+          (click)="setSoloConsumidos(true)"
+        >
           {{ '::Pantry:ConsumedHistory' | abpLocalization }}
         </button>
       </li>
@@ -37,7 +41,8 @@
     <!-- 2. ESTADO DE ERROR -->
     <div *ngIf="hasError && !isLoading" class="alert alert-danger text-center my-4">
       <h5 class="alert-heading mb-2">
-        <i class="fas fa-exclamation-triangle me-2"></i>{{ '::Pantry:ServiceUnavailable' | abpLocalization }}
+        <i class="fas fa-exclamation-triangle me-2"></i
+        >{{ '::Pantry:ServiceUnavailable' | abpLocalization }}
       </h5>
       <p class="mb-3">{{ '::Pantry:ServiceUnavailableMessage' | abpLocalization }}</p>
       <button class="btn btn-outline-danger" (click)="loadItems()">
@@ -46,12 +51,20 @@
     </div>
 
     <!-- 3. ESTADO DE LISTA VACÍA -->
-    <div *ngIf="!isLoading && !hasError && totalCount === 0" class="text-center my-4" data-testid="empty-state">
+    <div
+      *ngIf="!isLoading && !hasError && totalCount === 0"
+      class="text-center my-4"
+      data-testid="empty-state"
+    >
       <p class="text-muted">{{ '::Pantry:Empty' | abpLocalization }}</p>
     </div>
 
     <!-- 4. ESTADO DE RESULTADOS -->
-    <div *ngIf="!isLoading && !hasError && totalCount > 0" class="w-100" data-testid="results-state">
+    <div
+      *ngIf="!isLoading && !hasError && totalCount > 0"
+      class="w-100"
+      data-testid="results-state"
+    >
       <div class="table-responsive">
         <table class="table table-hover align-middle mb-0 pantry-table">
           <thead>
@@ -66,39 +79,63 @@
           <tbody>
             <tr *ngFor="let row of items">
               <td>
-                <a *ngIf="row.productoId && getNombreProducto(row) as nombre"
+                <a
+                  *ngIf="row.productoId && getNombreProducto(row) as nombre"
                   [routerLink]="['/products', row.productoId]"
-                  class="text-break text-decoration-none fw-semibold">
+                  class="text-break text-decoration-none fw-semibold"
+                >
                   {{ nombre }}
                 </a>
-                <span *ngIf="!row.productoId && getNombreProducto(row) as nombre" class="text-break">
+                <span
+                  *ngIf="!row.productoId && getNombreProducto(row) as nombre"
+                  class="text-break"
+                >
                   {{ nombre }}
                 </span>
-                <span *ngIf="!getNombreProducto(row)" class="text-muted">{{ '::Pantry:WithoutName' | abpLocalization }}</span>
+                <span *ngIf="!getNombreProducto(row)" class="text-muted">{{
+                  '::Pantry:WithoutName' | abpLocalization
+                }}</span>
               </td>
 
               <td class="text-nowrap">
                 <span *ngIf="row.cantidadProducto">{{ row.cantidadProducto }}</span>
-                <span *ngIf="!row.cantidadProducto" class="text-muted">{{ '::Pantry:WithoutQuantity' | abpLocalization }}</span>
+                <span *ngIf="!row.cantidadProducto" class="text-muted">{{
+                  '::Pantry:WithoutQuantity' | abpLocalization
+                }}</span>
               </td>
 
               <td class="text-nowrap">
                 <div class="d-inline-flex align-items-center gap-2">
                   <!-- Usamos 'UTC' en el pipe date para prevenir desfases de zona horaria con fechas ISO -->
-                  <span *ngIf="row.fechaVencimiento" class="expiration-date-text">{{ row.fechaVencimiento | date:'dd/MM/yy':'UTC' }}</span>
-                  <span *ngIf="!row.fechaVencimiento" class="text-muted expiration-date-text">{{ '::Pantry:WithoutDate' | abpLocalization }}</span>
+                  <span *ngIf="row.fechaVencimiento" class="expiration-date-text">{{
+                    row.fechaVencimiento | date: 'dd/MM/yy' : 'UTC'
+                  }}</span>
+                  <span *ngIf="!row.fechaVencimiento" class="text-muted expiration-date-text">{{
+                    '::Pantry:WithoutDate' | abpLocalization
+                  }}</span>
 
-                  <span class="badge expiration-badge"
-                        [ngClass]="{
+                  <span
+                    class="badge expiration-badge"
+                    [ngClass]="{
                       'bg-danger': row.estadoVencimiento === EstadoVencimiento.Vencido,
-                      'bg-warning text-dark': row.estadoVencimiento === EstadoVencimiento.ProximoAVencer,
+                      'bg-warning text-dark':
+                        row.estadoVencimiento === EstadoVencimiento.ProximoAVencer,
                       'bg-success': row.estadoVencimiento === EstadoVencimiento.Vigente,
-                      'bg-secondary': row.estadoVencimiento === EstadoVencimiento.SinFecha || row.estadoVencimiento == null
-                    }">
+                      'bg-secondary':
+                        row.estadoVencimiento === EstadoVencimiento.SinFecha ||
+                        row.estadoVencimiento == null,
+                    }"
+                  >
                     <ng-container [ngSwitch]="row.estadoVencimiento">
-                      <span *ngSwitchCase="EstadoVencimiento.Vencido">{{ '::Pantry:Status:Expired' | abpLocalization }}</span>
-                      <span *ngSwitchCase="EstadoVencimiento.ProximoAVencer">{{ '::Pantry:Status:ExpiringSoon' | abpLocalization }}</span>
-                      <span *ngSwitchCase="EstadoVencimiento.Vigente">{{ '::Pantry:Status:Valid' | abpLocalization }}</span>
+                      <span *ngSwitchCase="EstadoVencimiento.Vencido">{{
+                        '::Pantry:Status:Expired' | abpLocalization
+                      }}</span>
+                      <span *ngSwitchCase="EstadoVencimiento.ProximoAVencer">{{
+                        '::Pantry:Status:ExpiringSoon' | abpLocalization
+                      }}</span>
+                      <span *ngSwitchCase="EstadoVencimiento.Vigente">{{
+                        '::Pantry:Status:Valid' | abpLocalization
+                      }}</span>
                       <span *ngSwitchDefault>{{ '::Pantry:Status:NoDate' | abpLocalization }}</span>
                     </ng-container>
                   </span>
@@ -106,9 +143,11 @@
               </td>
 
               <td class="text-nowrap">
-                <button type="button"
-                        class="btn btn-sm btn-outline-secondary"
-                        (click)="openNotaModal(row)">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-secondary"
+                  (click)="openNotaModal(row)"
+                >
                   <i class="fas fa-sticky-note me-1"></i>
                   {{ '::Pantry:Note' | abpLocalization }}
                 </button>
@@ -120,15 +159,15 @@
                     <button class="btn btn-sm btn-primary" (click)="openEditModal(row)">
                       {{ '::Pantry:Edit' | abpLocalization }}
                     </button>
-                    <button class="btn btn-sm btn-success"
-                            *ngIf="row.id"
-                            (click)="marcarConsumido(row.id)">
+                    <button
+                      class="btn btn-sm btn-success"
+                      *ngIf="row.id"
+                      (click)="marcarConsumido(row.id)"
+                    >
                       {{ '::Pantry:Consume' | abpLocalization }}
                     </button>
                   </ng-container>
-                  <button class="btn btn-sm btn-danger"
-                          *ngIf="row.id"
-                          (click)="deleteItem(row.id)">
+                  <button class="btn btn-sm btn-danger" *ngIf="row.id" (click)="deleteItem(row.id)">
                     {{ '::Pantry:Delete' | abpLocalization }}
                   </button>
                 </div>
@@ -139,21 +178,27 @@
       </div>
 
       <!-- Paginación y contador localizado -->
-      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-3 border-top mt-2 text-muted small">
+      <div
+        class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-3 border-top mt-2 text-muted small"
+      >
         <span>
           {{ '::Pantry:TotalItems' | abpLocalization: totalCount.toString() }}
         </span>
         <div class="btn-group btn-group-sm" *ngIf="totalCount > list.maxResultCount">
-          <button type="button"
-                  class="btn btn-outline-secondary"
-                  [disabled]="list.page === 0"
-                  (click)="list.page = list.page - 1">
+          <button
+            type="button"
+            class="btn btn-outline-secondary"
+            [disabled]="list.page === 0"
+            (click)="list.page = list.page - 1"
+          >
             ‹
           </button>
-          <button type="button"
-                  class="btn btn-outline-secondary"
-                  [disabled]="(list.page + 1) * list.maxResultCount >= totalCount"
-                  (click)="list.page = list.page + 1">
+          <button
+            type="button"
+            class="btn btn-outline-secondary"
+            [disabled]="(list.page + 1) * list.maxResultCount >= totalCount"
+            (click)="list.page = list.page + 1"
+          >
             ›
           </button>
         </div>
@@ -163,7 +208,7 @@
 </div>
 
 <!-- Modal Formulario Reactivo de Edición de Fecha -->
-<div class="modal d-block" tabindex="-1" *ngIf="isModalOpen" style="background: rgba(0,0,0,0.5)">
+<div class="modal d-block" tabindex="-1" *ngIf="isModalOpen" style="background: rgba(0, 0, 0, 0.5)">
   <div class="modal-dialog">
     <div class="modal-content">
       <div class="modal-header">
@@ -176,24 +221,49 @@
       <form [formGroup]="form" (ngSubmit)="save()">
         <div class="modal-body">
           <div class="mb-3">
-            <label class="form-label">{{ '::Pantry:ExpirationDateOptional' | abpLocalization }}</label>
-            <input type="date"
-                   class="form-control"
-                   formControlName="fechaVencimiento"
-                   (input)="onFechaInput($event)" />
-            <div *ngIf="(form.get('fechaVencimiento')?.invalid || fechaInputInvalid) && form.get('fechaVencimiento')?.touched" class="text-danger small mt-1">
-              <div *ngIf="fechaInputInvalid || form.get('fechaVencimiento')?.hasError('fechaInvalida')">
+            <label class="form-label">{{
+              '::Pantry:ExpirationDateOptional' | abpLocalization
+            }}</label>
+            <input
+              type="date"
+              class="form-control"
+              formControlName="fechaVencimiento"
+              (input)="onFechaInput($event)"
+            />
+            <div
+              *ngIf="
+                (form.get('fechaVencimiento')?.invalid || fechaInputInvalid) &&
+                form.get('fechaVencimiento')?.touched
+              "
+              class="text-danger small mt-1"
+            >
+              <div
+                *ngIf="fechaInputInvalid || form.get('fechaVencimiento')?.hasError('fechaInvalida')"
+              >
                 {{ '::Pantry:Validation:FechaInvalida' | abpLocalization }}
               </div>
             </div>
           </div>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" (click)="closeModal()" [disabled]="isSaving">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            (click)="closeModal()"
+            [disabled]="isSaving"
+          >
             {{ '::Pantry:Cancel' | abpLocalization }}
           </button>
-          <button type="submit" class="btn btn-primary" [disabled]="form.invalid || fechaInputInvalid || isSaving">
-            <span *ngIf="isSaving" class="spinner-border spinner-border-sm me-1" role="status"></span>
+          <button
+            type="submit"
+            class="btn btn-primary"
+            [disabled]="form.invalid || fechaInputInvalid || isSaving"
+          >
+            <span
+              *ngIf="isSaving"
+              class="spinner-border spinner-border-sm me-1"
+              role="status"
+            ></span>
             {{ '::Pantry:Save' | abpLocalization }}
           </button>
         </div>
@@ -203,7 +273,12 @@
 </div>
 
 <!-- Modal Nota Privada -->
-<div class="modal d-block" tabindex="-1" *ngIf="isNotaModalOpen" style="background: rgba(0,0,0,0.5)">
+<div
+  class="modal d-block"
+  tabindex="-1"
+  *ngIf="isNotaModalOpen"
+  style="background: rgba(0, 0, 0, 0.5)"
+>
   <div class="modal-dialog">
     <div class="modal-content">
       <div class="modal-header">
@@ -220,11 +295,17 @@
           </div>
           <div *ngIf="!isLoadingNota" class="mb-3">
             <label class="form-label">{{ '::Pantry:PrivateNoteContent' | abpLocalization }}</label>
-            <textarea rows="3"
-                      class="form-control"
-                      formControlName="contenido"></textarea>
-            <div *ngIf="notaForm.get('contenido')?.invalid && notaForm.get('contenido')?.touched" class="text-danger small mt-1">
-              <div *ngIf="notaForm.get('contenido')?.hasError('required') || notaForm.get('contenido')?.hasError('soloEspacios')">
+            <textarea rows="3" class="form-control" formControlName="contenido"></textarea>
+            <div
+              *ngIf="notaForm.get('contenido')?.invalid && notaForm.get('contenido')?.touched"
+              class="text-danger small mt-1"
+            >
+              <div
+                *ngIf="
+                  notaForm.get('contenido')?.hasError('required') ||
+                  notaForm.get('contenido')?.hasError('soloEspacios')
+                "
+              >
                 {{ '::Pantry:Validation:Required' | abpLocalization }}
               </div>
               <div *ngIf="notaForm.get('contenido')?.hasError('maxlength')">
@@ -234,18 +315,33 @@
           </div>
         </div>
         <div class="modal-footer justify-content-between">
-          <button type="button"
-                  class="btn btn-outline-danger"
-                  (click)="deleteNota()"
-                  [disabled]="!tieneNotaExistente || isSavingNota || isLoadingNota">
+          <button
+            type="button"
+            class="btn btn-outline-danger"
+            (click)="deleteNota()"
+            [disabled]="!tieneNotaExistente || isSavingNota || isLoadingNota"
+          >
             {{ '::Pantry:DeleteNote' | abpLocalization }}
           </button>
           <div class="d-flex gap-2">
-            <button type="button" class="btn btn-secondary" (click)="closeNotaModal()" [disabled]="isSavingNota">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              (click)="closeNotaModal()"
+              [disabled]="isSavingNota"
+            >
               {{ '::Pantry:Cancel' | abpLocalization }}
             </button>
-            <button type="submit" class="btn btn-primary" [disabled]="notaForm.invalid || isSavingNota || isLoadingNota">
-              <span *ngIf="isSavingNota" class="spinner-border spinner-border-sm me-1" role="status"></span>
+            <button
+              type="submit"
+              class="btn btn-primary"
+              [disabled]="notaForm.invalid || isSavingNota || isLoadingNota"
+            >
+              <span
+                *ngIf="isSavingNota"
+                class="spinner-border spinner-border-sm me-1"
+                role="status"
+              ></span>
               {{ '::Pantry:Save' | abpLocalization }}
             </button>
           </div>
