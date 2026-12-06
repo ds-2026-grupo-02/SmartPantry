@@ -34,20 +34,17 @@ public class EvaluadorAdvertenciasAlimentarias : IEvaluadorAdvertenciasAlimentar
     public async Task<Dictionary<Guid, AdvertenciaAlimentariaDto>> EvaluarLoteAsync(
         IEnumerable<(Guid ProductoId, string? Ingredientes, string? Alergenos)> productos)
     {
-        var lista = productos.ToList();
+        var productosUnicos = productos.DistinctBy(p => p.ProductoId).ToList();
         var resultado = new Dictionary<Guid, AdvertenciaAlimentariaDto>();
-        if (lista.Count == 0)
+        if (productosUnicos.Count == 0)
         {
             return resultado;
         }
 
         var preferencia = await ObtenerPreferenciaActualAsync();
-        foreach (var (productoId, ingredientes, alergenos) in lista)
+        foreach (var (productoId, ingredientes, alergenos) in productosUnicos)
         {
-            if (!resultado.ContainsKey(productoId))
-            {
-                resultado[productoId] = EvaluarConPreferencia(ingredientes, alergenos, preferencia);
-            }
+            resultado[productoId] = EvaluarConPreferencia(ingredientes, alergenos, preferencia);
         }
 
         return resultado;
