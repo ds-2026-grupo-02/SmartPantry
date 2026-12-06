@@ -143,6 +143,9 @@ public class DespensaAppService : SmartPantryAppService, IDespensaAppService
             dto.NombreProductoEs = producto.NombreEs;
             dto.NombreProductoEn = producto.NombreEn;
             dto.CantidadProducto = producto.Cantidad;
+            dto.Advertencia = await _evaluadorAdvertencias.EvaluarAsync(
+                producto.Ingredientes,
+                producto.Alergenos);
         }
 
         dto.EstadoVencimiento = CalcularEstadoVencimiento(dto.FechaVencimiento);
