@@ -83,7 +83,7 @@
               </td>
 
               <td class="text-nowrap" [attr.data-label]="'::Pantry:ExpirationDate' | abpLocalization">
-                <div class="d-inline-flex align-items-center gap-2 flex-wrap justify-content-end">
+                <div class="d-inline-flex align-items-center gap-2 pantry-expiration-group">
                   <!-- Usamos 'UTC' en el pipe date para prevenir desfases de zona horaria con fechas ISO -->
                   <span *ngIf="row.fechaVencimiento" class="expiration-date-text">{{ row.fechaVencimiento | date:'dd/MM/yy':'UTC' }}</span>
                   <span *ngIf="!row.fechaVencimiento" class="text-muted expiration-date-text">{{ '::Pantry:WithoutDate' | abpLocalization }}</span>
@@ -115,7 +115,7 @@
               </td>
 
               <td class="text-end text-nowrap" [attr.data-label]="'::Pantry:Actions' | abpLocalization">
-                <div class="d-inline-flex align-items-center gap-1 flex-wrap justify-content-end">
+                <div class="d-inline-flex align-items-center gap-1 pantry-actions-group">
                   <ng-container *ngIf="!soloConsumidos">
                     <button class="btn btn-sm btn-primary" (click)="openEditModal(row)">
                       {{ '::Pantry:Edit' | abpLocalization }}

@@ -87,6 +87,28 @@ export function fechaValidaValidator(control: AbstractControl): ValidationErrors
         text-align: center;
       }
 
+      @media (min-width: 886px) and (max-width: 1024px) {
+        .pantry-table th,
+        .pantry-table td {
+          padding: 0.45rem 0.35rem;
+          font-size: 0.9rem;
+        }
+
+        .pantry-table .btn-sm {
+          padding: 0.2rem 0.45rem;
+          font-size: 0.8rem;
+        }
+
+        .expiration-date-text {
+          min-width: 62px;
+        }
+
+        .expiration-badge {
+          min-width: 104px;
+          padding: 0.28rem 0.45rem;
+        }
+      }
+
       @media (max-width: 885.98px) {
         .pantry-table thead {
           display: none;
@@ -104,18 +126,28 @@ export function fechaValidaValidator(control: AbstractControl): ValidationErrors
           border-radius: 0.5rem;
           padding: 0.75rem;
           margin-bottom: 0.75rem;
-          background-color: var(--bs-body-bg, #fff);
+          background-color: var(--bs-card-bg, #ffffff);
+          color: var(--bs-card-color, #212529);
         }
 
         .pantry-table td {
           display: flex;
+          flex-wrap: wrap;
           justify-content: space-between;
           align-items: center;
           gap: 0.5rem;
           padding: 0.35rem 0;
           border: 0;
+          background-color: transparent !important;
+          box-shadow: none !important;
           white-space: normal !important;
           text-align: right;
+        }
+
+        .pantry-expiration-group,
+        .pantry-actions-group {
+          flex-wrap: wrap;
+          justify-content: flex-end;
         }
 
         .pantry-table td::before {

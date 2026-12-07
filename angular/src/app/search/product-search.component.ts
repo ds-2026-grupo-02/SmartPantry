@@ -161,16 +161,29 @@ export class ProductSearchComponent implements OnDestroy {
     return Boolean(product.codigoBarras?.trim());
   }
 
+  getImageUrl(product: ExternalProductDto): string | null {
+    const url = product.imagenUrl?.trim();
+    return url ? url : null;
+  }
+
   private getImageKey(product: ExternalProductDto, index: number): string {
-    return `${product.codigoBarras || index}::${product.imagenUrl || ''}`;
+    const barcode = (product.codigoBarras ?? '').trim();
+    const url = this.getImageUrl(product) ?? '';
+    return `${index}::${barcode}::${url}`;
   }
 
   isImageLoading(product: ExternalProductDto, index: number): boolean {
-    return Boolean(product.imagenUrl) && !this.imageStates.has(this.getImageKey(product, index));
+    return (
+      Boolean(this.getImageUrl(product)) &&
+      !this.imageStates.has(this.getImageKey(product, index))
+    );
   }
 
   isImageError(product: ExternalProductDto, index: number): boolean {
-    return !product.imagenUrl || this.imageStates.get(this.getImageKey(product, index)) === 'error';
+    return (
+      !this.getImageUrl(product) ||
+      this.imageStates.get(this.getImageKey(product, index)) === 'error'
+    );
   }
 
   onImageLoad(product: ExternalProductDto, index: number): void {
