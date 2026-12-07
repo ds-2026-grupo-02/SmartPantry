@@ -171,4 +171,9 @@ Para comprobar la integración en funcionamiento:
 2. En el buscador de productos, consultar un código de barras real (por ejemplo, `3017620422003`) o realizar una búsqueda por texto (por ejemplo, `"nutella"`), verificando los datos nutricionales, ingredientes y alérgenos recuperados desde Open Food Facts.
 3. Con un usuario administrador (permiso `SmartPantry.Metricas.CatalogoExterno`), abrir `/admin/metrics` en el frontend o consultar `GET https://localhost:44374/api/app/metricas-catalogo-externo/resumen` en Swagger para verificar el registro de llamadas externas, la tasa de éxito y las métricas de latencia.
 
+## Documentación técnica (Wiki)
 
+Para consultar los diagramas UML, la arquitectura y las decisiones de diseño del equipo, ver la [Wiki del repositorio](https://github.com/ds-2026-grupo-02/SmartPantry/wiki):
+
+- [Modelo de dominio y decisiones de diseño](https://github.com/ds-2026-grupo-02/SmartPantry/wiki/Modelo-de-dominio)
+- [Arquitectura y despliegue](https://github.com/ds-2026-grupo-02/SmartPantry/wiki/Arquitectura-y-despliegue)
