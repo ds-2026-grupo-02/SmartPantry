@@ -5,7 +5,7 @@ Este repositorio corresponde al Trabajo Práctico Integrador de la asignatura De
 ## Integrantes
 
 - [Dacuez, Abril](https://github.com/AbrilDacuez)
-- [Díaz, Emmanuel,](https://github.com/emmanueldiaz707)
+- [Díaz, Emmanuel](https://github.com/emmanueldiaz707)
 - [Farabello, Luciana](https://github.com/farabelloLuciana)
 - [Rodríguez, Rodrigo](https://github.com/NTVG-Rodri)
 
@@ -17,7 +17,7 @@ El trabajo práctico final consiste en desarrollar una aplicación web que ayude
 
 ### Requisitos previos
 
-- Visual Studio 2022 o 2026 con Desarrollo de ASP.NET y web
+- .NET 10.0 SDK (o Visual Studio 2022 / 2026 con carga de trabajo de Desarrollo de ASP.NET y web)
 - Node.js 24.15.0 o superior
 - Yarn 1.22.x
 - SQL Server Developer o Express
@@ -34,11 +34,29 @@ La cadena de conexión base `ConnectionStrings:Default` está configurada en los
 
 ### Cadena de conexión estándar (Instancia Local)
 
-Por defecto, el proyecto utiliza la instancia local de SQL Server Express:
+Por defecto, ambos archivos `appsettings.json` están configurados con **SQL Server LocalDB**:
 
 ```
-Server=localhost\\SQLEXPRESS;Database=SmartPantry;Trusted_Connection=True;TrustServerCertificate=True;
+Server=(LocalDb)\MSSQLLocalDB;Database=SmartPantry;Trusted_Connection=True;TrustServerCertificate=true
 ```
+
+### Variables de configuración de Open Food Facts
+
+La integración con la API pública de Open Food Facts utiliza valores por defecto listos para funcionar (sin claves privadas) y puede personalizarse bajo la sección `"OpenFoodFacts"` en `src/SmartPantry.HttpApi.Host/appsettings.json` o mediante variables de entorno con prefijo `OpenFoodFacts__`:
+
+```json
+"OpenFoodFacts": {
+  "ProductApiBaseUrl": "https://world.openfoodfacts.org/api/v3/",
+  "SearchEndpointUrl": "https://search.openfoodfacts.org/search",
+  "TimeoutSeconds": 15,
+  "UserAgent": "SmartPantryUTN/1.0 (+https://github.com/ds-2026-grupo-02/SmartPantry)"
+}
+```
+
+- `ProductApiBaseUrl`: URL base de la API v3 utilizada para consultar productos por código de barras (`product/{barcode}`).
+- `SearchEndpointUrl`: Endpoint utilizado para la búsqueda paginada de productos por texto.
+- `TimeoutSeconds`: Tiempo máximo de espera (en segundos) por solicitud HTTP externa.
+- `UserAgent`: Cabecera `User-Agent` identificatoria requerida por las políticas de uso de Open Food Facts.
 
 ### Puesta en marcha
 
@@ -70,7 +88,7 @@ Iniciar el host de la API Web:
 dotnet run --project src/SmartPantry.HttpApi.Host/SmartPantry.HttpApi.Host.csproj
 ```
 
-URL de la API / Swagger UI: `https://localhost:44300`
+URL de la API: `https://localhost:44374` (Swagger UI: `https://localhost:44374/swagger`)
 
 #### 2. Frontend (Angular)
 
@@ -112,6 +130,15 @@ Ejecutar suite de pruebas unitarias e integración:
 dotnet test SmartPantry.slnx --configuration Release --no-build
 ```
 
+Ejecutar medición de cobertura sobre las pruebas unitarias (`SmartPantry.Domain` y `SmartPantry.Application`) utilizando `CodeCoverage.runsettings` (excluye ensamblados de prueba, DTOs, migraciones, código autogenerado y archivos de arranque):
+
+```
+dotnet test test/SmartPantry.Domain.Tests/SmartPantry.Domain.Tests.csproj --configuration Release --no-build --settings CodeCoverage.runsettings --collect:"Code Coverage;Format=Cobertura" --results-directory TestResults/Coverage
+dotnet test test/SmartPantry.Application.Tests/SmartPantry.Application.Tests.csproj --configuration Release --no-build --settings CodeCoverage.runsettings --collect:"Code Coverage;Format=Cobertura" --results-directory TestResults/Coverage
+```
+
+Los reportes `.cobertura.xml` generados en `TestResults/Coverage` permiten verificar el cálculo consolidado `100 × lines-covered / lines-valid` (umbral objetivo ≥ 70%).
+
 #### Frontend (Angular)
 
 Compilar el cliente Angular:
@@ -123,7 +150,7 @@ yarn build
 Ejecutar pruebas del cliente web:
 
 ```
-yarn test --watch=false --passWithNoTests
+yarn test --watch=false
 ```
 
 ### Estructura de la solución
@@ -134,14 +161,14 @@ Esta es una aplicación monolítica en capas que consta de las siguientes aplica
 - `SmartPantry.DbMigrator`: Una aplicación de consola que aplica las migraciones y realiza la carga inicial de datos (seeding). Es útil tanto en entornos de desarrollo como de producción.
 - `SmartPantry.HttpApi.Host`: Aplicación API en ASP.NET Core que se utiliza para exponer los servicios web/APIs a los clientes.
 
-## Consideraciones de Requerimientos Funcionales
+## Evidencia de integración externa (Open Food Facts)
 
-### RF-02 - Perfil de Usuario y Foto Opcional
-En la validación del flujo de perfil (`/account/manage`) provisto por el módulo base `Volo.Abp.Account`:
-- **Nombre visible y Correo Electrónico:** Están soportados de forma nativa. El usuario puede consultar y actualizar su `UserName`, `Name`, `Surname` y `Email`. Los cambios persisten correctamente en la base de datos a través de `ProfileAppService`.
-- **Carga de Foto de Perfil (Avatar):** La plantilla base de ABP Framework (versión Community / Open Source) no incluye de forma predeterminada la subida ni almacenamiento de imágenes de avatar en `IdentityUser` ni en el componente `@abp/ng.account`.
-- **Estrategia técnica para su implementación futura:**
-  1. **Backend:** Extender la entidad `IdentityUser` mediante el sistema de propiedades de módulo (`SmartPantryModuleExtensionConfigurator` / `ObjectExtensionManager`) o implementar el almacenamiento binario utilizando el módulo `BlobStoring` (`IBlobContainer<ProfilePictureContainer>`) para persistir la imagen o su URL.
-  2. **Frontend:** Reemplazar o extender el componente `ManageProfileComponent` de `@abp/ng.account` mediante el `ReplaceableComponentsService` de ABP para incorporar el campo de subida de archivos (`<input type="file" accept="image/*">`).
+La aplicación consulta en tiempo real el catálogo público de Open Food Facts a través de `OpenFoodFactsProductCatalogClient` (`IExternalProductCatalogClient`), normalizando los campos recibidos según los límites de dominio (`ProductoConsts`) y persistiendo una traza auditable de cada llamada HTTP en `RegistroLlamadaExterna` (`TipoOperacion`, `FechaHoraUtc`, `DuracionMs`, `Resultado` y `CodigoHttp`).
+
+Para comprobar la integración en funcionamiento:
+
+1. Iniciar el backend (`https://localhost:44374`) y el frontend (`http://localhost:4200`), e iniciar sesión en la aplicación web.
+2. En el buscador de productos, consultar un código de barras real (por ejemplo, `3017620422003`) o realizar una búsqueda por texto (por ejemplo, `"nutella"`), verificando los datos nutricionales, ingredientes y alérgenos recuperados desde Open Food Facts.
+3. Con un usuario administrador (permiso `SmartPantry.Metricas.CatalogoExterno`), abrir `/admin/metrics` en el frontend o consultar `GET https://localhost:44374/api/app/metricas-catalogo-externo/resumen` en Swagger para verificar el registro de llamadas externas, la tasa de éxito y las métricas de latencia.
 
 
