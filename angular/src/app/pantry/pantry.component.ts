@@ -104,11 +104,13 @@ export class PantryComponent implements OnInit {
       this.pendienteCargarAlertas = false;
       const items = this.itemsPendientesAlerta;
       this.itemsPendientesAlerta = undefined;
-      if (items !== undefined) {
-        comp.loadAlertas(items);
-      } else {
-        comp.loadAlertas();
-      }
+      queueMicrotask(() => {
+        if (items !== undefined) {
+          comp.loadAlertas(items);
+        } else {
+          comp.loadAlertas();
+        }
+      });
     }
   }
   get alertsComponent(): AlertsComponent | undefined {

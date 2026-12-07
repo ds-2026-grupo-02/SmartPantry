@@ -212,6 +212,8 @@ public class DespensaAppService_Tests
         resultado.Items[0].Id.ShouldBe(consumido.Id);
         resultado.Items[0].EsConsumido.ShouldBeTrue();
         resultado.Items[0].NombreProductoEs.ShouldBe("Leche");
+        await _evaluador.DidNotReceive().EvaluarLoteAsync(
+            Arg.Any<IEnumerable<(Guid ProductoId, string? Ingredientes, string? Alergenos)>>());
     }
 
     [Fact]
@@ -504,14 +506,18 @@ public class DespensaAppService_Tests
 
         var service = CrearServicio();
 
-        // Al mover la fecha fuera del umbral (+15 días), debe desactivar la advertencia inmediatamente
-        await service.UpdateAsync(item.Id, new UpdateDespensaDto { FechaVencimiento = _hoy.AddDays(15) });
+        // Al mover la fecha fuera del umbral (+15 días), debe desactivar la advertencia inmediatamente y mantener Advertencia en el DTO
+        var resFuera = await service.UpdateAsync(item.Id, new UpdateDespensaDto { FechaVencimiento = _hoy.AddDays(15) });
         advertencia.EsActiva.ShouldBeFalse();
+        resFuera.Advertencia.ShouldNotBeNull();
+        resFuera.Advertencia!.DebeMostrarAlerta.ShouldBeTrue();
 
-        // Al volverla dentro del umbral (+2 días), debe reactivarla con la nueva fecha
+        // Al volverla dentro del umbral (+2 días), debe reactivarla con la nueva fecha y mantener Advertencia en el DTO
         var nuevaFecha = _hoy.AddDays(2);
-        await service.UpdateAsync(item.Id, new UpdateDespensaDto { FechaVencimiento = nuevaFecha });
+        var resDentro = await service.UpdateAsync(item.Id, new UpdateDespensaDto { FechaVencimiento = nuevaFecha });
         advertencia.EsActiva.ShouldBeTrue();
         advertencia.FechaVencimiento.ShouldBe(nuevaFecha);
+        resDentro.Advertencia.ShouldNotBeNull();
+        resDentro.Advertencia!.DebeMostrarAlerta.ShouldBeTrue();
     }
 }
