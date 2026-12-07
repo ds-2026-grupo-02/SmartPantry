@@ -18,7 +18,7 @@ import { LocalizationPipe } from '@abp/ng.core';
             <span>{{ '::MedicalDisclaimer' | abpLocalization }}</span>
           </div>
         </div>
-        <div class="lpx-footbar-copyright text-center text-md-end small">
+        <div class="lpx-footbar-copyright text-center text-md-end small flex-shrink-0">
           <span>{{ currentYear }} © </span>
           <strong>SmartPantry</strong>
         </div>
@@ -31,6 +31,12 @@ import { LocalizationPipe } from '@abp/ng.core';
         font-size: 0.825rem;
         line-height: 1.4;
         opacity: 0.85;
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .lpx-footbar-copyright {
+        white-space: nowrap;
+        flex: 0 0 auto;
       }
       .disclaimer-item {
         display: inline-block;
@@ -40,7 +46,26 @@ import { LocalizationPipe } from '@abp/ng.core';
         margin: 0 0.5rem;
         opacity: 0.6;
       }
+      @media (max-width: 1059.98px) {
+        .lpx-footbar {
+          flex-direction: column !important;
+          align-items: center !important;
+          text-align: center;
+          gap: 0.35rem !important;
+        }
+        .smart-pantry-disclaimers,
+        .lpx-footbar-copyright {
+          text-align: center !important;
+          width: 100%;
+        }
+      }
       @media (max-width: 767.98px) {
+        .lpx-footbar {
+          border-radius: 0 !important;
+          border-left: 0 !important;
+          border-right: 0 !important;
+          padding: 0.75rem 1rem !important;
+        }
         .disclaimer-item {
           display: block;
         }
