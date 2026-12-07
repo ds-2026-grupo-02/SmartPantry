@@ -451,4 +451,30 @@ describe('ProductSearchComponent', () => {
     expect(brokenCard.querySelector('[data-testid="image-loading-spinner"]')).toBeNull();
     expect(brokenCard.querySelector('[data-testid="image-fallback-icon"]')).not.toBeNull();
   });
+
+  it('debería tratar imagenUrl con solo espacios como ausencia de imagen sin renderizar <img>', () => {
+    productoServiceMock.searchByText.mockReturnValue(
+      of({
+        items: [
+          {
+            nombreEs: 'Imagen espacios',
+            codigoBarras: '44444444',
+            imagenUrl: '   ',
+          },
+        ],
+        totalResultados: 1,
+        pagina: 1,
+        totalPaginas: 1,
+      })
+    );
+
+    component.form.patchValue({ text: 'agua' });
+    component.onSubmit();
+    fixture.detectChanges();
+
+    const card = fixture.nativeElement.querySelector('[data-testid="result-card"]');
+    expect(card.querySelector('img')).toBeNull();
+    expect(card.querySelector('[data-testid="image-loading-spinner"]')).toBeNull();
+    expect(card.querySelector('[data-testid="image-fallback-icon"]')).not.toBeNull();
+  });
 });

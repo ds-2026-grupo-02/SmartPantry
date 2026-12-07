@@ -46,7 +46,7 @@ import { LocalizationPipe } from '@abp/ng.core';
         margin: 0 0.5rem;
         opacity: 0.6;
       }
-      @media (max-width: 1059.98px) {
+      @media (max-width: 1079.98px) {
         .lpx-footbar {
           flex-direction: column !important;
           align-items: center !important;
