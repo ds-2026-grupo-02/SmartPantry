@@ -52,6 +52,7 @@ export class ProductSearchComponent implements OnDestroy {
 
   private lastSearchedText = '';
   private searchSub?: Subscription;
+  private readonly imageStates = new Map<string, 'loaded' | 'error'>();
 
   form: FormGroup = this.fb.group({
     barcode: [''],
@@ -82,6 +83,7 @@ export class ProductSearchComponent implements OnDestroy {
     this.totalPaginas = 0;
     this.lastExecutedSearch = null;
     this.lastSearchedText = '';
+    this.imageStates.clear();
 
     const barcodeCtrl = this.form.controls['barcode'];
     const textCtrl = this.form.controls['text'];
@@ -140,6 +142,7 @@ export class ProductSearchComponent implements OnDestroy {
     this.state = 'idle';
     this.lastExecutedSearch = null;
     this.lastSearchedText = '';
+    this.imageStates.clear();
   }
 
   goToPage(page: number): void {
@@ -156,6 +159,26 @@ export class ProductSearchComponent implements OnDestroy {
 
   hasBarcode(product: ExternalProductDto): boolean {
     return Boolean(product.codigoBarras?.trim());
+  }
+
+  private getImageKey(product: ExternalProductDto, index: number): string {
+    return `${product.codigoBarras || index}::${product.imagenUrl || ''}`;
+  }
+
+  isImageLoading(product: ExternalProductDto, index: number): boolean {
+    return Boolean(product.imagenUrl) && !this.imageStates.has(this.getImageKey(product, index));
+  }
+
+  isImageError(product: ExternalProductDto, index: number): boolean {
+    return !product.imagenUrl || this.imageStates.get(this.getImageKey(product, index)) === 'error';
+  }
+
+  onImageLoad(product: ExternalProductDto, index: number): void {
+    this.imageStates.set(this.getImageKey(product, index), 'loaded');
+  }
+
+  onImageError(product: ExternalProductDto, index: number): void {
+    this.imageStates.set(this.getImageKey(product, index), 'error');
   }
 
   viewProductDetail(product: ExternalProductDto): void {
@@ -214,6 +237,7 @@ export class ProductSearchComponent implements OnDestroy {
     this.lastExecutedSearch = () => this.executeBarcodeSearch(barcode);
     this.state = 'loading';
     this.errorMessage = null;
+    this.imageStates.clear();
 
     this.searchSub = this.productoService
       .searchByBarcode({ codigoBarras: barcode }, { skipHandleError: true })
@@ -246,6 +270,7 @@ export class ProductSearchComponent implements OnDestroy {
     this.lastExecutedSearch = () => this.executeTextSearch(texto, pagina);
     this.state = 'loading';
     this.errorMessage = null;
+    this.imageStates.clear();
 
     const currentLang = (this.localizationService.currentLang || '').toLowerCase();
     const idiomas = currentLang.startsWith('en') ? ['en', 'es'] : ['es', 'en'];
