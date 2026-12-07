@@ -50,6 +50,40 @@
       pointer-events: none !important;
     }
 
+    /* Evita que submenús abiertos se superpongan dentro de los 72px cuando la barra está contraída */
+    #lpx-wrapper .lpx-sidebar-container:not(:hover) .lpx-inner-menu {
+      display: none !important;
+    }
+
+    /* Evita superposición entre textos largos (ej. Gestión de identidades) y el ícono desplegable */
+    #lpx-wrapper .lpx-sidebar-container .lpx-nav-menu .lpx-menu-item-link {
+      align-items: center !important;
+      padding-right: 40px !important;
+    }
+
+    #lpx-wrapper .lpx-sidebar-container .lpx-nav-menu .lpx-menu-item-link .lpx-menu-item-text {
+      flex: 1 1 auto !important;
+      min-width: 0 !important;
+      width: auto !important;
+    }
+
+    #lpx-wrapper .lpx-sidebar-container .lpx-nav-menu .lpx-menu-item-link .dd-icon {
+      right: 14px !important;
+      width: 20px !important;
+    }
+
+    #lpx-wrapper .lpx-sidebar-container .lpx-nav-menu .lpx-inner-menu-item .lpx-menu-item-link {
+      padding-left: 42px !important;
+    }
+
+    #lpx-wrapper .lpx-sidebar-container .lpx-nav-menu .lpx-inner-menu .lpx-inner-menu .lpx-menu-item-link {
+      padding-left: 58px !important;
+    }
+
+    #lpx-wrapper .lpx-sidebar-container .lpx-nav-menu .lpx-inner-menu .lpx-inner-menu .lpx-inner-menu .lpx-menu-item-link {
+      padding-left: 74px !important;
+    }
+
     /* En hover: despliega sidebar a 260px y corre el contenido y el footer a la derecha */
     #lpx-wrapper .lpx-sidebar-container:hover,
     #lpx-wrapper .lpx-sidebar-container:hover .lpx-logo-container,
@@ -93,4 +127,80 @@
 /* Ocultar el componente nativo de LeptonX que muestra el botón duplicado de iniciar sesión */
 abp-navigate-to-login {
   display: none !important;
+}
+
+/* Tablet / pantallas intermedias: alinear footer con la barra lateral contraída */
+@media (min-width: 768px) and (max-width: 991.98px) {
+  #lpx-wrapper .lpx-footbar-container {
+    left: 72px !important;
+    right: 0 !important;
+    width: calc(100% - 72px) !important;
+  }
+}
+
+/* Mobile (< 768px): evitar que el footer fijo tape contenido o se rompa sobre la barra inferior */
+@media (max-width: 767.98px) {
+  #lpx-wrapper .lpx-content-container {
+    padding-bottom: 72px !important;
+  }
+
+  #lpx-wrapper .lpx-footbar-container {
+    position: static !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: auto !important;
+    width: 100% !important;
+  }
+}
+
+/* Pantalla de permisos (< 940px): evita desbordes horizontales y columnas comprimidas */
+@media (max-width: 939.98px) {
+  abp-permission-management .modal-dialog.modal-lg {
+    max-width: calc(100vw - 1.5rem) !important;
+    margin: 0.75rem auto !important;
+  }
+
+  abp-permission-management .modal-body > .row {
+    flex-wrap: wrap !important;
+    gap: 0.5rem;
+  }
+
+  abp-permission-management .modal-body > .row > .col {
+    flex: 1 1 220px !important;
+    min-width: 0 !important;
+  }
+
+  abp-permission-management .modal-body > .row > .col-auto {
+    flex: 1 1 100% !important;
+  }
+
+  abp-permission-management fieldset {
+    padding: 0.75rem !important;
+  }
+
+  abp-permission-management fieldset > .row > .col-md-4,
+  abp-permission-management fieldset > .row > .col-md-8 {
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  abp-permission-management .lpx-scroll-pills-container.scroll-in-modal {
+    max-height: 180px !important;
+    margin-bottom: 0.75rem;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+
+  abp-permission-management .col-md-8.scroll-in-modal {
+    max-height: 45vh !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+
+  abp-permission-management .nav-link,
+  abp-permission-management .form-check-label {
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
 }
