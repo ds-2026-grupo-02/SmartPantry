@@ -69,6 +69,7 @@ describe('HomeComponent', () => {
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
+    expect(text).not.toContain('::Home:QuickAccessTitle');
     expect(text).not.toContain('::Home:SearchTitle');
     expect(text).not.toContain('::Home:PantryTitle');
     expect(text).not.toContain('::Home:PreferencesTitle');
