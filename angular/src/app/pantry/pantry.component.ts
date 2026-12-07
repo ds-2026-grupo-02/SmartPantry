@@ -86,6 +86,73 @@ export function fechaValidaValidator(control: AbstractControl): ValidationErrors
         font-weight: 600;
         text-align: center;
       }
+
+      @media (max-width: 885.98px) {
+        .pantry-table thead {
+          display: none;
+        }
+
+        .pantry-table,
+        .pantry-table tbody,
+        .pantry-table tr {
+          display: block;
+          width: 100%;
+        }
+
+        .pantry-table tr {
+          border: 1px solid var(--bs-border-color, #dee2e6);
+          border-radius: 0.5rem;
+          padding: 0.75rem;
+          margin-bottom: 0.75rem;
+          background-color: var(--bs-body-bg, #fff);
+        }
+
+        .pantry-table td {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 0.5rem;
+          padding: 0.35rem 0;
+          border: 0;
+          white-space: normal !important;
+          text-align: right;
+        }
+
+        .pantry-table td::before {
+          content: attr(data-label);
+          font-weight: 600;
+          font-size: 0.85rem;
+          color: var(--bs-secondary-color, #6c757d);
+          text-align: left;
+          flex-shrink: 0;
+        }
+
+        .pantry-table td:first-child {
+          font-size: 1rem;
+          padding-top: 0;
+          padding-bottom: 0.5rem;
+          margin-bottom: 0.25rem;
+          border-bottom: 1px solid var(--bs-border-color-translucent, rgba(0, 0, 0, 0.08));
+          text-align: left;
+        }
+
+        .pantry-table td:first-child::before {
+          display: none;
+        }
+
+        .pantry-table td:last-child {
+          justify-content: flex-end;
+          flex-wrap: wrap;
+          padding-top: 0.5rem;
+          padding-bottom: 0;
+          margin-top: 0.25rem;
+          border-top: 1px solid var(--bs-border-color-translucent, rgba(0, 0, 0, 0.08));
+        }
+
+        .pantry-table td:last-child::before {
+          display: none;
+        }
+      }
     `,
   ],
 })
