@@ -21,7 +21,7 @@
       class="row g-3 align-items-end mb-3"
       data-testid="filtros"
     >
-      <div class="col-12 col-md-3">
+      <div class="col-12 col-sm-6 col-xl-3">
         <label for="metricsDesde" class="form-label fw-semibold">{{
           '::Metrics:Filters:From' | abpLocalization
         }}</label>
@@ -34,7 +34,7 @@
         />
       </div>
 
-      <div class="col-12 col-md-3">
+      <div class="col-12 col-sm-6 col-xl-3">
         <label for="metricsHasta" class="form-label fw-semibold">{{
           '::Metrics:Filters:To' | abpLocalization
         }}</label>
@@ -47,7 +47,7 @@
         />
       </div>
 
-      <div class="col-12 col-md-3">
+      <div class="col-12 col-sm-6 col-xl-3">
         <label for="metricsOperacion" class="form-label fw-semibold">{{
           '::Metrics:Filters:Operation' | abpLocalization
         }}</label>
@@ -64,7 +64,7 @@
         </select>
       </div>
 
-      <div class="col-12 col-md-3 d-flex flex-wrap gap-2">
+      <div class="col-12 col-sm-6 col-xl-3 d-flex flex-wrap gap-2">
         <button
           type="submit"
           class="btn btn-primary"
@@ -157,7 +157,7 @@
       </p>
 
       <div class="row g-3 mb-3" data-testid="tarjetas">
-        <div class="col-6 col-lg-3" *ngFor="let tarjeta of tarjetas">
+        <div class="col-12 col-sm-6 col-md-4 col-lg-3" *ngFor="let tarjeta of tarjetas">
           <div
             class="card h-100 border-0"
             [ngClass]="'bg-' + tarjeta.estilo + '-subtle text-' + tarjeta.estilo + '-emphasis'"
@@ -198,7 +198,7 @@
       <h5 class="fw-bold mb-2">{{ '::Metrics:ByOperation' | abpLocalization }}</h5>
       <div class="table-responsive mb-4">
         <table
-          class="table table-sm table-striped align-middle mb-0"
+          class="table table-sm table-striped align-middle mb-0 metrics-table"
           data-testid="tabla-operaciones"
         >
           <thead>
@@ -219,14 +219,14 @@
           </thead>
           <tbody>
             <tr *ngFor="let op of metricas.porOperacion" data-testid="fila-operacion">
-              <td>{{ etiquetaOperacion(op.tipoOperacion) }}</td>
-              <td class="text-end">{{ op.totalLlamadas | number }}</td>
-              <td class="text-end">{{ op.exitosas | number }}</td>
-              <td class="text-end">{{ op.noEncontradas | number }}</td>
-              <td class="text-end">{{ op.fallidas | number }}</td>
-              <td class="text-end">{{ op.porcentajeExito | number: '1.0-2' }}%</td>
-              <td class="text-end">{{ op.porcentajeError | number: '1.0-2' }}%</td>
-              <td class="text-end">{{ op.latenciaPromedioMs | number: '1.0-2' }}</td>
+              <td [attr.data-label]="'::Metrics:Col:Operation' | abpLocalization">{{ etiquetaOperacion(op.tipoOperacion) }}</td>
+              <td class="text-end" [attr.data-label]="'::Metrics:Col:Total' | abpLocalization">{{ op.totalLlamadas | number }}</td>
+              <td class="text-end" [attr.data-label]="'::Metrics:Col:Success' | abpLocalization">{{ op.exitosas | number }}</td>
+              <td class="text-end" [attr.data-label]="'::Metrics:Col:NotFound' | abpLocalization">{{ op.noEncontradas | number }}</td>
+              <td class="text-end" [attr.data-label]="'::Metrics:Col:Failed' | abpLocalization">{{ op.fallidas | number }}</td>
+              <td class="text-end" [attr.data-label]="'::Metrics:Col:SuccessRate' | abpLocalization">{{ op.porcentajeExito | number: '1.0-2' }}%</td>
+              <td class="text-end" [attr.data-label]="'::Metrics:Col:ErrorRate' | abpLocalization">{{ op.porcentajeError | number: '1.0-2' }}%</td>
+              <td class="text-end" [attr.data-label]="'::Metrics:Col:AvgMs' | abpLocalization">{{ op.latenciaPromedioMs | number: '1.0-2' }}</td>
             </tr>
           </tbody>
         </table>
@@ -234,7 +234,7 @@
 
       <h5 class="fw-bold mb-2">{{ '::Metrics:ByDay' | abpLocalization }}</h5>
       <div class="table-responsive">
-        <table class="table table-sm table-striped align-middle mb-0" data-testid="tabla-dias">
+        <table class="table table-sm table-striped align-middle mb-0 metrics-table" data-testid="tabla-dias">
           <thead>
             <tr>
               <th scope="col">{{ '::Metrics:Col:Date' | abpLocalization }}</th>
@@ -246,11 +246,11 @@
           </thead>
           <tbody>
             <tr *ngFor="let dia of metricas.serieDiaria" data-testid="fila-dia">
-              <td>{{ dia.fechaUtc | date: 'dd/MM/yyyy' : 'UTC' }}</td>
-              <td class="text-end">{{ dia.totalLlamadas | number }}</td>
-              <td class="text-end">{{ dia.exitosas | number }}</td>
-              <td class="text-end">{{ dia.fallidas | number }}</td>
-              <td class="text-end">{{ dia.latenciaPromedioMs | number: '1.0-2' }}</td>
+              <td [attr.data-label]="'::Metrics:Col:Date' | abpLocalization">{{ dia.fechaUtc | date: 'dd/MM/yyyy' : 'UTC' }}</td>
+              <td class="text-end" [attr.data-label]="'::Metrics:Col:Total' | abpLocalization">{{ dia.totalLlamadas | number }}</td>
+              <td class="text-end" [attr.data-label]="'::Metrics:Col:Success' | abpLocalization">{{ dia.exitosas | number }}</td>
+              <td class="text-end" [attr.data-label]="'::Metrics:Col:Failed' | abpLocalization">{{ dia.fallidas | number }}</td>
+              <td class="text-end" [attr.data-label]="'::Metrics:Col:AvgMs' | abpLocalization">{{ dia.latenciaPromedioMs | number: '1.0-2' }}</td>
             </tr>
           </tbody>
         </table>
