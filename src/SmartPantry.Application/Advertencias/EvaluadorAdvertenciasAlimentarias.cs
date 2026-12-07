@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using SmartPantry.Preferencias;
@@ -26,15 +27,46 @@ public class EvaluadorAdvertenciasAlimentarias : IEvaluadorAdvertenciasAlimentar
 
     public async Task<AdvertenciaAlimentariaDto> EvaluarAsync(string? ingredientes, string? alergenos)
     {
-        // El usuario sale siempre de la sesión: nunca se recibe desde el cliente.
-        PreferenciaUsuario? preferencia = null;
+        var preferencia = await ObtenerPreferenciaActualAsync();
+        return EvaluarConPreferencia(ingredientes, alergenos, preferencia);
+    }
 
-        if (_currentUser.Id.HasValue)
+    public async Task<Dictionary<Guid, AdvertenciaAlimentariaDto>> EvaluarLoteAsync(
+        IEnumerable<(Guid ProductoId, string? Ingredientes, string? Alergenos)> productos)
+    {
+        var productosUnicos = productos.DistinctBy(p => p.ProductoId).ToList();
+        var resultado = new Dictionary<Guid, AdvertenciaAlimentariaDto>();
+        if (productosUnicos.Count == 0)
         {
-            var usuarioId = _currentUser.Id.Value;
-            preferencia = await _preferenciaRepository.FirstOrDefaultAsync(p => p.UsuarioId == usuarioId);
+            return resultado;
         }
 
+        var preferencia = await ObtenerPreferenciaActualAsync();
+        foreach (var (productoId, ingredientes, alergenos) in productosUnicos)
+        {
+            resultado[productoId] = EvaluarConPreferencia(ingredientes, alergenos, preferencia);
+        }
+
+        return resultado;
+    }
+
+    private async Task<PreferenciaUsuario?> ObtenerPreferenciaActualAsync()
+    {
+        // El usuario sale siempre de la sesión: nunca se recibe desde el cliente.
+        if (!_currentUser.Id.HasValue)
+        {
+            return null;
+        }
+
+        var usuarioId = _currentUser.Id.Value;
+        return await _preferenciaRepository.FirstOrDefaultAsync(p => p.UsuarioId == usuarioId);
+    }
+
+    private AdvertenciaAlimentariaDto EvaluarConPreferencia(
+        string? ingredientes,
+        string? alergenos,
+        PreferenciaUsuario? preferencia)
+    {
         var resultado = _validador.Evaluar(
             new DatosAlimentariosProducto(ingredientes, alergenos),
             preferencia);

@@ -1,21 +1,18 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { LocalizationModule, LocalizationService } from '@abp/ng.core';
 import { ToasterService } from '@abp/ng.theme.shared';
-import { forkJoin, of } from 'rxjs';
+import { Subscription, forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { DespensaService } from '../proxy/despensa/despensa.service';
 import { DespensaDto } from '../proxy/despensa/models';
 import { EstadoVencimiento } from '../proxy/despensa/estado-vencimiento.enum';
 import { AdvertenciaVencimientoService } from '../proxy/advertencias/advertencia-vencimiento.service';
 import { AdvertenciaVencimientoDto } from '../proxy/advertencias/models';
-import { PreferenciaService } from '../proxy/preferencias/preferencia.service';
-import { PreferenciaDto } from '../proxy/preferencias/models';
-import { ProductoService } from '../proxy/productos/producto.service';
-import { ProductoDto } from '../proxy/productos/models';
 import { AlertaCompatibilidadService } from '../proxy/advertencias/alerta-compatibilidad.service';
 import { DescartarAlertaCompatibilidadInput } from '../proxy/advertencias/models';
+import { TipoDatoAlimentario } from '../proxy/advertencias/tipo-dato-alimentario.enum';
 
 export interface AlertaCompatibilidad {
   id: string;
@@ -31,8 +28,10 @@ export interface AlertaCompatibilidad {
   imports: [CommonModule, RouterModule, LocalizationModule],
   templateUrl: './alerts.component.html',
 })
-export class AlertsComponent implements OnInit {
+export class AlertsComponent implements OnInit, OnDestroy {
   readonly EstadoVencimiento = EstadoVencimiento;
+
+  @Input() autoLoad = true;
 
   alertasActivas: AdvertenciaVencimientoDto[] = [];
   alertasCompatibilidad: AlertaCompatibilidad[] = [];
@@ -43,20 +42,25 @@ export class AlertsComponent implements OnInit {
   private productoIdsItemsActivos = new Map<string, string>();
   private alertasCompatibilidadDescartadas = new Set<string>();
   private descartandoClaves = new Set<string>();
+  private loadAlertasSub?: Subscription;
 
   constructor(
     private despensaService: DespensaService,
-    private productoService: ProductoService,
     private advertenciaService: AdvertenciaVencimientoService,
-    private preferenciaService: PreferenciaService,
     private toaster: ToasterService,
     private localizationService: LocalizationService,
     private alertaCompatibilidadService: AlertaCompatibilidadService,
-    private cdr: ChangeDetectorRef
-  ) { }
+    private cdr: ChangeDetectorRef,
+  ) {}
 
   ngOnInit(): void {
-    this.loadAlertas();
+    if (this.autoLoad) {
+      this.loadAlertas();
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.loadAlertasSub?.unsubscribe();
   }
 
   private normalizarClave(clave?: string | null): string {
@@ -68,7 +72,10 @@ export class AlertsComponent implements OnInit {
     return Boolean(clave) && this.descartandoClaves.has(clave);
   }
 
-  getNombreProducto(item: { nombreProductoEs?: string | null; nombreProductoEn?: string | null }): string | null {
+  getNombreProducto(item: {
+    nombreProductoEs?: string | null;
+    nombreProductoEn?: string | null;
+  }): string | null {
     const lang = (this.localizationService.currentLang || '').toLowerCase();
     if (lang.startsWith('en')) {
       return item.nombreProductoEn || item.nombreProductoEs || null;
@@ -81,7 +88,6 @@ export class AlertsComponent implements OnInit {
       const desdeActivos = this.nombresItemsActivos.get(itemDespensaId);
       if (desdeActivos) return desdeActivos;
     }
-
     return this.localizationService.instant('::Pantry:WithoutName');
   }
 
@@ -90,7 +96,6 @@ export class AlertsComponent implements OnInit {
     if (desdeDto) {
       return desdeDto;
     }
-
     return this.getNombreProductoPorId(alerta.itemDespensaId);
   }
 
@@ -131,80 +136,36 @@ export class AlertsComponent implements OnInit {
     }
   }
 
-  loadAlertas() {
+  loadAlertas(itemsActivosPreCargados?: DespensaDto[]) {
+    this.loadAlertasSub?.unsubscribe();
     this.isLoadingAlertas = true;
     this.hasErrorAlertas = false;
 
-    forkJoin({
+    const activos$ = itemsActivosPreCargados
+      ? of({ items: itemsActivosPreCargados, totalCount: itemsActivosPreCargados.length })
+      : this.despensaService
+          .getList({ soloConsumidos: false, maxResultCount: 1000 }, { skipHandleError: true })
+          .pipe(catchError(() => of({ items: [] as DespensaDto[], totalCount: 0 })));
+
+    this.loadAlertasSub = forkJoin({
       vencimientos: this.advertenciaService.getActivas({ skipHandleError: true }),
-      preferencias: this.preferenciaService.get({ skipHandleError: true }).pipe(
-        catchError(() => of(null as PreferenciaDto | null))
-      ),
-      activos: this.despensaService
-        .getList({ soloConsumidos: false, maxResultCount: 1000 }, { skipHandleError: true })
-        .pipe(catchError(() => of({ items: [] as DespensaDto[], totalCount: 0 }))),
+      activos: activos$,
       clavesDescartadas: this.alertaCompatibilidadService
         .getClavesDescartadas({ skipHandleError: true })
         .pipe(catchError(() => of(null as { items?: string[] } | null))),
     }).subscribe({
-      next: ({ vencimientos, preferencias, activos, clavesDescartadas }) => {
+      next: ({ vencimientos, activos, clavesDescartadas }) => {
         if (clavesDescartadas?.items) {
           this.alertasCompatibilidadDescartadas = new Set<string>(
-            clavesDescartadas.items
-              .map(c => this.normalizarClave(c))
-              .filter(Boolean)
+            clavesDescartadas.items.map(c => this.normalizarClave(c)).filter(Boolean),
           );
         }
-
         const itemsActivos = activos.items ?? [];
         this.registrarNombresActivos(itemsActivos);
         this.alertasActivas = vencimientos.items ?? [];
-
-        const productoIds = Array.from(
-          new Set(itemsActivos.map(i => i.productoId).filter((id): id is string => Boolean(id)))
-        );
-
-        if (productoIds.length === 0) {
-          this.alertasCompatibilidad = this.calcularAlertasCompatibilidad(
-            preferencias,
-            itemsActivos,
-            new Map<string, ProductoDto>()
-          );
-          this.isLoadingAlertas = false;
-          this.cdr.detectChanges();
-          return;
-        }
-
-        const productosCalls = productoIds.reduce<Record<string, ReturnType<ProductoService['get']>>>(
-          (acc, id) => {
-            acc[id] = this.productoService
-              .get(id, { skipHandleError: true })
-              .pipe(catchError(() => of(null as unknown as ProductoDto)));
-            return acc;
-          },
-          {}
-        );
-
-        forkJoin(productosCalls).subscribe({
-          next: (productosMapObj) => {
-            const productosMap = new Map<string, ProductoDto>();
-            for (const [id, prod] of Object.entries(productosMapObj)) {
-              if (prod) productosMap.set(id, prod);
-            }
-            this.alertasCompatibilidad = this.calcularAlertasCompatibilidad(
-              preferencias,
-              itemsActivos,
-              productosMap
-            );
-            this.isLoadingAlertas = false;
-            this.cdr.detectChanges();
-          },
-          error: () => {
-            this.alertasCompatibilidad = [];
-            this.isLoadingAlertas = false;
-            this.cdr.detectChanges();
-          },
-        });
+        this.alertasCompatibilidad = this.construirAlertasCompatibilidad(itemsActivos);
+        this.isLoadingAlertas = false;
+        this.cdr.detectChanges();
       },
       error: () => {
         this.isLoadingAlertas = false;
@@ -215,78 +176,47 @@ export class AlertsComponent implements OnInit {
     });
   }
 
-  private textoDesdeCampo(valor: unknown): string {
-    if (Array.isArray(valor)) {
-      return valor.map(v => String(v ?? '')).join(' ').toLowerCase();
+  private normalizarTipoDatoAlimentario(
+    tipo?: TipoDatoAlimentario | string | number | null,
+  ): 'alergeno' | 'ingrediente' {
+    if (tipo === TipoDatoAlimentario.Alergeno) {
+      return 'alergeno';
     }
-    if (typeof valor === 'string') {
-      return valor.toLowerCase();
+    if (typeof tipo === 'string' && tipo.toLowerCase().includes('alerg')) {
+      return 'alergeno';
     }
-    return '';
+    return 'ingrediente';
   }
 
-  private calcularAlertasCompatibilidad(
-    preferencia: PreferenciaDto | null,
-    itemsActivos: DespensaDto[],
-    productosMap: Map<string, ProductoDto>
-  ): AlertaCompatibilidad[] {
-    if (!preferencia || preferencia.mostrarAlertas === false) {
-      return [];
-    }
-
-    const alergenos = (preferencia.alergenos ?? []).map(a => a.trim()).filter(Boolean);
-    const ingredientes = (preferencia.ingredientes ?? []).map(i => i.trim()).filter(Boolean);
-
-    if (alergenos.length === 0 && ingredientes.length === 0) {
-      return [];
-    }
-
+  private construirAlertasCompatibilidad(itemsActivos: DespensaDto[]): AlertaCompatibilidad[] {
     const resultado: AlertaCompatibilidad[] = [];
+    const vistos = new Set<string>();
 
     for (const item of itemsActivos) {
-      if (!item.id) continue;
-      const nombre = this.getNombreProducto(item) || this.localizationService.instant('::Pantry:WithoutName');
-      const producto = item.productoId ? productosMap.get(item.productoId) : undefined;
-
-      const alergenosProducto = this.textoDesdeCampo(producto?.alergenos);
-      const ingredientesProducto = this.textoDesdeCampo(producto?.ingredientes);
-      const nombresProducto = [item.nombreProductoEs ?? '', item.nombreProductoEn ?? '']
-        .join(' ')
-        .toLowerCase();
-
-      const textoAlergenos = `${alergenosProducto} ${ingredientesProducto} ${nombresProducto}`;
-      const textoIngredientes = `${ingredientesProducto} ${nombresProducto}`;
-
-      for (const alergeno of alergenos) {
-        const alergenoNorm = this.normalizarClave(alergeno);
-        const idAlerta = this.normalizarClave(`compat-alergeno-${item.id}-${alergenoNorm}`);
-        if (this.alertasCompatibilidadDescartadas.has(idAlerta)) continue;
-
-        if (textoAlergenos.includes(alergenoNorm)) {
-          resultado.push({
-            id: idAlerta,
-            itemDespensaId: item.id,
-            nombreProducto: nombre,
-            tipo: 'alergeno',
-            coincidencia: alergeno,
-          });
-        }
+      if (!item.id || !item.advertencia?.debeMostrarAlerta) {
+        continue;
       }
+      const nombre =
+        this.getNombreProducto(item) || this.localizationService.instant('::Pantry:WithoutName');
 
-      for (const ingrediente of ingredientes) {
-        const ingredienteNorm = this.normalizarClave(ingrediente);
-        const idAlerta = this.normalizarClave(`compat-ingrediente-${item.id}-${ingredienteNorm}`);
-        if (this.alertasCompatibilidadDescartadas.has(idAlerta)) continue;
-
-        if (textoIngredientes.includes(ingredienteNorm)) {
-          resultado.push({
-            id: idAlerta,
-            itemDespensaId: item.id,
-            nombreProducto: nombre,
-            tipo: 'ingrediente',
-            coincidencia: ingrediente,
-          });
+      for (const coincidencia of item.advertencia.coincidencias ?? []) {
+        const tipo = this.normalizarTipoDatoAlimentario(coincidencia.tipoVigilado);
+        const termino = (coincidencia.terminoVigilado || coincidencia.terminoProducto || '').trim();
+        if (!termino) {
+          continue;
         }
+        const idAlerta = this.normalizarClave(`compat-${tipo}-${item.id}-${termino}`);
+        if (vistos.has(idAlerta) || this.alertasCompatibilidadDescartadas.has(idAlerta)) {
+          continue;
+        }
+        vistos.add(idAlerta);
+        resultado.push({
+          id: idAlerta,
+          itemDespensaId: item.id,
+          nombreProducto: nombre,
+          tipo,
+          coincidencia: termino,
+        });
       }
     }
 
@@ -298,7 +228,6 @@ export class AlertsComponent implements OnInit {
     if (!claveNormalizada || this.descartandoClaves.has(claveNormalizada)) return;
 
     this.descartandoClaves.add(claveNormalizada);
-
     const input: DescartarAlertaCompatibilidadInput = {
       alertaKey: claveNormalizada,
     };
@@ -308,7 +237,7 @@ export class AlertsComponent implements OnInit {
         this.descartandoClaves.delete(claveNormalizada);
         this.alertasCompatibilidadDescartadas.add(claveNormalizada);
         this.alertasCompatibilidad = this.alertasCompatibilidad.filter(
-          x => this.normalizarClave(x.id) !== claveNormalizada
+          x => this.normalizarClave(x.id) !== claveNormalizada,
         );
         this.cdr.detectChanges();
       },
@@ -324,7 +253,8 @@ export class AlertsComponent implements OnInit {
     if (!alerta.id) return;
     this.advertenciaService.marcarComoVista(alerta.id, { skipHandleError: true }).subscribe({
       next: () => {
-        this.loadAlertas();
+        this.alertasActivas = this.alertasActivas.filter(a => a.id !== alerta.id);
+        this.cdr.detectChanges();
       },
       error: () => {
         this.toaster.error('::Pantry:Error:SaveFailed', '::Pantry:Error:ConnectionTitle');

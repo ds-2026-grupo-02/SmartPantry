@@ -14,6 +14,6 @@ public class DespensaDto : EntityDto<Guid>
     public bool EsConsumido { get; set; }
     public EstadoVencimiento EstadoVencimiento { get; set; }
 
-    /// <summary>Contraste del producto con las preferencias del usuario (RF-12). Solo se completa al agregar el ítem.</summary>
+    /// <summary>Contraste del producto con las preferencias del usuario (RF-12).</summary>
     public SmartPantry.Advertencias.AdvertenciaAlimentariaDto? Advertencia { get; set; }
 }

@@ -1,9 +1,21 @@
 import { Component, OnInit, ViewChild, ChangeDetectorRef, DestroyRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
+import {
+  ReactiveFormsModule,
+  FormBuilder,
+  FormGroup,
+  Validators,
+  AbstractControl,
+  ValidationErrors,
+} from '@angular/forms';
 import { ListService, LocalizationModule, LocalizationService } from '@abp/ng.core';
-import { ConfirmationService, Confirmation, ToasterService, ThemeSharedModule } from '@abp/ng.theme.shared';
+import {
+  ConfirmationService,
+  Confirmation,
+  ToasterService,
+  ThemeSharedModule,
+} from '@abp/ng.theme.shared';
 import { DespensaService } from '../proxy/despensa/despensa.service';
 import { DespensaDto, GetDespensaListInput } from '../proxy/despensa/models';
 import { EstadoVencimiento } from '../proxy/despensa/estado-vencimiento.enum';
@@ -32,14 +44,9 @@ export function fechaValidaValidator(control: AbstractControl): ValidationErrors
     const anio = parseInt(anioStr, 10);
     const mes = parseInt(mesStr, 10);
     const dia = parseInt(diaStr, 10);
-
     const fecha = new Date(anio, mes - 1, dia);
 
-    if (
-      fecha.getFullYear() !== anio ||
-      fecha.getMonth() !== mes - 1 ||
-      fecha.getDate() !== dia
-    ) {
+    if (fecha.getFullYear() !== anio || fecha.getMonth() !== mes - 1 || fecha.getDate() !== dia) {
       return { fechaInvalida: true };
     }
   } else if (value instanceof Date && isNaN(value.getTime())) {
@@ -52,7 +59,14 @@ export function fechaValidaValidator(control: AbstractControl): ValidationErrors
 @Component({
   selector: 'app-pantry',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterModule, LocalizationModule, ThemeSharedModule, AlertsComponent],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    RouterModule,
+    LocalizationModule,
+    ThemeSharedModule,
+    AlertsComponent,
+  ],
   providers: [ListService],
   templateUrl: './pantry.component.html',
   styles: [
@@ -78,7 +92,30 @@ export function fechaValidaValidator(control: AbstractControl): ValidationErrors
 export class PantryComponent implements OnInit {
   readonly EstadoVencimiento = EstadoVencimiento;
 
-  @ViewChild(AlertsComponent) alertsComponent?: AlertsComponent;
+  private debeRecargarAlertas = true;
+  private pendienteCargarAlertas = false;
+  private itemsPendientesAlerta?: DespensaDto[];
+  private _alertsComponent?: AlertsComponent;
+
+  @ViewChild(AlertsComponent)
+  set alertsComponent(comp: AlertsComponent | undefined) {
+    this._alertsComponent = comp;
+    if (comp && this.pendienteCargarAlertas) {
+      this.pendienteCargarAlertas = false;
+      const items = this.itemsPendientesAlerta;
+      this.itemsPendientesAlerta = undefined;
+      queueMicrotask(() => {
+        if (items !== undefined) {
+          comp.loadAlertas(items);
+        } else {
+          comp.loadAlertas();
+        }
+      });
+    }
+  }
+  get alertsComponent(): AlertsComponent | undefined {
+    return this._alertsComponent;
+  }
 
   items: DespensaDto[] = [];
   totalCount = 0;
@@ -114,7 +151,7 @@ export class PantryComponent implements OnInit {
     private toaster: ToasterService,
     private localizationService: LocalizationService,
     private fb: FormBuilder,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
   ) {
     this.buildForms();
   }
@@ -133,7 +170,10 @@ export class PantryComponent implements OnInit {
     });
   }
 
-  getNombreProducto(item: { nombreProductoEs?: string | null; nombreProductoEn?: string | null }): string | null {
+  getNombreProducto(item: {
+    nombreProductoEs?: string | null;
+    nombreProductoEn?: string | null;
+  }): string | null {
     const lang = (this.localizationService.currentLang || '').toLowerCase();
     if (lang.startsWith('en')) {
       return item.nombreProductoEn || item.nombreProductoEs || null;
@@ -157,60 +197,73 @@ export class PantryComponent implements OnInit {
     this.list.get();
   }
 
+  private dispararCargaAlertas(itemsPrecargados?: DespensaDto[]): void {
+    if (!this._alertsComponent) {
+      this.pendienteCargarAlertas = true;
+      this.itemsPendientesAlerta = itemsPrecargados;
+      return;
+    }
+    this.pendienteCargarAlertas = false;
+    this.itemsPendientesAlerta = undefined;
+    if (itemsPrecargados !== undefined) {
+      this._alertsComponent.loadAlertas(itemsPrecargados);
+    } else {
+      this._alertsComponent.loadAlertas();
+    }
+  }
+
   hookList() {
     this.isLoading = true;
     this.hasError = false;
 
-    this.list.isLoading$
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(loading => {
-        this.isLoading = loading;
-        this.cdr.detectChanges();
-      });
+    this.list.isLoading$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(loading => {
+      this.isLoading = loading;
+      this.cdr.detectChanges();
+    });
 
-    this.list.requestStatus$
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(status => {
-        if (status === 'error') {
-          this.hasError = true;
-          this.isLoading = false;
-          this.cdr.detectChanges();
-        } else if (status === 'success') {
-          this.hasError = false;
-          this.cdr.detectChanges();
-        }
-      });
+    this.list.requestStatus$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(status => {
+      if (status === 'error') {
+        this.hasError = true;
+        this.isLoading = false;
+        this.cdr.detectChanges();
+      } else if (status === 'success') {
+        this.hasError = false;
+        this.cdr.detectChanges();
+      }
+    });
 
     const streamCreator = (query: GetDespensaListInput) =>
       this.despensaService.getList(
         { ...query, soloConsumidos: this.soloConsumidos },
-        { skipHandleError: true }
+        { skipHandleError: true },
       );
 
     this.list
       .hookToQuery(streamCreator)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (response) => {
+        next: response => {
           this.items = response.items ?? [];
           this.totalCount = response?.totalCount ?? 0;
 
-          // Fix sugerido: Evita doble GET manejando el retroceso directamente aquí
           if (this.items.length === 0 && this.totalCount > 0 && this.list.page > 0) {
             this.list.page = this.list.page - 1;
             return;
           }
 
-          if (!this.soloConsumidos) {
-            for (const item of this.items) {
-              if (item.id) {
-                const nombre = this.getNombreProducto(item);
-                if (nombre) {
-                  this.alertsComponent?.registrarNombreItem(item.id, nombre);
-                }
-              }
+          if (this.debeRecargarAlertas) {
+            this.debeRecargarAlertas = false;
+            if (
+              !this.soloConsumidos &&
+              this.list.page === 0 &&
+              this.totalCount <= this.items.length
+            ) {
+              this.dispararCargaAlertas(this.items);
+            } else {
+              this.dispararCargaAlertas();
             }
           }
+
           this.isLoading = false;
           this.cdr.detectChanges();
         },
@@ -223,21 +276,23 @@ export class PantryComponent implements OnInit {
   }
 
   loadItems() {
+    this.debeRecargarAlertas = true;
     this.hasError = false;
     this.list.get();
-    this.alertsComponent?.loadAlertas();
   }
 
-  // --- Modal Fecha de Vencimiento ---
+  // Modal Fecha de Vencimiento
   openEditModal(item: DespensaDto) {
     this.editingId = item.id ?? null;
     this.editItemNombre = this.getNombreProducto(item);
     this.fechaInputInvalid = false;
+
     let fechaFormateada: string | null = null;
     if (item.fechaVencimiento) {
-      const fechaStr = typeof item.fechaVencimiento === 'string'
-        ? item.fechaVencimiento
-        : new Date(item.fechaVencimiento).toISOString();
+      const fechaStr =
+        typeof item.fechaVencimiento === 'string'
+          ? item.fechaVencimiento
+          : new Date(item.fechaVencimiento).toISOString();
       fechaFormateada = fechaStr.split('T')[0];
     }
 
@@ -258,7 +313,6 @@ export class PantryComponent implements OnInit {
 
   save() {
     if (this.form.invalid || !this.editingId || this.fechaInputInvalid) return;
-
     this.isSaving = true;
     const formValue = {
       fechaVencimiento: this.form.value.fechaVencimiento || null,
@@ -266,10 +320,10 @@ export class PantryComponent implements OnInit {
 
     this.despensaService.update(this.editingId, formValue, { skipHandleError: true }).subscribe({
       next: () => {
+        this.debeRecargarAlertas = true;
         this.isSaving = false;
         this.closeModal();
         this.list.get();
-        this.alertsComponent?.loadAlertas();
       },
       error: () => {
         this.isSaving = false;
@@ -279,7 +333,7 @@ export class PantryComponent implements OnInit {
     });
   }
 
-  // --- Modal Nota Privada ---
+  // Modal Nota Privada
   openNotaModal(item: DespensaDto) {
     if (!item.id) return;
     const itemIdSolicitado = item.id;
@@ -291,7 +345,7 @@ export class PantryComponent implements OnInit {
     this.notaForm.reset({ contenido: '' });
 
     this.despensaService.getNotaPrivada(itemIdSolicitado, { skipHandleError: true }).subscribe({
-      next: (nota) => {
+      next: nota => {
         if (this.notaItemId !== itemIdSolicitado) return;
         const contenido = nota?.contenido ?? '';
         this.tieneNotaExistente = contenido.trim().length > 0;
@@ -324,7 +378,6 @@ export class PantryComponent implements OnInit {
     if (!contenido) return;
 
     this.isSavingNota = true;
-
     this.despensaService
       .guardarNotaPrivada(this.notaItemId, { contenido }, { skipHandleError: true })
       .subscribe({
@@ -349,24 +402,22 @@ export class PantryComponent implements OnInit {
       .subscribe((status: Confirmation.Status) => {
         if (status === Confirmation.Status.confirm && this.notaItemId === itemId) {
           this.isSavingNota = true;
-          this.despensaService
-            .eliminarNotaPrivada(itemId, { skipHandleError: true })
-            .subscribe({
-              next: () => {
-                this.isSavingNota = false;
-                this.closeNotaModal();
-              },
-              error: () => {
-                this.isSavingNota = false;
-                this.toaster.error('::Pantry:Error:DeleteFailed', '::Pantry:Error:ConnectionTitle');
-                this.cdr.detectChanges();
-              },
-            });
+          this.despensaService.eliminarNotaPrivada(itemId, { skipHandleError: true }).subscribe({
+            next: () => {
+              this.isSavingNota = false;
+              this.closeNotaModal();
+            },
+            error: () => {
+              this.isSavingNota = false;
+              this.toaster.error('::Pantry:Error:DeleteFailed', '::Pantry:Error:ConnectionTitle');
+              this.cdr.detectChanges();
+            },
+          });
         }
       });
   }
 
-  // --- Consumir / Eliminar ---
+  // Consumir / Eliminar
   marcarConsumido(id: string) {
     this.confirmation
       .warn('', '::Pantry:ConsumeConfirmation')
@@ -374,9 +425,9 @@ export class PantryComponent implements OnInit {
         if (status === Confirmation.Status.confirm) {
           this.despensaService.marcarConsumido(id, { skipHandleError: true }).subscribe({
             next: () => {
+              this.debeRecargarAlertas = true;
               this.alertsComponent?.eliminarNombreItem(id);
               this.list.get();
-              this.alertsComponent?.loadAlertas();
             },
             error: () => {
               this.toaster.error('::Pantry:Error:ConsumeFailed', '::Pantry:Error:ConnectionTitle');
@@ -393,9 +444,9 @@ export class PantryComponent implements OnInit {
         if (status === Confirmation.Status.confirm) {
           this.despensaService.delete(id, { skipHandleError: true }).subscribe({
             next: () => {
+              this.debeRecargarAlertas = true;
               this.alertsComponent?.eliminarNombreItem(id);
               this.list.get();
-              this.alertsComponent?.loadAlertas();
             },
             error: () => {
               this.toaster.error('::Pantry:Error:DeleteFailed', '::Pantry:Error:ConnectionTitle');
