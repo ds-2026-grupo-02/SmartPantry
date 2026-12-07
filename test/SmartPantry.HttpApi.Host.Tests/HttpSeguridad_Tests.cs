@@ -1,6 +1,8 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
+using SmartPantry.CatalogoExterno;
 using SmartPantry.Despensa;
+using SmartPantry.Metricas;
 using SmartPantry.Permissions;
 using SmartPantry.Productos;
 using System.Net;
@@ -217,6 +219,16 @@ public class HttpSeguridad_Tests : IClassFixture<SmartPantryWebApplicationFactor
     }
 
     [Fact]
+    public async Task Metricas_Catalogo_Externo_Deberia_Retornar_401_Cuando_No_Esta_Autenticado()
+    {
+        var request = CrearRequest(HttpMethod.Get, "/api/app/metricas-catalogo-externo/resumen");
+
+        var response = await _client.SendAsync(request);
+
+        await AssertStatusAsync(response, HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task Metricas_Catalogo_Externo_Deberia_Retornar_403_Sin_Permiso()
     {
         var usuarioSinPermiso = Guid.NewGuid();
@@ -228,6 +240,46 @@ public class HttpSeguridad_Tests : IClassFixture<SmartPantryWebApplicationFactor
         var response = await _client.SendAsync(request);
 
         await AssertStatusAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Metricas_Catalogo_Externo_Deberia_Retornar_200_Con_Permiso_Admin()
+    {
+        var usuarioAdmin = Guid.NewGuid();
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var permissionManager = scope.ServiceProvider.GetRequiredService<IPermissionManager>();
+            await permissionManager.SetForUserAsync(
+                usuarioAdmin,
+                SmartPantryPermissions.Metricas.VerCatalogoExterno,
+                isGranted: true);
+
+            var registroRepo = scope.ServiceProvider.GetRequiredService<IRepository<RegistroLlamadaExterna, Guid>>();
+            await registroRepo.InsertAsync(
+                new RegistroLlamadaExterna(
+                    Guid.NewGuid(),
+                    TipoOperacionCatalogoExterno.BusquedaPorCodigo,
+                    DateTime.UtcNow,
+                    duracionMs: 120,
+                    ResultadoLlamadaExterna.Success,
+                    codigoHttp: 200),
+                autoSave: true);
+        }
+
+        var request = CrearRequest(
+            HttpMethod.Get,
+            "/api/app/metricas-catalogo-externo/resumen",
+            userId: usuarioAdmin);
+
+        var response = await _client.SendAsync(request);
+
+        await AssertStatusAsync(response, HttpStatusCode.OK);
+
+        var resumen = await response.Content.ReadFromJsonAsync<MetricasCatalogoExternoDto>();
+        resumen.ShouldNotBeNull();
+        resumen.TotalLlamadas.ShouldBeGreaterThanOrEqualTo(1);
+        resumen.LlamadasExitosas.ShouldBeGreaterThanOrEqualTo(1);
     }
 
     [Fact]
