@@ -30,11 +30,23 @@
     border-radius: 0.5rem;
     padding: 0.65rem 0.75rem;
     margin-bottom: 0.65rem;
-    background-color: var(--bs-body-bg, #fff);
+    background-color: var(--bs-card-bg, #ffffff);
+    color: var(--bs-card-color, #212529);
+  }
+
+  .metrics-table.table-striped > tbody > tr:nth-of-type(odd) > *,
+  .metrics-table td {
+    --bs-table-bg-type: transparent;
+    --bs-table-accent-bg: transparent;
+    --bs-table-bg-state: transparent;
+    background-color: transparent !important;
+    box-shadow: none !important;
+    color: inherit;
   }
 
   .metrics-table td {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: 0.5rem;
