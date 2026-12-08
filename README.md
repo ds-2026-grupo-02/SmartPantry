@@ -20,7 +20,7 @@ El trabajo práctico final consiste en desarrollar una aplicación web que ayude
 - .NET 10.0 SDK (o Visual Studio 2022 / 2026 con carga de trabajo de Desarrollo de ASP.NET y web)
 - Node.js 24.15.0 o superior
 - Yarn 1.22.x
-- SQL Server Developer o Express
+- SQL Server LocalDB (incluido con Visual Studio), Developer o Express
 - SQL Server Management Studio (SSMS)
 - ABP Studio
 - Git
@@ -39,6 +39,13 @@ Por defecto, ambos archivos `appsettings.json` están configurados con **SQL Ser
 ```
 Server=(LocalDb)\MSSQLLocalDB;Database=SmartPantry;Trusted_Connection=True;TrustServerCertificate=true
 ```
+
+**Alternativa para SQL Server Express:** si en el entorno se utiliza **SQL Server Express** en lugar de LocalDB, reemplazar la cadena de conexión en ambos archivos `appsettings.json` (antes de ejecutar `SmartPantry.DbMigrator`) por:
+
+```
+Server=localhost\SQLEXPRESS;Database=SmartPantry;Trusted_Connection=True;TrustServerCertificate=True;
+```
+*(En formato JSON, la barra invertida debe escribirse escapada como `\\`, por ejemplo `Server=localhost\\SQLEXPRESS;...`.)*
 
 ### Variables de configuración de Open Food Facts
 
@@ -112,6 +119,15 @@ yarn start
 
 URL de la Aplicación Web: `http://localhost:4200`
 
+#### 3. Inicio y detención rápida en Windows (opcional)
+
+Una vez ejecutados `SmartPantry.DbMigrator` y `yarn install`, es posible iniciar tanto el backend como el frontend en un solo paso desde la raíz del repositorio ejecutando `iniciar.bat` (o `.\iniciar.ps1`), y detener ambos servicios con `detener.bat` (o `.\detener.ps1`):
+
+```
+.\iniciar.bat
+.\detener.bat
+```
+
 ### Verificación 
 
 Comandos ejecutados y verificados para asegurar la calidad antes del despliegue en la integración continua:
@@ -134,6 +150,7 @@ Ejecutar medición de cobertura sobre las pruebas unitarias (`SmartPantry.Domain
 
 ```
 dotnet test test/SmartPantry.Domain.Tests/SmartPantry.Domain.Tests.csproj --configuration Release --no-build --settings CodeCoverage.runsettings --collect:"Code Coverage;Format=Cobertura" --results-directory TestResults/Coverage
+
 dotnet test test/SmartPantry.Application.Tests/SmartPantry.Application.Tests.csproj --configuration Release --no-build --settings CodeCoverage.runsettings --collect:"Code Coverage;Format=Cobertura" --results-directory TestResults/Coverage
 ```
 
