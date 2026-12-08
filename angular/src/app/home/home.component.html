@@ -1,24 +1,24 @@
 <div class="smart-pantry-home">
   <!-- Hero Section -->
-  <div class="hero-banner p-4 p-md-5 mb-4 rounded-3 shadow-sm bg-white border">
-    <div class="container-fluid py-2">
-      <div class="d-flex align-items-center mb-3">
-        <div class="hero-icon me-3 bg-primary text-white rounded-circle d-flex align-items-center justify-content-center shadow-sm">
-          <i class="fas fa-carrot fs-2"></i>
+  <div class="hero-banner p-3 p-md-4 mb-3 rounded-3 shadow-sm bg-white border">
+    <div class="container-fluid py-1">
+      <div class="d-flex align-items-center mb-2">
+        <div class="hero-icon me-3 bg-primary text-white rounded-circle d-flex align-items-center justify-content-center shadow-sm flex-shrink-0">
+          <i class="fas fa-carrot fs-3"></i>
         </div>
         <div>
-          <h1 class="display-6 fw-bold mb-1 text-primary">SmartPantry</h1>
-          <p class="mb-0" style="color: #343a40;">{{ '::Home:HeroSubtitle' | abpLocalization }}</p>
+          <h1 class="h3 fw-bold mb-1 text-primary">SmartPantry</h1>
+          <p class="mb-0 small" style="color: #343a40;">{{ '::Home:HeroSubtitle' | abpLocalization }}</p>
         </div>
       </div>
 
-      <p class="col-md-9 fs-5" style="color: #212529;">
+      <p class="col-md-10 mb-2" style="color: #212529;">
         {{ '::Home:HeroDescription' | abpLocalization }}
       </p>
 
       <!-- Si el usuario NO está autenticado (invitado) -->
       <div *ngIf="!hasLoggedIn"
-           class="mt-4 p-3 rounded-3 border d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3"
+           class="mt-3 p-3 rounded-3 border d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3"
            style="background-color: #f8f9fa;">
         <div>
           <h5 class="mb-1 fw-semibold" style="color: #212529;">
@@ -28,29 +28,29 @@
             {{ '::Home:GuestBannerDescription' | abpLocalization }}
           </p>
         </div>
-        <button (click)="login()" class="btn btn-primary btn-lg px-4 text-nowrap shadow-sm">
+        <button (click)="login()" class="btn btn-primary px-4 text-nowrap shadow-sm">
           <i class="fas fa-sign-in-alt me-2"></i>{{ '::Home:LoginOrRegister' | abpLocalization }}
         </button>
       </div>
 
       <!-- Si el usuario SÍ está autenticado -->
-      <div *ngIf="hasLoggedIn" class="mt-3">
-        <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 fs-6">
+      <div *ngIf="hasLoggedIn" class="mt-2">
+        <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
           <i class="fas fa-check-circle me-1"></i> {{ '::Home:ActiveSessionBadge' | abpLocalization }}
         </span>
       </div>
     </div>
   </div>
 
-  <!-- Accesos directos / Módulos -->
-  <div class="section-title mb-3">
-    <h4 class="fw-bold" style="color: #212529;">
+  <!-- Accesos directos / Módulos (solo visibles con sesión iniciada) -->
+  <div *ngIf="hasLoggedIn" class="section-title mb-2">
+    <h4 class="fw-bold mb-1" style="color: #212529;">
       <i class="fas fa-th-large me-2 text-primary"></i>{{ '::Home:QuickAccessTitle' | abpLocalization }}
     </h4>
-    <p class="small" style="color: #343a40;">{{ '::Home:QuickAccessSubtitle' | abpLocalization }}</p>
+    <p class="small mb-0" style="color: #343a40;">{{ '::Home:QuickAccessSubtitle' | abpLocalization }}</p>
   </div>
 
-  <div class="row g-4">
+  <div class="row g-3">
     <!-- 1. Búsqueda de Productos (Protegido - Solo usuarios autenticados) -->
     <div *ngIf="hasLoggedIn" class="col-md-6 col-lg-3">
       <div class="card h-100 shadow-sm border-0 module-card bg-white">

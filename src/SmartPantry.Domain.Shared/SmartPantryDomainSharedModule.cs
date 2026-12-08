@@ -52,7 +52,7 @@ public class SmartPantryDomainSharedModule : AbpModule
             options.DefaultResourceType = typeof(SmartPantryResource);
             
             options.Languages.Add(new LanguageInfo("en", "en", "English")); 
-            options.Languages.Add(new LanguageInfo("es", "es", "Spanish")); 
+            options.Languages.Add(new LanguageInfo("es", "es", "Español")); 
         });
         
         Configure<AbpExceptionLocalizationOptions>(options =>

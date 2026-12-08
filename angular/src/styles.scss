@@ -9,20 +9,8 @@
   --lpx-logo: var(--lpx-logo-icon);
 }
 
-/* Desktop: Sidebar de 72px en reposo, se despliega a 260px en hover acoplando contenido y footer */
-@media (min-width: 992px) {
-  #lpx-wrapper .lpx-content-container {
-    margin-left: 72px !important;
-    width: calc(100% - 72px) !important;
-    transition: margin-left 0.2s ease, width 0.2s ease !important;
-  }
-
-  #lpx-wrapper .lpx-footbar-container {
-    left: 72px !important;
-    width: calc(100% - 72px) !important;
-    transition: left 0.2s ease, width 0.2s ease !important;
-  }
-
+/* Tablet y Desktop (>= 768px): Sidebar de 72px en reposo, se despliega a 260px en hover sin superposiciones */
+@media (min-width: 768px) {
   #lpx-wrapper .lpx-sidebar-container {
     width: 72px !important;
     min-width: 72px !important;
@@ -50,7 +38,41 @@
       pointer-events: none !important;
     }
 
-    /* En hover: despliega sidebar a 260px y corre el contenido y el footer a la derecha */
+    /* Evita que submenús abiertos se superpongan dentro de los 72px cuando la barra está contraída */
+    #lpx-wrapper .lpx-sidebar-container:not(:hover) .lpx-inner-menu {
+      display: none !important;
+    }
+
+    /* Evita superposición entre textos largos (ej. Gestión de identidades) y el ícono desplegable */
+    #lpx-wrapper .lpx-sidebar-container .lpx-nav-menu .lpx-menu-item-link {
+      align-items: center !important;
+      padding-right: 40px !important;
+    }
+
+    #lpx-wrapper .lpx-sidebar-container .lpx-nav-menu .lpx-menu-item-link .lpx-menu-item-text {
+      flex: 1 1 auto !important;
+      min-width: 0 !important;
+      width: auto !important;
+    }
+
+    #lpx-wrapper .lpx-sidebar-container .lpx-nav-menu .lpx-menu-item-link .dd-icon {
+      right: 14px !important;
+      width: 20px !important;
+    }
+
+    #lpx-wrapper .lpx-sidebar-container .lpx-nav-menu .lpx-inner-menu-item .lpx-menu-item-link {
+      padding-left: 42px !important;
+    }
+
+    #lpx-wrapper .lpx-sidebar-container .lpx-nav-menu .lpx-inner-menu .lpx-inner-menu .lpx-menu-item-link {
+      padding-left: 58px !important;
+    }
+
+    #lpx-wrapper .lpx-sidebar-container .lpx-nav-menu .lpx-inner-menu .lpx-inner-menu .lpx-inner-menu .lpx-menu-item-link {
+      padding-left: 74px !important;
+    }
+
+    /* En hover: despliega sidebar a 260px */
     #lpx-wrapper .lpx-sidebar-container:hover,
     #lpx-wrapper .lpx-sidebar-container:hover .lpx-logo-container,
     #lpx-wrapper .lpx-sidebar-container:hover .lpx-sidebar,
@@ -63,17 +85,6 @@
     #lpx-wrapper .lpx-sidebar-container:hover {
       box-shadow: 4px 0 18px rgba(0, 0, 0, 0.3) !important;
     }
-
-      #lpx-wrapper .lpx-sidebar-container:hover ~ .lpx-content-container {
-        margin-left: 260px !important;
-        width: calc(100% - 260px) !important;
-      }
-
-        #lpx-wrapper .lpx-sidebar-container:hover ~ .lpx-content-container .lpx-footbar-container,
-        #lpx-wrapper .lpx-sidebar-container:hover ~ .lpx-footbar-container {
-          left: 260px !important;
-          width: calc(100% - 260px) !important;
-        }
 
       #lpx-wrapper .lpx-sidebar-container:hover .hidden-in-hover-trigger,
       #lpx-wrapper .lpx-sidebar-container:hover .lpx-brand-name {
@@ -90,7 +101,127 @@
     }
 }
 
+/* Desktop (>= 992px): acopla contenido y footer al ancho del sidebar */
+@media (min-width: 992px) {
+  #lpx-wrapper .lpx-content-container {
+    margin-left: 72px !important;
+    width: calc(100% - 72px) !important;
+    transition: margin-left 0.2s ease, width 0.2s ease !important;
+  }
+
+  #lpx-wrapper .lpx-footbar-container {
+    left: 72px !important;
+    width: calc(100% - 72px) !important;
+    transition: left 0.2s ease, width 0.2s ease !important;
+  }
+
+  #lpx-wrapper .lpx-sidebar-container:hover ~ .lpx-content-container {
+    margin-left: 260px !important;
+    width: calc(100% - 260px) !important;
+  }
+
+  #lpx-wrapper .lpx-sidebar-container:hover ~ .lpx-content-container .lpx-footbar-container,
+  #lpx-wrapper .lpx-sidebar-container:hover ~ .lpx-footbar-container {
+    left: 260px !important;
+    width: calc(100% - 260px) !important;
+  }
+}
+
 /* Ocultar el componente nativo de LeptonX que muestra el botón duplicado de iniciar sesión */
 abp-navigate-to-login {
   display: none !important;
+}
+
+/* Tablet / pantallas intermedias: alinear footer con la barra lateral contraída */
+@media (min-width: 768px) and (max-width: 991.98px) {
+  #lpx-wrapper .lpx-footbar-container {
+    left: 72px !important;
+    right: 0 !important;
+    width: calc(100% - 72px) !important;
+  }
+}
+
+/* Mobile (< 768px): evitar que el footer fijo tape contenido o se rompa sobre la barra inferior */
+@media (max-width: 767.98px) {
+  #lpx-wrapper .lpx-content-container {
+    padding-bottom: 72px !important;
+  }
+
+  #lpx-wrapper .lpx-footbar-container {
+    position: static !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: auto !important;
+    width: 100% !important;
+  }
+}
+
+/* Pantalla de permisos (<= 991.98px y < 940px): el modal se monta en document.body vía NgbModal */
+@media (max-width: 991.98px) {
+  ngb-modal-window:has(#permission-search) .modal-dialog.modal-lg,
+  .modal-dialog.modal-lg:has(.lpx-scroll-pills-container) {
+    max-width: min(760px, calc(100vw - 1.5rem)) !important;
+    margin: 0.75rem auto !important;
+  }
+
+  ngb-modal-window:has(#permission-search) .nav-link,
+  ngb-modal-window:has(#permission-search) .form-check-label,
+  .modal-dialog:has(.lpx-scroll-pills-container) .nav-link,
+  .modal-dialog:has(.lpx-scroll-pills-container) .form-check-label {
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+}
+
+@media (max-width: 939.98px) {
+  ngb-modal-window:has(#permission-search) .modal-dialog.modal-lg,
+  .modal-dialog.modal-lg:has(.lpx-scroll-pills-container) {
+    max-width: calc(100vw - 1.5rem) !important;
+  }
+
+  ngb-modal-window:has(#permission-search) .modal-body > .row,
+  .modal-dialog:has(.lpx-scroll-pills-container) .modal-body > .row {
+    flex-wrap: wrap !important;
+    gap: 0.5rem;
+  }
+
+  ngb-modal-window:has(#permission-search) .modal-body > .row > .col,
+  .modal-dialog:has(.lpx-scroll-pills-container) .modal-body > .row > .col {
+    flex: 1 1 220px !important;
+    min-width: 0 !important;
+  }
+
+  ngb-modal-window:has(#permission-search) .modal-body > .row > .col-auto,
+  .modal-dialog:has(.lpx-scroll-pills-container) .modal-body > .row > .col-auto {
+    flex: 1 1 100% !important;
+  }
+
+  ngb-modal-window:has(#permission-search) fieldset,
+  .modal-dialog:has(.lpx-scroll-pills-container) fieldset {
+    padding: 0.75rem !important;
+  }
+
+  ngb-modal-window:has(#permission-search) fieldset > .row > .col-md-4,
+  ngb-modal-window:has(#permission-search) fieldset > .row > .col-md-8,
+  .modal-dialog:has(.lpx-scroll-pills-container) fieldset > .row > .col-md-4,
+  .modal-dialog:has(.lpx-scroll-pills-container) fieldset > .row > .col-md-8 {
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  ngb-modal-window:has(#permission-search) .lpx-scroll-pills-container.scroll-in-modal,
+  .modal-dialog:has(.lpx-scroll-pills-container) .lpx-scroll-pills-container.scroll-in-modal {
+    max-height: 180px !important;
+    margin-bottom: 0.75rem;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+
+  ngb-modal-window:has(#permission-search) .col-md-8.scroll-in-modal,
+  .modal-dialog:has(.lpx-scroll-pills-container) .col-md-8.scroll-in-modal {
+    max-height: 45vh !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
 }

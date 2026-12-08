@@ -161,7 +161,7 @@
     </div>
 
     <div class="row g-3">
-      @for (product of results; track product.codigoBarras || $index) {
+      @for (product of results; track product.codigoBarras?.trim() || $index) {
       <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
         <!-- Tarjeta de resultado deshabilitada visualmente si no posee código de barras -->
         <div class="card h-100 shadow-sm product-result-card"
@@ -172,15 +172,28 @@
              (click)="hasBarcode(product) ? viewProductDetail(product) : null"
              (keydown.enter)="hasBarcode(product) ? viewProductDetail(product) : null"
              data-testid="result-card">
-          <div class="bg-white border-bottom d-flex align-items-center justify-content-center p-2" style="height: 150px; overflow: hidden;">
-            @if (product.imagenUrl) {
-            <img [src]="product.imagenUrl"
-                 [alt]="getProductName(product)"
-                 class="img-fluid"
-                 style="max-height: 135px; width: auto; object-fit: contain;"
-                 loading="lazy" />
+          <div class="bg-white border-bottom d-flex align-items-center justify-content-center p-2 position-relative" style="height: 150px; overflow: hidden;">
+            @if (getImageUrl(product); as imageUrl) {
+              @if (!isImageError(product, $index)) {
+                @if (isImageLoading(product, $index)) {
+                <div class="spinner-border spinner-border-sm text-primary" role="status" data-testid="image-loading-spinner">
+                  <span class="visually-hidden">{{ '::ProductSearch:Loading' | abpLocalization }}</span>
+                </div>
+                }
+                <img [src]="imageUrl"
+                     [alt]="getProductName(product)"
+                     class="img-fluid"
+                     [class.opacity-0]="isImageLoading(product, $index)"
+                     [class.position-absolute]="isImageLoading(product, $index)"
+                     style="max-height: 135px; width: auto; object-fit: contain;"
+                     loading="lazy"
+                     (load)="onImageLoad(product, $index)"
+                     (error)="onImageError(product, $index)" />
+              } @else {
+              <i class="fas fa-image fa-2x text-secondary opacity-50" data-testid="image-fallback-icon"></i>
+              }
             } @else {
-            <i class="fas fa-image fa-2x text-secondary opacity-50"></i>
+            <i class="fas fa-image fa-2x text-secondary opacity-50" data-testid="image-fallback-icon"></i>
             }
           </div>
 
