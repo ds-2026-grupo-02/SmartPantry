@@ -31,8 +31,6 @@ public class SmartPantryWebApplicationFactory : WebApplicationFactory<Program>
 {
     public const string SchemeName = "TestScheme";
     public const string UserIdHeader = "X-Test-UserId";
-    public const string PermissionsHeader = "X-Test-Permissions";
-    public const string PermissionClaimType = "permission";
 
     private readonly SqliteConnection _connection;
 
@@ -76,6 +74,11 @@ public class SmartPantryWebApplicationFactory : WebApplicationFactory<Program>
             {
                 options.SaveStaticPermissionsToDatabase = false;
                 options.IsDynamicPermissionStoreEnabled = false;
+            });
+
+            services.Configure<AbpClaimsPrincipalFactoryOptions>(options =>
+            {
+                options.IsDynamicClaimsEnabled = false;
             });
 
             services.AddAlwaysDisableUnitOfWorkTransaction();
@@ -152,17 +155,6 @@ public class SmartPantryWebApplicationFactory : WebApplicationFactory<Program>
                 new(AbpClaimTypes.UserId, userId),
                 new(ClaimTypes.Name, $"test-user-{userId}")
             };
-
-            if (Request.Headers.TryGetValue(PermissionsHeader, out var permsValues))
-            {
-                var perms = permsValues.ToString()
-                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-                foreach (var perm in perms)
-                {
-                    claims.Add(new Claim(PermissionClaimType, perm));
-                }
-            }
 
             var identity = new ClaimsIdentity(claims, authenticationType: SchemeName);
             var principal = new ClaimsPrincipal(identity);
