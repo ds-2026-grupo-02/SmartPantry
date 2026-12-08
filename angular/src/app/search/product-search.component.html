@@ -161,7 +161,7 @@
     </div>
 
     <div class="row g-3">
-      @for (product of results; track product.codigoBarras || $index) {
+      @for (product of results; track product.codigoBarras?.trim() || $index) {
       <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
         <!-- Tarjeta de resultado deshabilitada visualmente si no posee código de barras -->
         <div class="card h-100 shadow-sm product-result-card"
