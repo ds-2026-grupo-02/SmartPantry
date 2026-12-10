@@ -1,0 +1,144 @@
+<div class="smart-pantry-home">
+  <!-- Hero Section -->
+  <div class="hero-banner p-3 p-md-4 mb-3 rounded-3 shadow-sm bg-white border">
+    <div class="container-fluid py-1">
+      <div class="d-flex align-items-center mb-2">
+        <div class="hero-icon me-3 bg-primary text-white rounded-circle d-flex align-items-center justify-content-center shadow-sm flex-shrink-0">
+          <i class="fas fa-carrot fs-3"></i>
+        </div>
+        <div>
+          <h1 class="h3 fw-bold mb-1 text-primary">SmartPantry</h1>
+          <p class="mb-0 small" style="color: #343a40;">{{ '::Home:HeroSubtitle' | abpLocalization }}</p>
+        </div>
+      </div>
+
+      <p class="col-md-10 mb-2" style="color: #212529;">
+        {{ '::Home:HeroDescription' | abpLocalization }}
+      </p>
+
+      <!-- Si el usuario NO está autenticado (invitado) -->
+      <div *ngIf="!hasLoggedIn"
+           class="mt-3 p-3 rounded-3 border d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3"
+           style="background-color: #f8f9fa;">
+        <div>
+          <h5 class="mb-1 fw-semibold" style="color: #212529;">
+            <i class="fas fa-user-lock me-2 text-warning"></i>{{ '::Home:GuestBannerTitle' | abpLocalization }}
+          </h5>
+          <p class="mb-0 small" style="color: #343a40;">
+            {{ '::Home:GuestBannerDescription' | abpLocalization }}
+          </p>
+        </div>
+        <button (click)="login()" class="btn btn-primary px-4 text-nowrap shadow-sm">
+          <i class="fas fa-sign-in-alt me-2"></i>{{ '::Home:LoginOrRegister' | abpLocalization }}
+        </button>
+      </div>
+
+      <!-- Si el usuario SÍ está autenticado -->
+      <div *ngIf="hasLoggedIn" class="mt-2">
+        <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+          <i class="fas fa-check-circle me-1"></i> {{ '::Home:ActiveSessionBadge' | abpLocalization }}
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Accesos directos / Módulos (solo visibles con sesión iniciada) -->
+  <div *ngIf="hasLoggedIn" class="section-title mb-2">
+    <h4 class="fw-bold mb-1" style="color: #212529;">
+      <i class="fas fa-th-large me-2 text-primary"></i>{{ '::Home:QuickAccessTitle' | abpLocalization }}
+    </h4>
+    <p class="small mb-0" style="color: #343a40;">{{ '::Home:QuickAccessSubtitle' | abpLocalization }}</p>
+  </div>
+
+  <div class="row g-3">
+    <!-- 1. Búsqueda de Productos (Protegido - Solo usuarios autenticados) -->
+    <div *ngIf="hasLoggedIn" class="col-md-6 col-lg-3">
+      <div class="card h-100 shadow-sm border-0 module-card bg-white">
+        <div class="card-body d-flex flex-column">
+          <div class="module-icon-wrapper bg-primary-subtle text-primary rounded-3 mb-3 d-flex align-items-center justify-content-center">
+            <i class="fas fa-search fs-3"></i>
+          </div>
+          <h5 class="card-title fw-bold" style="color: #212529;">{{ '::Home:SearchTitle' | abpLocalization }}</h5>
+          <p class="card-text small flex-grow-1" style="color: #343a40;">
+            {{ '::Home:SearchDescription' | abpLocalization }}
+          </p>
+          <a [routerLink]="['/search']" class="btn btn-outline-primary mt-3 w-100">
+            <i class="fas fa-barcode me-1"></i> {{ '::Home:SearchButton' | abpLocalization }}
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Mi Despensa -->
+    <div *ngIf="hasLoggedIn" class="col-md-6 col-lg-3">
+      <div class="card h-100 shadow-sm border-0 module-card bg-white">
+        <div class="card-body d-flex flex-column">
+          <div class="module-icon-wrapper bg-success-subtle text-success rounded-3 mb-3 d-flex align-items-center justify-content-center">
+            <i class="fas fa-shopping-basket fs-3"></i>
+          </div>
+          <h5 class="card-title fw-bold" style="color: #212529;">{{ '::Home:PantryTitle' | abpLocalization }}</h5>
+          <p class="card-text small flex-grow-1" style="color: #343a40;">
+            {{ '::Home:PantryDescription' | abpLocalization }}
+          </p>
+          <a [routerLink]="['/pantry']" class="btn btn-outline-success mt-3 w-100">
+            <i class="fas fa-box-open me-1"></i> {{ '::Home:PantryButton' | abpLocalization }}
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Preferencias Alimentarias -->
+    <div *ngIf="hasLoggedIn" class="col-md-6 col-lg-3">
+      <div class="card h-100 shadow-sm border-0 module-card bg-white">
+        <div class="card-body d-flex flex-column">
+          <div class="module-icon-wrapper bg-info-subtle text-info rounded-3 mb-3 d-flex align-items-center justify-content-center">
+            <i class="fas fa-sliders-h fs-3"></i>
+          </div>
+          <h5 class="card-title fw-bold" style="color: #212529;">{{ '::Home:PreferencesTitle' | abpLocalization }}</h5>
+          <p class="card-text small flex-grow-1" style="color: #343a40;">
+            {{ '::Home:PreferencesDescription' | abpLocalization }}
+          </p>
+          <a [routerLink]="['/preferences']" class="btn btn-outline-info mt-3 w-100">
+            <i class="fas fa-heart me-1"></i> {{ '::Home:PreferencesButton' | abpLocalization }}
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Avisos y Alertas -->
+    <div *ngIf="hasLoggedIn" class="col-md-6 col-lg-3">
+      <div class="card h-100 shadow-sm border-0 module-card bg-white">
+        <div class="card-body d-flex flex-column">
+          <div class="module-icon-wrapper bg-warning-subtle text-warning rounded-3 mb-3 d-flex align-items-center justify-content-center">
+            <i class="fas fa-bell fs-3"></i>
+          </div>
+          <h5 class="card-title fw-bold" style="color: #212529;">{{ '::Home:AlertsTitle' | abpLocalization }}</h5>
+          <p class="card-text small flex-grow-1" style="color: #343a40;">
+            {{ '::Home:AlertsDescription' | abpLocalization }}
+          </p>
+          <a [routerLink]="['/alerts']" class="btn btn-outline-warning mt-3 w-100">
+            <i class="fas fa-exclamation-triangle me-1"></i> {{ '::Home:AlertsButton' | abpLocalization }}
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Banner adicional para invitados indicando lo que se desbloquea al loguearse -->
+    <div *ngIf="!hasLoggedIn" class="col-12">
+      <div class="card h-100 border-dashed border-2" style="background-color: #f8f9fa;">
+        <div class="card-body d-flex flex-column justify-content-center align-items-center text-center p-4">
+          <div class="mb-2 fs-2" style="color: #495057;">
+            <i class="fas fa-lock"></i>
+          </div>
+          <h5 class="fw-semibold" style="color: #212529;">{{ '::Home:GuestProtectedTitle' | abpLocalization }}</h5>
+          <p class="small mb-3 max-w-500" style="color: #343a40;">
+            {{ '::Home:GuestProtectedDescription' | abpLocalization }}
+          </p>
+          <button (click)="login()" class="btn btn-sm btn-outline-primary">
+            <i class="fas fa-user-plus me-1"></i> {{ '::Home:GuestProtectedButton' | abpLocalization }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

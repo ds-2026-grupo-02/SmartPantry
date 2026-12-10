@@ -1,0 +1,73 @@
+.metrics-icon {
+  width: 48px;
+  height: 48px;
+}
+
+.metric-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.border-dashed {
+  border-style: dashed !important;
+}
+
+@media (max-width: 939.98px) {
+  .metrics-table thead {
+    display: none;
+  }
+
+  .metrics-table,
+  .metrics-table tbody,
+  .metrics-table tr {
+    display: block;
+    width: 100%;
+  }
+
+  .metrics-table tr {
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: 0.5rem;
+    padding: 0.65rem 0.75rem;
+    margin-bottom: 0.65rem;
+    background-color: var(--bs-card-bg, #ffffff);
+    color: var(--bs-card-color, #212529);
+  }
+
+  .metrics-table.table-striped > tbody > tr:nth-of-type(odd) > *,
+  .metrics-table td {
+    --bs-table-bg-type: transparent;
+    --bs-table-accent-bg: transparent;
+    --bs-table-bg-state: transparent;
+    background-color: transparent !important;
+    box-shadow: none !important;
+    color: inherit;
+  }
+
+  .metrics-table td {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
+    border: 0;
+    text-align: right !important;
+  }
+
+  .metrics-table td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    font-size: 0.82rem;
+    color: var(--bs-secondary-color, #6c757d);
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  .metrics-table td:first-child {
+    font-weight: 600;
+    padding-bottom: 0.45rem;
+    margin-bottom: 0.2rem;
+    border-bottom: 1px solid var(--bs-border-color-translucent, rgba(0, 0, 0, 0.08));
+  }
+}

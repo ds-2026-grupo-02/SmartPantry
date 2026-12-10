@@ -1,0 +1,713 @@
+<div class="detalle-producto-panel">
+  <!-- Barra superior -->
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div class="d-flex align-items-center gap-2">
+      <button
+        *ngIf="mostrarBotonVolver"
+        type="button"
+        class="btn btn-outline-secondary btn-sm"
+        (click)="volver.emit()"
+      >
+        <i class="fas fa-arrow-left me-1"></i>
+        {{ '::ProductDetail:Back' | abpLocalization }}
+      </button>
+      <h3 class="mb-0">{{ '::ProductDetail:Title' | abpLocalization }}</h3>
+    </div>
+
+    <span
+      *ngIf="producto && !cargando && !errorMensaje"
+      class="badge badge-origen-con-tooltip fs-6 px-3 py-2 border"
+      tabindex="0"
+      data-testid="origen-badge"
+      [ngClass]="
+        esProveedor
+          ? 'bg-info-subtle text-info-emphasis border-info-subtle'
+          : 'bg-success-subtle text-success-emphasis border-success-subtle'
+      "
+    >
+      <i class="fas me-1" [ngClass]="esProveedor ? 'fa-cloud' : 'fa-hdd'"></i>
+      {{
+        (esProveedor ? '::ProductDetail:Origin:Provider' : '::ProductDetail:Origin:Internal')
+          | abpLocalization
+      }}
+      <span class="badge-origen-tooltip" role="tooltip" data-testid="origen-tooltip">
+        {{
+          (esProveedor
+            ? '::ProductDetail:Origin:ProviderHint'
+            : '::ProductDetail:Origin:InternalHint'
+          ) | abpLocalization
+        }}
+      </span>
+    </span>
+  </div>
+
+  <!-- 1. Estado de carga -->
+  <div *ngIf="cargando" class="card shadow-sm">
+    <div class="card-body text-center py-5">
+      <div class="spinner-border text-primary" role="status"></div>
+      <p class="mt-3 mb-0 text-muted">{{ '::ProductDetail:Loading' | abpLocalization }}</p>
+    </div>
+  </div>
+
+  <!-- 2. Estado de error controlado -->
+  <div *ngIf="!cargando && errorMensaje" class="alert alert-danger text-center py-4 shadow-sm">
+    <h5 class="alert-heading mb-2">
+      <i class="fas fa-exclamation-triangle me-2"></i>
+      {{ '::ProductDetail:LoadErrorTitle' | abpLocalization }}
+    </h5>
+    <p class="mb-3">{{ errorMensaje }}</p>
+    <button type="button" class="btn btn-outline-danger" (click)="reintentar.emit()">
+      <i class="fas fa-sync-alt me-1"></i>
+      {{ '::ProductDetail:Retry' | abpLocalization }}
+    </button>
+  </div>
+
+  <!-- 3. Contenido principal del producto -->
+  <ng-container *ngIf="!cargando && !errorMensaje && producto as prod">
+    <!-- Banner de compatibilidad alimentaria (Issue #36) + aviso no médico -->
+    <div
+      *ngIf="debeMostrarBannerCompatibilidad && prod.compatibilidad as compat"
+      class="alert banner-compatibilidad shadow-sm py-2 px-3 mb-3"
+      data-testid="banner-compatibilidad"
+      [ngClass]="[
+        claseBannerCompatibilidad,
+        compat.debeMostrarAlerta && compat.coincidenciasAgrupadas.length > 0
+          ? 'banner-desplegable'
+          : ''
+      ]"
+      (click)="onBannerCompatibilidadClick()"
+    >
+      <!-- Caso 1: Con advertencias activas (compacto con chips + detalle desplegable) -->
+      <ng-container *ngIf="compat.debeMostrarAlerta">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <div class="d-flex align-items-center flex-wrap gap-2">
+            <span class="fw-bold small">
+              <i class="fas fa-exclamation-triangle me-1"></i>
+              {{ '::ProductDetail:Compatibility:WarningsTitle' | abpLocalization }}
+            </span>
+
+            <div
+              *ngIf="compat.coincidenciasAgrupadas.length > 0"
+              class="d-flex align-items-center flex-wrap gap-1"
+              data-testid="chips-coincidencias"
+            >
+              <span
+                *ngFor="let grupo of compat.coincidenciasAgrupadas"
+                class="badge border"
+                data-testid="chip-coincidencia"
+                [ngClass]="
+                  grupo.tipoVigilado === 'alergeno'
+                    ? 'bg-warning-subtle text-warning-emphasis border-warning-subtle'
+                    : 'bg-secondary-subtle text-secondary-emphasis'
+                "
+              >
+                {{ grupo.terminoVigilado }}
+              </span>
+            </div>
+          </div>
+
+          <button
+            *ngIf="compat.coincidenciasAgrupadas.length > 0"
+            type="button"
+            class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold text-reset"
+            data-testid="btn-toggle-detalle-compatibilidad"
+            [attr.aria-expanded]="detalleCompatibilidadAbierto"
+            (click)="$event.stopPropagation(); toggleDetalleCompatibilidad()"
+          >
+            {{
+              (detalleCompatibilidadAbierto
+                ? '::ProductDetail:Compatibility:HideDetails'
+                : '::ProductDetail:Compatibility:ShowDetails'
+              ) | abpLocalization
+            }}
+            <i
+              class="fas ms-1"
+              [ngClass]="detalleCompatibilidadAbierto ? 'fa-chevron-up' : 'fa-chevron-down'"
+            ></i>
+          </button>
+        </div>
+
+        <ul
+          *ngIf="detalleCompatibilidadAbierto && compat.coincidenciasAgrupadas.length > 0"
+          class="mb-1 mt-2 ps-3 small"
+          data-testid="lista-coincidencias"
+        >
+          <li *ngFor="let grupo of compat.coincidenciasAgrupadas">
+            <strong>
+              {{
+                (grupo.tipoVigilado === 'alergeno'
+                  ? '::ProductDetail:Compatibility:TypeAllergen'
+                  : '::ProductDetail:Compatibility:TypeIngredient'
+                ) | abpLocalization
+              }}:
+            </strong>
+            {{ grupo.terminoVigilado }}
+            <span class="text-muted">
+              →
+              <ng-container *ngFor="let det of grupo.detalles; let last = last">
+                {{
+                  (det.origenProducto === 'alergeno'
+                    ? '::ProductDetail:Compatibility:DetectedInAllergens'
+                    : '::ProductDetail:Compatibility:DetectedInIngredients'
+                  ) | abpLocalization : det.terminoProducto
+                }}<span *ngIf="!last"> · </span>
+              </ng-container>
+            </span>
+          </li>
+        </ul>
+
+        <p *ngIf="compat.datosIncompletos" class="mb-0 mt-1 small" data-testid="nota-datos-incompletos">
+          <i class="fas fa-exclamation-circle me-1"></i>
+          {{ '::ProductDetail:Compatibility:IncompleteDataNote' | abpLocalization }}
+        </p>
+      </ng-container>
+
+      <!-- Caso 2: No verificable por falta de datos -->
+      <ng-container *ngIf="!compat.debeMostrarAlerta && compat.estado === 'NoVerificable'">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <div>
+            <div class="fw-bold small" data-testid="estado-no-verificable">
+              <i class="fas fa-question-circle me-1"></i>
+              {{ '::ProductDetail:Compatibility:UnverifiableTitle' | abpLocalization }}
+            </div>
+            <p class="mb-0 small">
+              {{ '::ProductDetail:Compatibility:UnverifiableDescription' | abpLocalization }}
+            </p>
+          </div>
+          <a
+            *ngIf="!compat.preferenciasConfiguradas"
+            [routerLink]="['/preferences']"
+            class="btn btn-sm btn-outline-secondary py-0 px-2"
+            data-testid="link-configurar-preferencias"
+          >
+            <i class="fas fa-sliders-h me-1"></i>
+            {{ '::ProductDetail:Compatibility:ConfigurePreferences' | abpLocalization }}
+          </a>
+        </div>
+      </ng-container>
+
+      <!-- Caso 3: Sin coincidencias detectadas con preferencias configuradas -->
+      <ng-container
+        *ngIf="
+          !compat.debeMostrarAlerta &&
+          compat.estado === 'SinCoincidenciasDetectadas' &&
+          compat.preferenciasConfiguradas
+        "
+      >
+        <div class="fw-bold small" data-testid="estado-sin-coincidencias">
+          <i class="fas fa-check-circle me-1"></i>
+          {{ '::ProductDetail:Compatibility:NoMatchesTitle' | abpLocalization }}
+        </div>
+      </ng-container>
+
+      <!-- Caso 4: Sin preferencias configuradas (y datos del producto completos) -->
+      <ng-container
+        *ngIf="
+          !compat.debeMostrarAlerta &&
+          compat.estado === 'SinCoincidenciasDetectadas' &&
+          !compat.preferenciasConfiguradas
+        "
+      >
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <div>
+            <div class="fw-bold small" data-testid="estado-sin-preferencias">
+              <i class="fas fa-sliders-h me-1 text-primary"></i>
+              {{ '::ProductDetail:Compatibility:NoPreferencesTitle' | abpLocalization }}
+            </div>
+            <p class="mb-0 small">
+              {{ '::ProductDetail:Compatibility:NoPreferencesDescription' | abpLocalization }}
+            </p>
+          </div>
+          <a
+            [routerLink]="['/preferences']"
+            class="btn btn-sm btn-outline-primary py-0 px-2"
+            data-testid="link-configurar-preferencias"
+          >
+            <i class="fas fa-sliders-h me-1"></i>
+            {{ '::ProductDetail:Compatibility:ConfigurePreferences' | abpLocalization }}
+          </a>
+        </div>
+      </ng-container>
+
+      <!-- Aviso discreto obligatorio de que no es un diagnóstico médico -->
+      <div class="banner-aviso-no-medico" data-testid="aviso-no-medico">
+        <i class="fas fa-info-circle me-1"></i>
+        {{ '::MedicalDisclaimer' | abpLocalization }}
+      </div>
+    </div>
+
+    <!-- Banner de estado en catálogo interno (solo en vista externa) -->
+    <div
+      *ngIf="esProveedor && estadoGuardado === 'al-dia' && productoGuardadoId"
+      class="alert alert-success border-success shadow-sm py-2 px-3 mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2"
+      data-testid="banner-guardado-al-dia"
+    >
+      <div>
+        <div class="fw-bold small">
+          <i class="fas fa-check-circle me-1"></i>
+          {{ '::ProductDetail:SavedStatus:UpToDateTitle' | abpLocalization }}
+        </div>
+        <p class="mb-0 small">
+          {{ '::ProductDetail:SavedStatus:UpToDateDescription' | abpLocalization }}
+        </p>
+      </div>
+      <a
+        [routerLink]="['/products', productoGuardadoId]"
+        class="btn btn-sm btn-outline-success py-1 px-2"
+        data-testid="link-ver-producto-guardado"
+      >
+        <i class="fas fa-external-link-alt me-1"></i>
+        {{ '::ProductDetail:SavedStatus:ViewSavedLink' | abpLocalization }}
+      </a>
+    </div>
+
+    <div
+      *ngIf="esProveedor && estadoGuardado === 'desactualizado' && productoGuardadoId"
+      class="alert alert-info border-info shadow-sm py-2 px-3 mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2"
+      data-testid="banner-guardado-desactualizado"
+    >
+      <div>
+        <div class="fw-bold small">
+          <i class="fas fa-sync-alt me-1"></i>
+          {{ '::ProductDetail:SavedStatus:OutdatedTitle' | abpLocalization }}
+        </div>
+        <p class="mb-0 small">
+          <ng-container *ngIf="cantidadDiferencias === 1; else variasDiferenciasTpl">
+            {{ '::ProductDetail:SavedStatus:OutdatedDescriptionOne' | abpLocalization }}
+          </ng-container>
+          <ng-template #variasDiferenciasTpl>
+            {{
+              '::ProductDetail:SavedStatus:OutdatedDescriptionMore'
+                | abpLocalization : cantidadDiferencias.toString()
+            }}
+          </ng-template>
+        </p>
+      </div>
+      <a
+        [routerLink]="['/products', productoGuardadoId]"
+        class="btn btn-sm btn-outline-info py-1 px-2"
+        data-testid="link-ver-producto-guardado"
+      >
+        <i class="fas fa-external-link-alt me-1"></i>
+        {{ '::ProductDetail:SavedStatus:ViewSavedLink' | abpLocalization }}
+      </a>
+    </div>
+
+    <div class="row g-4">
+      <!-- Columna izquierda: ficha de datos del producto -->
+      <div class="col-lg-8">
+        <div class="card shadow-sm h-100">
+          <div class="card-body">
+            <!-- Cabecera: imagen + datos principales -->
+            <div class="producto-cabecera-wrap mb-4">
+              <div class="producto-cabecera">
+                <div class="producto-imagen-col">
+                  <div
+                    class="producto-imagen-box position-relative border rounded-3 overflow-hidden d-flex align-items-center justify-content-center"
+                  >
+                    <div
+                      *ngIf="mostrarImagen && imagenCargando"
+                      class="position-absolute top-50 start-50 translate-middle"
+                      data-testid="imagen-cargando"
+                    >
+                      <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">{{
+                          '::ProductDetail:Loading' | abpLocalization
+                        }}</span>
+                      </div>
+                    </div>
+                    <img
+                      *ngIf="mostrarImagen; else sinImagenTpl"
+                      [src]="prod.imagenUrl"
+                      [alt]="nombrePrincipal || ('::ProductDetail:ImageAlt' | abpLocalization)"
+                      class="producto-imagen"
+                      [class.opacity-0]="imagenCargando"
+                      (load)="onImagenCargada()"
+                      (error)="onImagenError()"
+                    />
+                    <ng-template #sinImagenTpl>
+                      <div class="text-center text-muted p-3" data-testid="sin-imagen">
+                        <i class="fas fa-image fa-2x mb-2 d-block opacity-50"></i>
+                        <small>{{ '::ProductDetail:NoImage' | abpLocalization }}</small>
+                      </div>
+                    </ng-template>
+                  </div>
+                </div>
+
+                <div class="producto-info-col d-flex flex-column">
+                  <h4 class="fw-bold mb-2" data-testid="producto-nombre">
+                    <ng-container *ngIf="nombrePrincipal; else nombreFaltante">
+                      {{ nombrePrincipal }}
+                    </ng-container>
+                    <ng-template #nombreFaltante>
+                      <span class="text-muted fst-italic">{{
+                        claveDatoFaltante | abpLocalization
+                      }}</span>
+                    </ng-template>
+                  </h4>
+
+                  <dl class="mb-2 small producto-metadatos">
+                    <dt class="text-muted">
+                      {{ '::ProductDetail:Brand' | abpLocalization }}
+                    </dt>
+                    <dd data-testid="producto-marca">
+                      <span *ngIf="prod.marca; else faltanteTpl">{{ prod.marca }}</span>
+                    </dd>
+
+                    <dt class="text-muted">
+                      {{ '::ProductDetail:Quantity' | abpLocalization }}
+                    </dt>
+                    <dd data-testid="producto-cantidad">
+                      <span *ngIf="prod.cantidad; else faltanteTpl">{{ prod.cantidad }}</span>
+                    </dd>
+
+                    <dt class="text-muted">
+                      {{ '::ProductDetail:Barcode' | abpLocalization }}
+                    </dt>
+                    <dd data-testid="producto-codigo">
+                      <code *ngIf="prod.codigoBarras; else faltanteTpl">{{ prod.codigoBarras }}</code>
+                    </dd>
+                  </dl>
+
+                  <!-- Indicadores Nutri-Score y NOVA -->
+                  <div class="d-flex flex-wrap align-items-stretch gap-3 mt-auto pt-2">
+                    <div
+                      class="indicador-card rounded-3 text-center text-white"
+                      [ngClass]="[
+                        nutriScoreClase,
+                        claveDescripcionNutriScore ? 'indicador-con-tooltip' : ''
+                      ]"
+                      [attr.tabindex]="claveDescripcionNutriScore ? 0 : null"
+                      data-testid="producto-nutriscore"
+                    >
+                      <div class="indicador-titulo fw-bold">
+                        {{ '::ProductDetail:NutriScore' | abpLocalization }}
+                      </div>
+                      <div class="indicador-valor fw-bold" data-testid="producto-nutriscore-valor">
+                        {{ prod.nutriScore || '?' }}
+                      </div>
+                      <i
+                        *ngIf="claveDescripcionNutriScore"
+                        class="fas fa-info-circle indicador-info-icono"
+                        aria-hidden="true"
+                      ></i>
+                      <span
+                        *ngIf="claveDescripcionNutriScore"
+                        class="indicador-tooltip"
+                        role="tooltip"
+                        data-testid="producto-nutriscore-desc"
+                      >
+                        {{ claveDescripcionNutriScore | abpLocalization }}
+                      </span>
+                    </div>
+
+                    <div
+                      class="indicador-card rounded-3 text-center text-white"
+                      [ngClass]="[novaClase, claveDescripcionNova ? 'indicador-con-tooltip' : '']"
+                      [attr.tabindex]="claveDescripcionNova ? 0 : null"
+                      data-testid="producto-nova"
+                    >
+                      <div class="indicador-titulo fw-bold">
+                        {{ '::ProductDetail:Nova' | abpLocalization }}
+                      </div>
+                      <div class="indicador-valor fw-bold" data-testid="producto-nova-valor">
+                        {{ prod.nova !== null ? prod.nova : '?' }}
+                      </div>
+                      <i
+                        *ngIf="claveDescripcionNova"
+                        class="fas fa-info-circle indicador-info-icono"
+                        aria-hidden="true"
+                      ></i>
+                      <span
+                        *ngIf="claveDescripcionNova"
+                        class="indicador-tooltip"
+                        role="tooltip"
+                        data-testid="producto-nova-desc"
+                      >
+                        {{ claveDescripcionNova | abpLocalization }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <hr />
+
+            <!-- Categorías -->
+            <div class="mb-3" data-testid="producto-categorias">
+              <h6 class="fw-semibold mb-2">
+                <i class="fas fa-tags me-1 text-primary"></i>
+                {{ '::ProductDetail:Categories' | abpLocalization }}
+              </h6>
+              <div *ngIf="prod.categorias.length > 0; else faltanteTpl" class="d-flex flex-wrap gap-1">
+                <span
+                  *ngFor="let categoria of prod.categorias"
+                  class="badge bg-secondary-subtle text-secondary-emphasis border"
+                >
+                  {{ categoria }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Ingredientes -->
+            <div class="mb-3" data-testid="producto-ingredientes">
+              <h6 class="fw-semibold mb-2">
+                <i class="fas fa-list-ul me-1 text-primary"></i>
+                {{ '::ProductDetail:Ingredients' | abpLocalization }}
+              </h6>
+              <p *ngIf="ingredientesTexto; else faltanteTpl" class="mb-0 text-break">
+                {{ ingredientesTexto }}
+              </p>
+            </div>
+
+            <!-- Alérgenos -->
+            <div class="mb-3" data-testid="producto-alergenos">
+              <h6 class="fw-semibold mb-2">
+                <i class="fas fa-exclamation-circle me-1 text-warning"></i>
+                {{ '::ProductDetail:Allergens' | abpLocalization }}
+              </h6>
+              <div *ngIf="prod.alergenos.length > 0; else faltanteTpl" class="d-flex flex-wrap gap-1">
+                <span
+                  *ngFor="let alergeno of prod.alergenos"
+                  class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"
+                >
+                  {{ alergeno }}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Columna derecha: acciones (Guardar producto + Agregar a Mi Despensa) -->
+      <div class="col-lg-4">
+        <!-- Card Acciones / Guardar Producto -->
+        <div class="card shadow-sm mb-3">
+          <div class="card-header bg-white">
+            <h5 class="mb-0">
+              <i class="fas fa-sliders-h me-2 text-primary"></i>
+              {{ '::ProductDetail:ActionsTitle' | abpLocalization }}
+            </h5>
+          </div>
+          <div class="card-body">
+            <ng-container *ngIf="esProveedor; else yaGuardadoTpl">
+              <ng-container [ngSwitch]="estadoGuardado">
+                <button
+                  *ngSwitchCase="'desactualizado'"
+                  type="button"
+                  class="btn btn-primary w-100"
+                  data-testid="btn-revisar-actualizacion"
+                  [disabled]="!puedeRevisarActualizacion"
+                  (click)="revisarActualizacion.emit()"
+                >
+                  <i class="fas fa-sync-alt me-2"></i>
+                  {{ '::ProductDetail:ReviewAndUpdate' | abpLocalization }}
+                </button>
+
+                <button
+                  *ngSwitchCase="'al-dia'"
+                  type="button"
+                  class="btn btn-outline-success w-100"
+                  data-testid="btn-guardar-producto"
+                  disabled
+                >
+                  <i class="fas fa-check me-2"></i>
+                  {{ '::ProductDetail:AlreadySaved' | abpLocalization }}
+                </button>
+
+                <button
+                  *ngSwitchDefault
+                  type="button"
+                  class="btn btn-outline-primary w-100"
+                  data-testid="btn-guardar-producto"
+                  [disabled]="!puedeGuardarProducto"
+                  (click)="guardarProducto.emit()"
+                >
+                  <span
+                    *ngIf="guardandoProducto"
+                    class="spinner-border spinner-border-sm me-2"
+                    role="status"
+                  ></span>
+                  <i *ngIf="!guardandoProducto" class="fas fa-save me-2"></i>
+                  {{
+                    (guardandoProducto
+                      ? '::ProductDetail:SavingProduct'
+                      : '::ProductDetail:SaveProduct'
+                    ) | abpLocalization
+                  }}
+                </button>
+              </ng-container>
+            </ng-container>
+
+            <ng-template #yaGuardadoTpl>
+              <button
+                type="button"
+                class="btn btn-outline-primary w-100"
+                data-testid="btn-actualizar-producto"
+                [disabled]="!puedeBuscarActualizaciones"
+                (click)="buscarActualizaciones.emit()"
+              >
+                <span
+                  *ngIf="buscandoActualizaciones"
+                  class="spinner-border spinner-border-sm me-2"
+                  role="status"
+                ></span>
+                <i *ngIf="!buscandoActualizaciones" class="fas fa-sync-alt me-2"></i>
+                {{
+                  (buscandoActualizaciones
+                    ? '::ProductDetail:CheckingUpdates'
+                    : '::ProductDetail:CheckUpdates'
+                  ) | abpLocalization
+                }}
+              </button>
+            </ng-template>
+          </div>
+        </div>
+
+        <!-- Card Formulario Agregar a Mi Despensa -->
+        <div class="card shadow-sm">
+          <div class="card-header bg-white">
+            <h5 class="mb-0">
+              <i class="fas fa-shopping-basket me-2 text-success"></i>
+              {{ '::ProductDetail:AddToPantryTitle' | abpLocalization }}
+            </h5>
+          </div>
+          <div class="card-body">
+            <form
+              *ngIf="formularioDespensa"
+              [formGroup]="formularioDespensa"
+              (ngSubmit)="onSubmitDespensa()"
+            >
+              <!-- Cantidad de unidades del lote -->
+              <div class="mb-3">
+                <label class="form-label" for="cantidadUnidades">
+                  {{ '::ProductDetail:UnitsCount' | abpLocalization }}
+                </label>
+                <input
+                  id="cantidadUnidades"
+                  type="number"
+                  class="form-control"
+                  [min]="minUnidades"
+                  [max]="maxUnidades"
+                  step="1"
+                  formControlName="cantidadUnidades"
+                />
+
+                <div
+                  *ngIf="
+                    formularioDespensa.get('cantidadUnidades')?.invalid &&
+                    formularioDespensa.get('cantidadUnidades')?.touched
+                  "
+                  class="text-danger small mt-1"
+                >
+                  <div *ngIf="formularioDespensa.get('cantidadUnidades')?.hasError('required')">
+                    {{ '::ProductDetail:Validation:UnitsRequired' | abpLocalization }}
+                  </div>
+                  <div *ngIf="formularioDespensa.get('cantidadUnidades')?.hasError('noEntero')">
+                    {{ '::ProductDetail:Validation:UnitsInteger' | abpLocalization }}
+                  </div>
+                  <div *ngIf="formularioDespensa.get('cantidadUnidades')?.hasError('fueraDeRango')">
+                    {{ '::ProductDetail:Validation:UnitsRange' | abpLocalization }}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Switch para fechas individuales cuando hay más de 1 unidad -->
+              <div *ngIf="cantidadUnidadesActual > 1" class="form-check form-switch mb-3">
+                <input
+                  id="usarFechasIndividuales"
+                  type="checkbox"
+                  class="form-check-input"
+                  formControlName="usarFechasIndividuales"
+                />
+                <label class="form-check-label small" for="usarFechasIndividuales">
+                  {{ '::ProductDetail:UseIndividualDates' | abpLocalization }}
+                </label>
+              </div>
+
+              <!-- Modo fecha común -->
+              <div *ngIf="!usarFechasIndividuales" class="mb-3">
+                <label class="form-label" for="fechaVencimientoComun">
+                  {{ '::ProductDetail:CommonExpirationDate' | abpLocalization }}
+                </label>
+                <input
+                  id="fechaVencimientoComun"
+                  type="date"
+                  class="form-control"
+                  formControlName="fechaVencimientoComun"
+                  (input)="fechaComunInputChange.emit($event)"
+                />
+                <div
+                  *ngIf="
+                    (formularioDespensa.get('fechaVencimientoComun')?.invalid ||
+                      fechaComunBadInput) &&
+                    formularioDespensa.get('fechaVencimientoComun')?.touched
+                  "
+                  class="text-danger small mt-1"
+                >
+                  {{ '::Pantry:Validation:FechaInvalida' | abpLocalization }}
+                </div>
+              </div>
+
+              <!-- Modo fechas individuales por unidad -->
+              <div *ngIf="usarFechasIndividuales" formArrayName="fechasIndividuales" class="mb-3">
+                <div
+                  *ngFor="let ctrl of fechasIndividualesControls; let i = index"
+                  class="mb-2"
+                >
+                  <label class="form-label small mb-1" [for]="'fechaUnidad-' + i">
+                    {{ '::ProductDetail:UnitItemLabel' | abpLocalization : (i + 1).toString() }}
+                  </label>
+                  <input
+                    [id]="'fechaUnidad-' + i"
+                    type="date"
+                    class="form-control form-control-sm"
+                    [formControlName]="i"
+                    (input)="fechaIndividualInputChange.emit({ indice: i, evento: $event })"
+                  />
+                  <div
+                    *ngIf="(ctrl.invalid || fechasIndividualesBadInput[i]) && ctrl.touched"
+                    class="text-danger small mt-1"
+                  >
+                    {{ '::Pantry:Validation:FechaInvalida' | abpLocalization }}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                class="btn btn-success w-100"
+                data-testid="btn-agregar-despensa"
+                [disabled]="!puedeAgregarADespensa"
+              >
+                <span
+                  *ngIf="agregandoDespensa"
+                  class="spinner-border spinner-border-sm me-2"
+                  role="status"
+                ></span>
+                <i *ngIf="!agregandoDespensa" class="fas fa-plus me-2"></i>
+                <ng-container *ngIf="agregandoDespensa; else btnDespensaTexto">
+                  {{ '::ProductDetail:AddingToPantry' | abpLocalization }}
+                  <span *ngIf="progresoLote && progresoLote.total > 1">
+                    ({{ progresoLote.completados }}/{{ progresoLote.total }})
+                  </span>
+                </ng-container>
+                <ng-template #btnDespensaTexto>
+                  {{ '::ProductDetail:AddToPantryButton' | abpLocalization }}
+                </ng-template>
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Plantilla reutilizable para campos faltantes -->
+    <ng-template #faltanteTpl>
+      <span class="text-muted fst-italic" data-testid="dato-faltante">
+        {{ claveDatoFaltante | abpLocalization }}
+      </span>
+    </ng-template>
+  </ng-container>
+</div>
